@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
+local Research = require(Shared.Research)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
@@ -19,6 +20,8 @@ local State = require(script.Parent.State)
 
 local new = Widgets.new
 local player = Players.LocalPlayer
+
+local TOP_HEIGHT = 156 -- hauteur du panneau des crédits
 
 local Hud = {}
 
@@ -160,8 +163,25 @@ local function refresh()
 		labels.income.Text = "Pas encore de base"
 		labels.team.Text = "Marche sur le cercle vert d'une base libre"
 		labels.vault.Text = ""
+		labels.research.Text = ""
 		menuButtons.Rebirth.BackgroundColor3 = Theme.PanelLight
 		return
+	end
+	local techId = State.get("ResearchCurrent")
+	local tech = if typeof(techId) == "string" then Research.TechById[techId] else nil
+	local rate = State.number("ResearchRate")
+	if tech then
+		labels.research.Text = "🔬 "
+			.. tech.name
+			.. " : "
+			.. math.floor(State.number("ResearchProgress") / tech.cost * 100)
+			.. " %  ·  "
+			.. Format.number(rate)
+			.. " PR/s"
+	elseif rate <= 0 then
+		labels.research.Text = "🔬 Aucun scientifique — menu Recherche"
+	else
+		labels.research.Text = "🔬 Choisis une recherche — menu Recherche"
 	end
 	labels.credits.Text = Format.credits(State.number("Credits"))
 	local vault, capacity = State.number("Vault"), State.number("VaultCapacity")
@@ -260,7 +280,7 @@ function Hud.init()
 		Name = "Credits",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(400, 130),
+		Size = UDim2.fromOffset(400, TOP_HEIGHT),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.15,
 		Parent = gui,
@@ -297,12 +317,21 @@ function Hud.init()
 		LayoutOrder = 3,
 		Parent = top,
 	})
+	labels.research = Widgets.label({
+		Name = "Research",
+		Text = "",
+		TextColor3 = Color3.fromRGB(140, 235, 255),
+		Size = UDim2.new(1, -20, 0, 24),
+		MaxTextSize = 18,
+		LayoutOrder = 4,
+		Parent = top,
+	})
 	labels.team = Widgets.label({
 		Text = "",
 		TextColor3 = Theme.Accent,
 		Size = UDim2.new(1, -20, 0, 22),
 		MaxTextSize = 18,
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		Parent = top,
 	})
 
@@ -310,7 +339,7 @@ function Hud.init()
 	flagFrame = new("Frame", {
 		Name = "Flag",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8 + 130 * currentScale() + 6),
+		Position = UDim2.new(0.5, 0, 0, 8 + TOP_HEIGHT * currentScale() + 6),
 		Size = UDim2.fromOffset(400, 30),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.25,
@@ -342,7 +371,7 @@ function Hud.init()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(176, 5 * 56),
+		Size = UDim2.fromOffset(176, 6 * 56),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Widgets.list(10) })
@@ -350,6 +379,7 @@ function Hud.init()
 	local entries = {
 		{ key = "Team", text = "👥  Équipe" },
 		{ key = "Combat", text = "⚔️  Combat" },
+		{ key = "Research", text = "🔬  Recherche" },
 		{ key = "Shop", text = "🛒  Boutique" },
 		{ key = "Rebirth", text = "🚀  Hyperespace" },
 		{ key = "Settings", text = "⚙️  Réglages" },
@@ -413,7 +443,7 @@ function Hud.init()
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 			updateScales()
-			flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + 130 * currentScale() + 6)
+			flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + TOP_HEIGHT * currentScale() + 6)
 		end)
 	end
 

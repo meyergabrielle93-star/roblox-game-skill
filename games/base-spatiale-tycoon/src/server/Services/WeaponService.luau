@@ -1,7 +1,7 @@
 --[[
 	WeaponService — les armes des joueurs.
 
-	  - Chaque membre d'une équipe reçoit les armes débloquées par les constructions de sa base
+	  - Chaque membre d'une équipe reçoit les armes débloquées par sa base (avancées scientifiques)
 	    (voir shared/Weapons.luau). Les joueurs sans base n'ont pas d'arme.
 	  - Le client envoie seulement "je tire avec telle arme vers tel point" (WeaponFire).
 	    Le serveur vérifie tout : arme réellement débloquée et en main, cadence, zone sûre,
@@ -113,7 +113,7 @@ function WeaponService.syncPlayer(player: Player)
 	local plot = CombatService.teamOf(player)
 	local desired: { [string]: boolean } = {}
 	if plot and plot.base then
-		for _, weapon in Weapons.unlocked(plot.base.owned) do
+		for _, weapon in Weapons.unlocked(plot.base.owned, plot.base.research.done) do
 			desired[weapon.id] = true
 		end
 	end
@@ -170,7 +170,7 @@ local function onFire(player: Player, weaponId: unknown, target: unknown)
 		return
 	end
 	local plot = CombatService.teamOf(player)
-	if not plot or not plot.base or not plot.base.owned[weapon.unlockedBy] then
+	if not plot or not plot.base or not Weapons.isUnlocked(weapon, plot.base.owned, plot.base.research.done) then
 		return
 	end
 	local character = player.Character

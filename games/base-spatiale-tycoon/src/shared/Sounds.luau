@@ -17,5 +17,7 @@ return {
 	Alarm = "", -- coffre en train d'être pillé
 	Zap = "", -- touché par une barrière laser
 	Flag = "rbxasset://sounds/electronicpingshort.wav", -- drapeau capturé
+	RareScientist = "rbxasset://sounds/electronicpingshort.wav", -- scientifique Épique ou mieux
+	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
 	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
 }

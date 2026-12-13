@@ -15,21 +15,58 @@ sur un sol lunaire en gravité réduite.
 | **Contenu** | 29 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 6 bâtiments à revenus passifs, 2 bâtiments multiplicateurs, **2 barrières laser, 4 tours de contrôle**, et la fusée. |
 | **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition est une zone sûre**. |
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
+| **Recherche** | Au **Centre de recherche** de la base (touche `R` ou menu 🔬 *Recherche*), on ouvre des **paquets** pour recruter des **scientifiques** de 5 raretés. Plus ils sont rares, plus ils produisent de points de recherche. Les **avancées scientifiques** débloquent les armes, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
-| **Durée** | ~1 h 30 pour finir une première base en solo, ~1 h 10 en duo (sans game pass ni drapeau). |
+| **Durée** | ~1 h 30 pour finir une première base en solo, ~1 h 10 en duo (sans game pass ni drapeau). Toutes les avancées : ~1 h avec 4 scientifiques Rares et 2 Épiques. |
+
+### Scientifiques et avancées
+
+| Paquet | Prix | Chances |
+|---|---|---|
+| Paquet Stagiaire | 45 s de revenus (min. 150) | Commun 75 % · Rare 22 % · Épique 3 % |
+| Paquet Chercheur | 4 min de revenus (min. 1 500) | Commun 35 % · Rare 45 % · Épique 17 % · Légendaire 3 % |
+| Paquet Prix Nobel | 15 min de revenus (min. 12 000) | Rare 30 % · Épique 45 % · Légendaire 20 % · Mythique 5 % |
+
+| Rareté | Commun | Rare | Épique | Légendaire | Mythique |
+|---|---|---|---|---|---|
+| Points de recherche / s | 1 | 3 | 8 | 20 | 50 |
+
+- Le prix d'un paquet suit les revenus de la base : il garde de l'intérêt toute la partie. Les chances sont affichées dans le jeu.
+- Le labo accueille **6 scientifiques** : un nouveau prend la place du moins bon. S'il est moins bon que tous les autres,
+  il repart et 25 % du paquet sont remboursés.
+- La recherche en cours se choisit dans le menu. Si aucune n'est choisie, le labo lance la moins chère disponible.
+- **Saut hyperespace** : les avancées sont à refaire, mais les scientifiques restent.
+- **Vol de science** : un pillage emporte aussi 25 % de la recherche en cours de la base pillée.
+  Une fois le butin ramené, ces points s'ajoutent à l'avancée que l'équipe du pilleur recherchait **au moment du braquage**.
+  Si le pilleur est éliminé en route, la science retourne à la base pillée.
+
+| Avancée | Coût (PR) | Débloque |
+|---|---|---|
+| Automatisation | 200 | +10 % de revenus |
+| Optique laser | 400 | Pistolet laser |
+| Champs de force | 800 | Barrière laser (entrée) |
+| Robotique de combat | 2 000 | Tours de contrôle Alpha et Bêta |
+| Plasma contrôlé | 4 000 | Fusil à plasma |
+| Fusion froide | 6 000 | +15 % de revenus |
+| Bouclier de coffre | 9 000 | Barrière laser du coffre |
+| Physique des ions | 15 000 | Canon à ions |
+| IA de visée | 25 000 | Tours de contrôle Gamma et Delta |
+| Électromagnétisme | 40 000 | Fusil à rail |
 
 ### Armes et défenses
 
 | Arme | Débloquée par | Particularité |
 |---|---|---|
 | Matraque électrique | Foreuse lunaire (1er achat) | Corps à corps |
-| Pistolet laser | Scanner de pureté | Précis, rapide |
-| Fusil à plasma | Seconde ligne d'extraction | Tir automatique (maintenir le clic) |
-| Canon à ions | Laboratoire de recherche | Dégâts de zone, détruit vite les tours |
-| Fusil à rail | Réacteur à fusion | Très longue portée |
+| Pistolet laser | Avancée *Optique laser* | Précis, rapide |
+| Fusil à plasma | Avancée *Plasma contrôlé* | Tir automatique (maintenir le clic) |
+| Canon à ions | Avancée *Physique des ions* | Dégâts de zone, détruit vite les tours |
+| Fusil à rail | Avancée *Électromagnétisme* | Très longue portée |
+
+Les défenses ci-dessous apparaissent comme boutons d'achat une fois l'avancée correspondante terminée.
 
 | Défense | Effet |
 |---|---|
@@ -97,6 +134,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Changer la gravité, la vitesse, le bonus duo, les météorites… | `src/shared/Config.luau` |
 | Régler le coffre, le pillage, le drapeau, la carte | `src/shared/Config.luau` (sections *Coffre*, *Combat*, *Arène*, *Monde*) |
 | Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
+| Changer les paquets, leurs chances, les raretés, les avancées | `src/shared/Research.luau` |
 | Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
@@ -114,6 +152,7 @@ src/
 │   ├── Config.luau          réglages généraux
 │   ├── Items.luau           catalogue des 29 constructions (dont défenses) + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
+│   ├── Research.luau        paquets, scientifiques, arbre des avancées
 │   ├── Economy.luau         calculs purs : prix, multiplicateurs, revenus
 │   ├── Monetization.luau    game passes et produits
 │   ├── Format.luau          affichage des nombres (1.25K, 3.4M…)
@@ -133,6 +172,7 @@ src/
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
+│       ├── ResearchService  recrutement, recherche, vol de science
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
 │       ├── MeteorService    météorites à récolter
 │       ├── MonetizationService  passes et produits (ProcessReceipt)
@@ -161,7 +201,7 @@ rojo build default.project.json -o build/BaseSpatialeTycoon.rbxl   # régénére
 rojo serve                                                          # synchro en direct avec Studio (plugin Rojo)
 lune run tests/run.luau                                             # tests de l'économie et du plan
 lune run tests/smoke.luau                                           # génère le monde + toute l'interface avec les vraies classes Roblox
-lune run tests/combat.luau                                          # simule coffre, pillage, drapeau, tours et armes côté serveur
+lune run tests/combat.luau                                          # simule coffre, pillage, drapeau, tours, armes et recherche côté serveur
 lune run tools/plan.luau                                            # régénérer docs/plan-base.svg et docs/plan-carte.svg
 ```
 
@@ -171,11 +211,12 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 2 700+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes, progression complète.
+- ✅ 2 900+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+  paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation du combat côté serveur (70+ vérifications) : coffre, pillage, butin rendu à la mort,
-  drapeau, barrières, tours, armes et cadence de tir.
+- ✅ Simulation côté serveur (100+ vérifications) : coffre, pillage, butin rendu à la mort,
+  drapeau, barrières, tours, armes, cadence de tir, recrutement, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

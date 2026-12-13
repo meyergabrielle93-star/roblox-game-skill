@@ -13,6 +13,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 
 local RealInstance = roblox.Instance
 local dataModel = RealInstance.new("DataModel")
@@ -228,6 +229,8 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			assert(model:FindFirstChild("Laser"), "barrière sans laser : " .. item.id)
 		end
 	end
+	local scientist = ModelLibrary.buildScientist(slots[1].lab.scientists, slots[1].lab.slots[1], roblox.Color3.new(1, 0.8, 0.2), "Marie", "Légendaire")
+	assert(scientist.PrimaryPart, "scientifique sans PrimaryPart")
 	local arena = WorldBuilder.arena
 	assert(arena and arena.model.Parent and arena.flag and arena.captureRing, "Arène incomplète")
 	assert(arena.model:GetAttribute("OwnerPlotId") == 0, "drapeau libre au départ")
@@ -238,6 +241,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			local wall = static:FindFirstChild(name)
 			assert(wall and wall.CanQuery == false, "mur manquant : " .. name)
 		end
+		assert(#slot.lab.slots == 6 and slot.lab.prompt.Parent and slot.lab.screen, "centre de recherche incomplet")
 		-- l'entrée de chaque base regarde vers l'Arène
 		local toCenter = (-slot.origin.Position).Unit
 		assert(slot.origin.LookVector:Dot(toCenter) > 0.99, "base " .. slot.id .. " mal orientée")
@@ -335,6 +339,11 @@ local clientLoad = makeLoader({
 	SoundService = wrap(dataModel:GetService("SoundService")),
 	Debris = { AddItem = function() end },
 	TextChatService = {},
+	HttpService = {
+		JSONDecode = function(_, text)
+			return serde.decode("json", text)
+		end,
+	},
 }, {
 	Instance = FakeInstance,
 	task = {
@@ -363,7 +372,7 @@ step("client : initialisation de tous les contrôleurs", function()
 end)
 
 local function openAll(label: string)
-	for _, name in { "Team", "Combat", "Shop", "Rebirth", "Settings" } do
+	for _, name in { "Team", "Combat", "Research", "Shop", "Rebirth", "Settings" } do
 		step(label .. " : fenêtre " .. name, function()
 			Hud.open(name)
 		end)
@@ -387,6 +396,8 @@ for key, value in {
 	Credits = 123456, IncomePerSec = 789, Multiplier = 1.8, Rebirths = 2,
 	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true,
 	Vault = 5000, VaultCapacity = 5000, HasFlag = true,
+	ResearchCurrent = "plasma", ResearchProgress = 1200, ResearchRate = 34, ResearchDone = "automation,optics,forcefields",
+	Scientists = '[{"id":1,"rarity":"legendary","name":"Marie"},{"id":2,"rarity":"rare","name":"Ada"},{"id":3,"rarity":"common","name":"Bob"}]',
 } do
 	plot:SetAttribute(key, value)
 end
@@ -409,6 +420,13 @@ attributes.PlotId = 1
 attributes.Pass_DoubleCredits = true
 fireAttribute("PlotId")
 openAll("base duo")
+
+step("carte de recrutement d'un scientifique", function()
+	local Effects = clientLoad("client/Controllers/Effects")
+	for _, rarity in { "common", "epic", "mythic" } do
+		Effects.revealScientist(rarity, "Marie", "Testeur")
+	end
+end)
 
 -- la boutique avec de faux identifiants de produits
 step("boutique avec articles configurés", function()

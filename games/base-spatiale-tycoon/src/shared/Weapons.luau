@@ -1,5 +1,6 @@
 --[[
-	Weapons — les armes, débloquées par les constructions de la base.
+	Weapons — les armes, débloquées par les avancées scientifiques de la base (voir Research.luau).
+	La matraque est donnée dès la première construction ; les autres armes demandent une recherche.
 
 	Chaque membre d'une équipe reçoit automatiquement les armes débloquées par la base de son équipe.
 	Les joueurs sans base n'ont pas d'arme (et ne peuvent pas être attaqués).
@@ -15,7 +16,8 @@ export type Weapon = {
 	id: string,
 	name: string,
 	description: string,
-	unlockedBy: string, -- objet de la base qui débloque l'arme
+	unlockedBy: string?, -- construction de la base qui débloque l'arme
+	tech: string?, -- ou avancée scientifique qui la débloque
 	kind: string,
 	damage: number,
 	cooldown: number,
@@ -47,7 +49,7 @@ Weapons.List = {
 		id = "pistol",
 		name = "Pistolet laser",
 		description = "Précis et rapide.",
-		unlockedBy = "scan_1",
+		tech = "optics",
 		kind = "hitscan",
 		damage = 14,
 		cooldown = 0.35,
@@ -61,7 +63,7 @@ Weapons.List = {
 		id = "rifle",
 		name = "Fusil à plasma",
 		description = "Tir continu : maintiens le clic.",
-		unlockedBy = "line_2",
+		tech = "plasma",
 		kind = "hitscan",
 		damage = 8,
 		cooldown = 0.12,
@@ -75,7 +77,7 @@ Weapons.List = {
 		id = "ion",
 		name = "Canon à ions",
 		description = "Dégâts de zone, détruit vite les tours.",
-		unlockedBy = "lab",
+		tech = "ions",
 		kind = "hitscan",
 		damage = 40,
 		cooldown = 1.6,
@@ -89,7 +91,7 @@ Weapons.List = {
 		id = "railgun",
 		name = "Fusil à rail",
 		description = "Très longue portée, gros dégâts.",
-		unlockedBy = "reactor",
+		tech = "railgun",
 		kind = "hitscan",
 		damage = 60,
 		cooldown = 2,
@@ -106,10 +108,20 @@ for _, weapon in Weapons.List do
 	Weapons.ById[weapon.id] = weapon
 end
 
-function Weapons.unlocked(owned: { [string]: boolean }): { Weapon }
+function Weapons.isUnlocked(weapon: Weapon, owned: { [string]: boolean }, techs: { [string]: boolean }?): boolean
+	if weapon.unlockedBy and not owned[weapon.unlockedBy] then
+		return false
+	end
+	if weapon.tech and not (techs and techs[weapon.tech]) then
+		return false
+	end
+	return true
+end
+
+function Weapons.unlocked(owned: { [string]: boolean }, techs: { [string]: boolean }?): { Weapon }
 	local list = {}
 	for _, weapon in Weapons.List do
-		if owned[weapon.unlockedBy] then
+		if Weapons.isUnlocked(weapon, owned, techs) then
 			table.insert(list, weapon)
 		end
 	end

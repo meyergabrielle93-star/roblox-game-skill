@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
+local Research = require(Shared.Research)
 local Sounds = require(Shared.Sounds)
 
 local State = require(script.Parent.State)
@@ -123,6 +124,65 @@ local function flash(color: Color3)
 	Debris:AddItem(screen, 1.3)
 end
 
+-- Carte "Nouveau scientifique !" au centre de l'écran, de la couleur de sa rareté.
+function Effects.revealScientist(rarityId: string, name: string, recruiter: string)
+	local rarity = Research.RarityById[rarityId]
+	local gui = player:FindFirstChild("PlayerGui")
+	if not rarity or not gui then
+		return
+	end
+	local color = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
+	local rank = Research.RarityRank[rarityId] or 1
+	Effects.playSound(if rank >= 3 then "RareScientist" else "Purchase", 0.7)
+	if rank >= 4 then
+		flash(color)
+	end
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "ScientistReveal"
+	screen.DisplayOrder = 40
+	screen.IgnoreGuiInset = true
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.42)
+	frame.Size = UDim2.fromOffset(340, 150)
+	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+	frame.BackgroundTransparency = 0.05
+	frame.Parent = screen
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = 3
+	stroke.Parent = frame
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.4
+	scale.Parent = frame
+	local lines = {
+		{ text = "NOUVEAU SCIENTIFIQUE !", size = 0.24, y = 0.06, color = Color3.fromRGB(240, 245, 255) },
+		{ text = "👩‍🔬 " .. name, size = 0.28, y = 0.32, color = color },
+		{ text = string.upper(rarity.name) .. "  ·  " .. rarity.speed .. " PR/s", size = 0.2, y = 0.62, color = color },
+		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.13, y = 0.84, color = Color3.fromRGB(160, 175, 210) },
+	}
+	for _, line in lines do
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0.05, line.y)
+		label.Size = UDim2.fromScale(0.9, line.size)
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = line.color
+		label.Text = line.text
+		label.Parent = frame
+	end
+	screen.Parent = gui
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(2.4, function()
+		TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 }):Play()
+	end)
+	Debris:AddItem(screen, 2.8)
+end
+
 local function updateMusic()
 	local id = Sounds.Music
 	if id == "" then
@@ -185,6 +245,11 @@ function Effects.init()
 			Effects.burst(a, Color3.fromRGB(255, 40, 60), 15)
 		elseif kind == "flag" then
 			Effects.playSound("Flag", 0.7)
+		elseif kind == "scientist" and typeof(a) == "string" and typeof(b) == "string" then
+			Effects.revealScientist(a, b, if typeof(c) == "string" then c else "")
+		elseif kind == "research" then
+			Effects.playSound("Research", 0.7)
+			flash(Color3.fromRGB(120, 230, 255))
 		end
 	end)
 

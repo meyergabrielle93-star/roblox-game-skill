@@ -7,10 +7,12 @@
 
 local Config = require(script.Parent.Config)
 local Items = require(script.Parent.Items)
+local Research = require(script.Parent.Research)
 
 local Economy = {}
 
 export type Owned = { [string]: boolean }
+export type Techs = { [string]: boolean } -- avancées scientifiques terminées
 
 export type TeamContext = {
 	owned: Owned,
@@ -20,15 +22,20 @@ export type TeamContext = {
 	hasVip: boolean,
 	boostActive: boolean,
 	hasFlag: boolean?,
+	techs: Techs?,
 }
 
 Economy.VipBonus = 1.1
 Economy.DoubleCreditsBonus = 2
 
--- Un objet est "disponible" quand tous ses prérequis sont possédés.
-function Economy.isUnlocked(itemId: string, owned: Owned): boolean
+-- Un objet est "disponible" quand tous ses prérequis sont possédés
+-- (et, pour les défenses, quand l'avancée scientifique demandée est terminée).
+function Economy.isUnlocked(itemId: string, owned: Owned, techs: Techs?): boolean
 	local item = Items.ById[itemId]
 	if not item then
+		return false
+	end
+	if item.tech and not (techs and techs[item.tech]) then
 		return false
 	end
 	for _, requirement in item.requires do
@@ -44,7 +51,7 @@ function Economy.itemCost(item: Items.Item, rebirths: number): number
 	return math.floor(item.cost * Config.RebirthCostScale ^ rebirths)
 end
 
-function Economy.canBuy(itemId: string, owned: Owned, credits: number, rebirths: number): (boolean, string?)
+function Economy.canBuy(itemId: string, owned: Owned, credits: number, rebirths: number, techs: Techs?): (boolean, string?)
 	local item = Items.ById[itemId]
 	if not item then
 		return false, "unknown"
@@ -52,7 +59,7 @@ function Economy.canBuy(itemId: string, owned: Owned, credits: number, rebirths:
 	if owned[itemId] then
 		return false, "owned"
 	end
-	if not Economy.isUnlocked(itemId, owned) then
+	if not Economy.isUnlocked(itemId, owned, techs) then
 		return false, "locked"
 	end
 	if credits < Economy.itemCost(item, rebirths) then
@@ -94,6 +101,9 @@ function Economy.teamMultiplier(ctx: TeamContext): number
 	end
 	if ctx.hasFlag then
 		mult *= Config.Arena.bonus
+	end
+	if ctx.techs then
+		mult *= Research.incomeBonus(ctx.techs)
 	end
 	return mult
 end
@@ -159,10 +169,10 @@ end
 
 -- Prochain achat conseillé : l'objet disponible le moins cher (utilisé par le guide).
 -- (L'augmentation de prix est la même pour tous les objets : inutile de l'appliquer ici.)
-function Economy.nextSuggestion(owned: Owned): Items.Item?
+function Economy.nextSuggestion(owned: Owned, techs: Techs?): Items.Item?
 	local best: Items.Item? = nil
 	for _, item in Items.List do
-		if not owned[item.id] and Economy.isUnlocked(item.id, owned) then
+		if not owned[item.id] and Economy.isUnlocked(item.id, owned, techs) then
 			if best == nil or item.cost < best.cost then
 				best = item
 			end

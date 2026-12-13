@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local Research = require(ReplicatedStorage:WaitForChild("Shared").Research)
 local ProfileStore = require(ServerScriptService:WaitForChild("Server").Packages.ProfileStore)
 
 local DataService = {}
@@ -27,6 +28,7 @@ export type BaseData = {
 	rebirths: number,
 	boostUntil: number,
 	vault: number, -- revenus automatiques en attente dans le coffre-fort (pillable)
+	research: Research.State, -- scientifiques et avancées scientifiques
 }
 
 function DataService.newBase(): BaseData
@@ -37,6 +39,7 @@ function DataService.newBase(): BaseData
 		rebirths = 0,
 		boostUntil = 0,
 		vault = 0,
+		research = Research.newState(),
 	}
 end
 
@@ -51,6 +54,7 @@ local PLAYER_TEMPLATE = {
 		deaths = 0,
 		raids = 0,
 		captures = 0,
+		scientists = 0,
 	},
 	settings = {
 		music = true,
@@ -92,6 +96,7 @@ function DataService.sanitizeBase(base: BaseData)
 		base.vault = 0
 	end
 	base.vault = math.max(0, base.vault)
+	base.research = Research.sanitize(base.research)
 end
 
 function DataService.loadPlayer(player: Player): any

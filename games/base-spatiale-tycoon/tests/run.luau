@@ -45,6 +45,7 @@ local Items = loadShared("Items")
 local Config = loadShared("Config")
 local Monetization = loadShared("Monetization")
 local Weapons = loadShared("Weapons")
+local Research = loadShared("Research")
 
 local passed, failed = 0, 0
 local function check(condition: boolean, message: string)
@@ -99,7 +100,11 @@ for index, item in Items.List do
 	elseif item.kind == "tower" then
 		check((item.damage or 0) > 0 and (item.range or 0) > 0, "tour " .. item.id .. " sans dégâts/portée")
 		check((item.interval or 0) > 0 and (item.health or 0) > 0, "tour " .. item.id .. " sans cadence/vie")
-	elseif item.kind == "barrier" then
+	end
+	if item.tech then
+		check(Research.TechById[item.tech] ~= nil, item.id .. " demande une avancée inconnue : " .. item.tech)
+	end
+	if item.kind == "barrier" then
 		check((item.damage or 0) > 0 and (item.cooldown or 0) > 0, "barrière " .. item.id .. " sans dégâts")
 		check(item.zone ~= nil, "barrière " .. item.id .. " sans zone")
 	end
@@ -133,6 +138,7 @@ local structures: { Rect } = {
 	rect("Vault", L.Vault.x, L.Vault.z, L.Vault.size, L.Vault.size),
 	rect("portail:gauche", -14, L.Gate.z, 2.5, 2.5),
 	rect("portail:droite", 14, L.Gate.z, 2.5, 2.5),
+	rect("Labo", L.Lab.x, L.Lab.z, L.Lab.sx, L.Lab.sz),
 }
 local function addLine(index: number)
 	local lz = L.Lines[index].z
@@ -276,17 +282,122 @@ local previousCost = -1
 for _, weapon in Weapons.List do
 	check(not weaponIds[weapon.id], "arme en double : " .. weapon.id)
 	weaponIds[weapon.id] = true
-	local source = Items.ById[weapon.unlockedBy]
-	check(source ~= nil, weapon.id .. " débloquée par un objet inconnu")
-	if source then
-		check(source.cost > previousCost, weapon.id .. " : les armes se débloquent dans l'ordre de progression")
-		previousCost = source.cost
+	check(weapon.unlockedBy ~= nil or weapon.tech ~= nil, weapon.id .. " ne se débloque jamais")
+	if weapon.unlockedBy then
+		check(Items.ById[weapon.unlockedBy] ~= nil, weapon.id .. " débloquée par un objet inconnu")
+	end
+	if weapon.tech then
+		local tech = Research.TechById[weapon.tech]
+		check(tech ~= nil, weapon.id .. " débloquée par une avancée inconnue")
+		if tech then
+			check(tech.cost > previousCost, weapon.id .. " : les armes se débloquent dans l'ordre de progression")
+			previousCost = tech.cost
+		end
 	end
 	check(weapon.damage > 0 and weapon.cooldown > 0 and weapon.range > 0, weapon.id .. " : statistiques invalides")
 	check(#weapon.color == 3, weapon.id .. " : couleur invalide")
 end
 eq(#Weapons.unlocked({}), 0, "aucune arme sans construction")
 eq(#Weapons.unlocked({ drill_1 = true }), 1, "première arme avec la première foreuse")
+eq(#Weapons.unlocked({ drill_1 = true }, { optics = true }), 2, "le pistolet arrive avec l'Optique laser")
+check(not Weapons.isUnlocked(Weapons.ById.railgun, { drill_1 = true }, { ions = true }), "fusil à rail verrouillé sans Électromagnétisme")
+
+-- Recherche -------------------------------------------------------------------------------------------------
+print("Recherche")
+for _, pack in Research.Packs do
+	local total = 0
+	for rarityId, chance in pack.odds do
+		check(Research.RarityById[rarityId] ~= nil, pack.id .. " : rareté inconnue " .. rarityId)
+		total += chance
+	end
+	eq(total, 100, pack.id .. " : les chances font 100 %")
+	-- tirages : la répartition suit les chances affichées
+	local counts = {}
+	local n = 20000
+	math.randomseed(42)
+	for _ = 1, n do
+		local rarityId = Research.rollRarity(pack, math.random())
+		counts[rarityId] = (counts[rarityId] or 0) + 1
+	end
+	for rarityId, chance in pack.odds do
+		local observed = (counts[rarityId] or 0) / n * 100
+		check(math.abs(observed - chance) < 1.5, string.format("%s : %s observé %.1f %% pour %d %% annoncés", pack.id, rarityId, observed, chance))
+	end
+	for rarityId in counts do
+		check((pack.odds[rarityId] or 0) > 0, pack.id .. " ne doit jamais donner " .. rarityId)
+	end
+	check(Research.rollRarity(pack, 0) ~= nil and Research.rollRarity(pack, 0.99999) ~= nil, pack.id .. " : bornes du tirage")
+end
+-- paquets plus chers = vitesse moyenne plus élevée
+local previousSpeed, previousMin = 0, 0
+for _, pack in Research.Packs do
+	local expected = 0
+	for rarityId, chance in pack.odds do
+		expected += Research.RarityById[rarityId].speed * chance / 100
+	end
+	check(expected > previousSpeed and pack.minCost > previousMin, pack.id .. " : plus cher et meilleur que le précédent")
+	previousSpeed, previousMin = expected, pack.minCost
+end
+eq(Research.packCost(Research.Packs[1], 0), Research.Packs[1].minCost, "prix minimum d'un paquet")
+eq(Research.packCost(Research.Packs[1], 1000), 1000 * Research.Packs[1].incomeSeconds, "prix proportionnel aux revenus")
+-- vitesses croissantes avec la rareté
+for i = 2, #Research.Rarities do
+	check(Research.Rarities[i].speed > Research.Rarities[i - 1].speed, "rareté " .. Research.Rarities[i].id .. " plus rapide")
+end
+
+-- le labo garde les meilleurs
+local lab = {}
+for i = 1, Research.maxScientists do
+	check(Research.addScientist(lab, { id = i, rarity = "rare", name = "R" .. i }), "place libre")
+end
+eq(#lab, Research.maxScientists, "labo plein")
+check(not Research.addScientist(lab, { id = 100, rarity = "common", name = "C" }), "un Commun ne remplace pas un Rare")
+eq(#lab, Research.maxScientists, "toujours " .. Research.maxScientists .. " places")
+check(Research.addScientist(lab, { id = 101, rarity = "legendary", name = "L" }), "un Légendaire prend une place")
+eq(lab[1].rarity, "legendary", "les meilleurs en premier")
+eq(Research.rate(lab), 20 + 3 * (Research.maxScientists - 1), "vitesse du labo")
+
+-- arbre des avancées
+local seenTech = {}
+for _, tech in Research.Techs do
+	for _, requirement in tech.requires do
+		check(seenTech[requirement] == true, tech.id .. " requiert " .. requirement .. " (absent ou plus loin)")
+	end
+	seenTech[tech.id] = true
+	check(tech.cost > 0, tech.id .. " : coût positif")
+end
+local state = Research.newState()
+eq(Research.nextAvailable(state.done) and Research.nextAvailable(state.done).id, "automation", "première avancée proposée")
+check(not Research.isAvailable("robotics", state.done), "Robotique verrouillée sans Champs de force")
+state.current = "forcefields"
+check(not Research.addProgress(state, "forcefields", 500), "pas encore terminée")
+eq(Research.stealAmount(state), math.floor(500 * Research.raidPercent), "part volable de la recherche en cours")
+check(Research.addProgress(state, "forcefields", 400), "terminée")
+check(state.done.forcefields and state.current == nil, "avancée enregistrée")
+check(Research.isAvailable("robotics", state.done), "Robotique disponible ensuite")
+eq(Research.stealAmount(state), 0, "rien à voler sans recherche en cours")
+check(not Research.addProgress(state, "forcefields", 100), "une avancée terminée ne progresse plus")
+check(Economy.isUnlocked("barrier_gate", {}, state.done), "barrière de l'entrée débloquée par Champs de force")
+check(not Economy.isUnlocked("barrier_gate", {}, {}), "barrière de l'entrée verrouillée sans recherche")
+check(not Economy.isUnlocked("tower_1", {}, state.done), "tours verrouillées sans Robotique")
+local bonusAll = {}
+for _, tech in Research.Techs do
+	bonusAll[tech.id] = true
+end
+check(math.abs(Research.incomeBonus(bonusAll) - 1.1 * 1.15) < 1e-9, "bonus de revenus des avancées")
+local dirty = Research.sanitize({ current = "inconnue", progress = 3, scientists = { { rarity = "dieu" }, { id = 1, rarity = "rare", name = "A" } } })
+check(dirty.current == nil and type(dirty.progress) == "table" and #dirty.scientists == 1 and type(dirty.done) == "table", "sauvegarde abîmée nettoyée")
+check(type(Research.sanitize(nil).scientists) == "table", "sauvegarde absente")
+
+-- rythme : temps pour tout rechercher avec un labo "typique"
+local totalPoints = 0
+for _, tech in Research.Techs do
+	totalPoints += tech.cost
+end
+local typical = 4 * Research.RarityById.rare.speed + 2 * Research.RarityById.epic.speed
+local researchMinutes = totalPoints / typical / 60
+print(string.format("  Tout rechercher avec 4 Rares + 2 Épiques (%d PR/s) : %.0f min", typical, researchMinutes))
+check(researchMinutes > 20 and researchMinutes < 120, "durée de la recherche raisonnable")
 
 -- Économie ---------------------------------------------------------------------------------------------------
 print("Économie")
@@ -312,7 +423,7 @@ local ctx = {
 }
 local credits, elapsed, steps = 0, 0, 0
 while true do
-	local nextItem = Economy.nextSuggestion(owned)
+	local nextItem = Economy.nextSuggestion(owned, bonusAll) -- recherche menée en parallèle
 	if not nextItem then
 		break
 	end

@@ -55,6 +55,7 @@ export type PlotSlot = {
 	signLabels: { TextLabel },
 	spawnCFrame: CFrame,
 	vault: ModelLibrary.Vault,
+	lab: ModelLibrary.Lab,
 }
 
 export type ArenaInfo = {
@@ -343,7 +344,8 @@ local function buildHub(parent: Instance): Instance
 			.. "3. Les autres équipes peuvent piller ton coffre ! Achète des barrières laser et des tours.\n"
 			.. "4. Tes constructions débloquent des armes. La station est une zone sûre.\n"
 			.. "5. Tiens le DRAPEAU au centre de l'Arène : +15 % de revenus pour ton équipe.\n"
-			.. "6. Invite un ami (menu Équipe) et construis la fusée pour le SAUT HYPERESPACE.",
+			.. "6. Recrute des SCIENTIFIQUES (menu Recherche) pour débloquer armes et défenses.\n"
+			.. "7. Invite un ami (menu Équipe) et construis la fusée pour le SAUT HYPERESPACE.",
 		{
 			Size = UDim2.fromScale(1, 0.74),
 			Position = UDim2.fromScale(0, 0.22),
@@ -556,6 +558,9 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	-- Coffre-fort : reçoit les revenus automatiques (pillable par les autres équipes)
 	local vault = ModelLibrary.buildVault(static, o, color)
 
+	-- Centre de recherche : on y recrute des scientifiques
+	local lab = ModelLibrary.buildResearchLab(static, o, color)
+
 	-- Boutons d'achat
 	local pads = {}
 	for _, item in Items.List do
@@ -581,6 +586,7 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		-- regard tourné vers l'intérieur de la base (+Z local)
 		spawnCFrame = o * CFrame.new(spawnLocal.x, 4, spawnLocal.z) * CFrame.Angles(0, math.pi, 0),
 		vault = vault,
+		lab = lab,
 	}
 end
 

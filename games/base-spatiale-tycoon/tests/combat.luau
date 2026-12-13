@@ -1,6 +1,7 @@
 --[[
 	Simulation des règles de combat côté serveur, avec Lune (hors Roblox) :
-	coffre, pillage, butin rendu à la mort, drapeau de l'Arène, barrières, tours et armes.
+	coffre, pillage, butin rendu à la mort, drapeau de l'Arène, barrières, tours, armes,
+	recrutement de scientifiques, avancées scientifiques et vol de recherche au pillage.
 
 	Les vrais modules du serveur sont chargés (CombatService, DefenseService, WeaponService,
 	RaidService, ArenaService, BaseService, ModelLibrary, WorldBuilder) ; seuls les joueurs,
@@ -12,6 +13,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 
 local RealInstance = roblox.Instance
 local CFrame = roblox.CFrame
@@ -289,6 +291,11 @@ local services = {
 	Debris = { AddItem = function() end },
 	TweenService = { Create = function() return { Play = function() end } end },
 	PhysicsService = {},
+	HttpService = {
+		JSONEncode = function(_, value)
+			return serde.encode("json", value)
+		end,
+	},
 	RunService = { IsServer = function() return true end, Heartbeat = { Wait = function() return 0.1 end } },
 }
 
@@ -342,8 +349,15 @@ local function load(path: string): any
 		RaycastParams = { new = function() return {} end },
 		Random = {
 			new = function(seed)
-				math.randomseed(seed)
-				return { NextNumber = function(_, a, b) return a + math.random() * (b - a) end }
+				math.randomseed(seed or 7)
+				return {
+					NextNumber = function(_, a, b)
+						return (a or 0) + math.random() * ((b or 1) - (a or 0))
+					end,
+					NextInteger = function(_, a, b)
+						return math.random(a, b)
+					end,
+				}
 			end,
 		},
 		task = fakeTask,
@@ -383,6 +397,8 @@ local WeaponService = load("server/Services/WeaponService")
 local BaseService = load("server/Services/BaseService")
 local RaidService = load("server/Services/RaidService")
 local ArenaService = load("server/Services/ArenaService")
+local ResearchService = load("server/Services/ResearchService")
+local Research = load("shared/Research")
 
 local slots = WorldBuilder.build()
 
@@ -473,13 +489,14 @@ WeaponService.init()
 BaseService.init({}, { notify = notify })
 RaidService.init(plots, { BaseService = BaseService, PlotService = FakePlotService, PlayerService = FakePlayerService, notify = notify })
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
+ResearchService.init(plots, { BaseService = BaseService, WeaponService = WeaponService, PlotService = FakePlotService, notify = notify })
 
 local function newBase(owned: { string })
 	local set = {}
 	for _, id in owned do
 		set[id] = true
 	end
-	return { credits = 0, totalEarned = 0, owned = set, rebirths = 0, boostUntil = 0, vault = 0 }
+	return { credits = 0, totalEarned = 0, owned = set, rebirths = 0, boostUntil = 0, vault = 0, research = Research.newState() }
 end
 
 local function join(player, plot, owned: { string })
@@ -605,6 +622,37 @@ for _, callback in plotChanged do
 end
 check(plotA.base.vault == before, "butin rendu quand le pilleur change d'équipe")
 
+-- vol de recherche : Alice recherche les Champs de force, Bob l'Optique laser
+advance(Config.Vault.raidCooldown + 1, 1)
+plotA.base.research.current = "forcefields"
+plotA.base.research.progress.forcefields = 400
+plotB.base.research.current = "optics"
+plotB.base.research.progress.optics = 0
+bob.Character = makeCharacter(vaultPosition + Vector3.new(0, 0, -6))
+plotA.slot.vault.raidPrompt.fire(bob)
+local stolenScience = math.floor(400 * Research.raidPercent)
+check(bob:GetAttribute("LootResearch") == stolenScience, "Bob emporte " .. stolenScience .. " PR de recherche")
+check(plotA.base.research.progress.forcefields == 400 - stolenScience, "la recherche d'Alice a reculé")
+plotB.base.research.current = "automation" -- Bob change de recherche après le braquage
+moveTo(bob, local2world(plotB, 0, 0))
+advance(0.25)
+check(plotB.base.research.progress.optics == stolenScience, "la science volée va à la recherche menée au moment du braquage")
+check((plotB.base.research.progress.automation or 0) == 0, "pas à la nouvelle recherche")
+check(bob:GetAttribute("LootResearch") == 0, "science déposée")
+
+-- et si le voleur est éliminé, la science retourne à la base pillée
+advance(Config.Vault.raidCooldown + 1, 1)
+plotA.base.research.current = "forcefields"
+plotA.base.research.progress.forcefields = 400
+bob.Character = makeCharacter(vaultPosition + Vector3.new(0, 0, -6))
+CombatService.hookCharacter(bob)
+bob.Character.shield = nil
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.research.progress.forcefields == 400 - stolenScience, "deuxième vol de science")
+CombatService.damage(bob, 200, { player = alice, label = "test" })
+check(plotA.base.research.progress.forcefields == 400, "science rendue à Alice quand Bob est éliminé")
+bob.Character = makeCharacter(local2world(plotB, 0, 0))
+
 -- 4. Drapeau --------------------------------------------------------------------------------------------------
 section("Drapeau de l'Arène")
 local arena = WorldBuilder.arena.model
@@ -693,6 +741,9 @@ nextRaycast = nil
 -- 6. Armes ----------------------------------------------------------------------------------------------------
 section("Armes")
 WeaponService.syncPlayer(bob)
+check(#bob.backpack:GetChildren() == 1, "sans recherche, seulement la matraque")
+plotB.base.research.done.optics = true -- avancée « Optique laser » terminée
+WeaponService.syncPlayer(bob)
 local tools = {}
 for _, child in bob.backpack:GetChildren() do
 	tools[child:GetAttribute("WeaponId")] = true
@@ -754,6 +805,75 @@ clock += 1
 nextRaycast = { Instance = towerPart, Position = towerPart.CFrame.Position }
 fire(alice, "pistol", towerPart.CFrame.Position)
 check(tower.hp == hpBefore, "on n'endommage pas ses propres tours")
+nextRaycast = nil
+
+-- 7. Scientifiques et recherche ----------------------------------------------------------------------
+section("Scientifiques")
+plotB.base.research.done.optics = nil
+local rollRemote = remotes.RollScientist.fire
+local chooseRemote = remotes.SetResearch.fire
+plotB.base.credits = 0
+plotB.base.research = Research.newState()
+plotB.incomePerSec = 0
+rollRemote(bob, "intern")
+check(#plotB.base.research.scientists == 0, "pas de recrutement sans crédits")
+plotB.base.credits = 1000000
+clock += 1
+rollRemote(bob, "intern")
+check(#plotB.base.research.scientists == 1, "un scientifique recruté")
+check(plotB.base.credits == 1000000 - Research.Packs[1].minCost, "paquet payé")
+check(plotB.base.research.current == "automation", "le labo choisit la première recherche")
+check(type(plotB.slot.model:GetAttribute("Scientists")) == "string", "liste des scientifiques répliquée")
+check(#plotB.slot.lab.scientists:GetChildren() == 1, "le scientifique apparaît dans le labo")
+clock += 1
+rollRemote(alice, "nobel")
+check(#plotB.base.research.scientists == 1, "Alice ne recrute pas pour la base de Bob")
+rollRemote(bob, "inconnu")
+rollRemote(bob, 12)
+check(#plotB.base.research.scientists == 1, "paquet invalide ignoré")
+for _ = 1, 10 do
+	clock += 1
+	rollRemote(bob, "nobel")
+end
+check(#plotB.base.research.scientists == Research.maxScientists, "labo plafonné à " .. Research.maxScientists)
+check(#plotB.slot.lab.scientists:GetChildren() == Research.maxScientists, "6 scientifiques affichés")
+for _, scientist in plotB.base.research.scientists do
+	check(scientist.rarity ~= "common", "les Prix Nobel ont remplacé le Commun")
+end
+
+-- choisir une recherche
+clock += 1
+chooseRemote(bob, "robotics")
+check(plotB.base.research.current ~= "robotics", "Robotique impossible sans Champs de force")
+clock += 1
+chooseRemote(bob, "optics")
+check(plotB.base.research.current == "optics", "Bob lance l'Optique laser")
+
+-- la recherche avance et débloque le pistolet
+for _, child in bob.backpack:GetChildren() do
+	child:Destroy()
+end
+local remaining = Research.TechById.optics.cost - (plotB.base.research.progress.optics or 0)
+local seconds = math.ceil(remaining / Research.rate(plotB.base.research.scientists)) + 1
+advance(seconds, 1)
+check(plotB.base.research.done.optics == true, "Optique laser terminée")
+local hasPistol = false
+for _, child in bob.backpack:GetChildren() do
+	if child:GetAttribute("WeaponId") == "pistol" then
+		hasPistol = true
+	end
+end
+check(hasPistol, "le Pistolet laser est donné à l'équipe")
+check(string.find(plotB.slot.model:GetAttribute("ResearchDone"), "optics", 1, true) ~= nil, "avancées terminées répliquées")
+
+-- la défense apparaît après Champs de force
+clock += 1
+chooseRemote(bob, "forcefields")
+plotB.base.research.progress.forcefields = Research.TechById.forcefields.cost - 1
+advance(1, 1)
+check(plotB.base.research.done.forcefields == true, "Champs de force terminés")
+local gatePad = plotB.slot.pads.barrier_gate
+check(gatePad:GetAttribute("State") == "available", "le bouton de la barrière laser apparaît")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

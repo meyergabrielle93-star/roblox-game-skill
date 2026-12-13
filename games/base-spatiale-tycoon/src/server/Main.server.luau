@@ -26,6 +26,7 @@ local DefenseService = require(Services.DefenseService)
 local WeaponService = require(Services.WeaponService)
 local RaidService = require(Services.RaidService)
 local ArenaService = require(Services.ArenaService)
+local ResearchService = require(Services.ResearchService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -60,6 +61,12 @@ RaidService.init(plots, {
 	notify = notify,
 })
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
+ResearchService.init(plots, {
+	BaseService = BaseService,
+	WeaponService = WeaponService,
+	PlotService = PlotService,
+	notify = notify,
+})
 
 local function onPlayerAdded(player: Player)
 	PlayerService.hookCharacter(player)

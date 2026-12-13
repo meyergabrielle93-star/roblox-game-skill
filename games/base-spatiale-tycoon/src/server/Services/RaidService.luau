@@ -7,6 +7,8 @@
 	    il emporte une partie du coffre (Economy.raidAmount) et doit la ramener dans SA base.
 	    Chargé, il est ralenti. S'il est éliminé (ou quitte son équipe), le butin retourne au coffre volé.
 	  - Après un pillage, le coffre est verrouillé un moment. Les toutes jeunes bases sont protégées.
+	  - Le pilleur vole aussi une partie de la RECHERCHE en cours de la base pillée : une fois le butin
+	    ramené, ces points s'ajoutent à l'avancée que son équipe recherchait au moment du braquage.
 ]]
 
 local Players = game:GetService("Players")
@@ -16,9 +18,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
+local Research = require(Shared.Research)
 
 local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
+local ResearchService = require(script.Parent.ResearchService)
 
 local RaidService = {}
 
@@ -28,6 +32,9 @@ type Carrier = {
 	sourceBase: any,
 	sourceToken: number,
 	crate: BasePart?,
+	research: number, -- points de recherche volés
+	researchFrom: string?, -- avancée de la base pillée d'où ils viennent
+	researchTo: string?, -- avancée que menait l'équipe du pilleur au moment du braquage
 }
 
 local BaseService
@@ -79,6 +86,8 @@ local function setLoot(player: Player, carrier: Carrier?)
 	end
 	if player.Parent == Players then
 		player:SetAttribute("Loot", if carrier then carrier.amount else 0)
+		player:SetAttribute("LootResearch", if carrier then carrier.research else 0)
+		player:SetAttribute("LootTech", if carrier and carrier.researchTo then carrier.researchTo else "")
 		PlayerService.applyMovement(player)
 	end
 end
@@ -93,8 +102,18 @@ local function returnLoot(player: Player, reason: string)
 	local plot = carrier.sourcePlot
 	if plot.base == carrier.sourceBase and plot.token == carrier.sourceToken and plot.status == "active" then
 		BaseService.addToVault(plot, carrier.amount, true)
+		if carrier.research > 0 and carrier.researchFrom then
+			ResearchService.addProgress(plot, carrier.researchFrom, carrier.research)
+		end
 		for _, member in plot.members do
-			notify(member, "🛡️ Butin récupéré : " .. Format.credits(carrier.amount) .. " sont revenus dans ton coffre.", "success")
+			notify(
+				member,
+				"🛡️ Butin récupéré : "
+					.. Format.credits(carrier.amount)
+					.. (if carrier.research > 0 then " et " .. carrier.research .. " PR de recherche" else "")
+					.. " sont revenus dans ta base.",
+				"success"
+			)
 		end
 	end
 	if player.Parent == Players then
@@ -110,53 +129,62 @@ end
 local function deposit(player: Player, plot: any, carrier: Carrier)
 	setLoot(player, nil)
 	BaseService.addCredits(plot, carrier.amount)
+	local scienceText = ""
+	if carrier.research > 0 and carrier.researchTo then
+		ResearchService.addProgress(plot, carrier.researchTo, carrier.research)
+		local tech = Research.TechById[carrier.researchTo]
+		scienceText = " et +" .. carrier.research .. " PR pour « " .. (if tech then tech.name else "?") .. " »"
+	end
 	local profile = DataService.getProfile(player)
 	if profile then
 		profile.Data.stats.raids += 1
 	end
 	BaseService.effect(plot, "raidSuccess", carrier.amount)
 	for _, member in plot.members do
-		notify(member, "💰 Pillage réussi : +" .. Format.credits(carrier.amount) .. " pour ton équipe !", "success")
+		notify(member, "💰 Pillage réussi : +" .. Format.credits(carrier.amount) .. scienceText .. " pour ton équipe !", "success")
 	end
 end
 
--- Peut-on piller ce coffre maintenant ? Renvoie le montant, ou 0 et une raison.
-function RaidService.raidCheck(player: Player, plot: any): (number, string?)
+-- Peut-on piller ce coffre maintenant ?
+-- Renvoie (crédits, raison si refus, points de recherche volables).
+function RaidService.raidCheck(player: Player, plot: any): (number, string?, number)
 	local thiefPlot = CombatService.teamOf(player)
 	if not thiefPlot then
-		return 0, "Revendique une base pour pouvoir piller."
+		return 0, "Revendique une base pour pouvoir piller.", 0
 	end
 	if thiefPlot == plot then
-		return 0, nil
+		return 0, nil, 0
 	end
 	local base = plot.base
 	if not base or plot.status ~= "active" then
-		return 0, nil
+		return 0, nil, 0
 	end
 	if carriers[player] then
-		return 0, "Ramène d'abord ton butin dans ta base !"
+		return 0, "Ramène d'abord ton butin dans ta base !", 0
 	end
 	if (plot.vaultLockedUntil or 0) > os.time() then
-		return 0, "Ce coffre vient d'être pillé : il est verrouillé."
+		return 0, "Ce coffre vient d'être pillé : il est verrouillé.", 0
 	end
 	if Economy.ownedCount(base.owned) < Config.Vault.protectedUntilOwned then
-		return 0, "Cette base est trop jeune : son coffre est protégé."
+		return 0, "Cette base est trop jeune : son coffre est protégé.", 0
 	end
 	local root = CombatService.rootOf(player)
 	local vaultPosition = plot.slot.vault.model:GetPivot().Position
 	if not root or (root.Position - vaultPosition).Magnitude > 16 then
-		return 0, nil
+		return 0, nil, 0
 	end
 	local amount = Economy.raidAmount(base.vault, base.owned)
-	if amount <= 0 then
-		return 0, "Ce coffre est presque vide."
+	-- la science ne se vole que si l'équipe du pilleur a une recherche en cours
+	local research = if ResearchService.currentTech(thiefPlot) then Research.stealAmount(base.research) else 0
+	if amount <= 0 and research <= 0 then
+		return 0, "Ce coffre est presque vide.", 0
 	end
-	return amount, nil
+	return amount, nil, research
 end
 
 local function onRaid(player: Player, plot: any)
-	local amount, reason = RaidService.raidCheck(player, plot)
-	if amount <= 0 then
+	local amount, reason, research = RaidService.raidCheck(player, plot)
+	if amount <= 0 and research <= 0 then
 		if reason then
 			notify(player, reason, "error")
 		end
@@ -168,26 +196,39 @@ local function onRaid(player: Player, plot: any)
 	plot.slot.model:SetAttribute("Vault", base.vault)
 	plot.slot.model:SetAttribute("VaultLockedUntil", plot.vaultLockedUntil)
 
+	local thiefPlot = CombatService.teamOf(player)
+	local stolenResearch, fromTech = 0, nil
+	if research > 0 and thiefPlot then
+		stolenResearch, fromTech = ResearchService.steal(plot)
+	end
 	local carrier: Carrier = {
 		amount = amount,
 		sourcePlot = plot,
 		sourceBase = base,
 		sourceToken = plot.token,
 		crate = nil,
+		research = stolenResearch,
+		researchFrom = fromTech,
+		researchTo = if stolenResearch > 0 and thiefPlot then ResearchService.currentTech(thiefPlot) else nil,
 	}
 	setLoot(player, carrier)
 	carrier.crate = attachCrate(player)
 
-	notify(player, "💰 Butin : " .. Format.credits(amount) .. " ! Ramène-le dans ta base sans te faire éliminer.", "success")
+	local loot = Format.credits(amount) .. (if stolenResearch > 0 then " + " .. stolenResearch .. " PR de recherche" else "")
+	local hint = ""
+	if stolenResearch <= 0 and thiefPlot and not ResearchService.currentTech(thiefPlot) then
+		hint = " (Lance une recherche pour voler aussi de la science !)"
+	end
+	notify(player, "💰 Butin : " .. loot .. " ! Ramène-le dans ta base sans te faire éliminer." .. hint, "success")
 	BaseService.effect(plot, "raided", amount)
 	for _, member in plot.members do
-		notify(member, "🚨 " .. player.DisplayName .. " a pillé " .. Format.credits(amount) .. " ! Élimine-le pour les récupérer.", "error")
+		notify(member, "🚨 " .. player.DisplayName .. " a pillé " .. loot .. " ! Élimine-le pour les récupérer.", "error")
 	end
 end
 
 local function onRaidStart(player: Player, plot: any)
-	local amount = RaidService.raidCheck(player, plot)
-	if amount <= 0 then
+	local amount, _, research = RaidService.raidCheck(player, plot)
+	if amount <= 0 and research <= 0 then
 		return
 	end
 	local now = os.clock()

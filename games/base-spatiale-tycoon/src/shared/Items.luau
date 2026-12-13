@@ -45,6 +45,7 @@ export type Item = {
 	range: number?,
 	health: number?,
 	zone: { x: number, z: number, sx: number, sz: number, height: number }?,
+	tech: string?, -- avancée scientifique nécessaire (voir Research.luau)
 }
 
 local Items = {}
@@ -75,6 +76,8 @@ Items.Layout = {
 	},
 	-- Coffre-fort de la base (toujours présent) : reçoit les revenus automatiques.
 	Vault = { x = 58, z = 32, size = 10 },
+	-- Centre de recherche (toujours présent) : terminal de recrutement + 6 places de scientifiques.
+	Lab = { x = -62.5, z = 64, sx = 12, sz = 24 },
 }
 
 local L = Items.Layout.Lines
@@ -114,13 +117,13 @@ local list: { any } = {
 		id = "barrier_gate", name = "Barrière laser (entrée)", kind = "barrier", tier = 1, x = 0, z = -78,
 		padX = -20, padZ = -68, footprint = { x = 26, z = 4 },
 		zone = { x = 0, z = -77, sx = 26, sz = 6, height = 14 },
-		cost = 700, damage = 20, cooldown = 0.5, requires = { "drill_3" },
+		cost = 700, damage = 20, cooldown = 0.5, requires = {}, tech = "forcefields",
 		description = "Blesse les ennemis qui franchissent l'entrée.",
 	},
 	{
 		id = "tower_1", name = "Tour de contrôle Alpha", kind = "tower", tier = 2, x = -60, z = -70,
 		padX = -60, padZ = -60, footprint = { x = 8, z = 8 },
-		cost = 2500, damage = 8, range = 75, interval = 1.2, health = 300, requires = { "barrier_gate" },
+		cost = 2500, damage = 8, range = 75, interval = 1.2, health = 300, requires = {}, tech = "robotics",
 		description = "Un tireur protège l'entrée de la base.",
 	},
 	-- Palier 2 — Colonie --------------------------------------------------------
@@ -144,7 +147,7 @@ local list: { any } = {
 	{
 		id = "tower_2", name = "Tour de contrôle Bêta", kind = "tower", tier = 2, x = 60, z = -70,
 		padX = 60, padZ = -60, footprint = { x = 8, z = 8 },
-		cost = 9000, damage = 10, range = 80, interval = 1.0, health = 400, requires = { "tower_1", "line_2" },
+		cost = 9000, damage = 10, range = 80, interval = 1.0, health = 400, requires = { "tower_1" }, tech = "robotics",
 		description = "Deuxième tour, de l'autre côté de l'entrée.",
 	},
 	{
@@ -173,7 +176,7 @@ local list: { any } = {
 		id = "barrier_vault", name = "Barrière laser du coffre", kind = "barrier", tier = 3, x = 58, z = 32,
 		padX = 44, padZ = 30, footprint = { x = 18, z = 18 },
 		zone = { x = 58, z = 32, sx = 18, sz = 18, height = 10 },
-		cost = 40000, damage = 6, cooldown = 0.5, requires = { "tower_2" },
+		cost = 40000, damage = 6, cooldown = 0.5, requires = { "barrier_gate" }, tech = "vaultshield",
 		description = "Les pilleurs souffrent autour du coffre.",
 	},
 	{
@@ -191,7 +194,7 @@ local list: { any } = {
 	{
 		id = "tower_3", name = "Tour de contrôle Gamma", kind = "tower", tier = 3, x = -64, z = -18,
 		padX = -54, padZ = -18, footprint = { x = 8, z = 8 },
-		cost = 120000, damage = 14, range = 85, interval = 0.9, health = 600, requires = { "barrier_vault" },
+		cost = 120000, damage = 14, range = 85, interval = 0.9, health = 600, requires = { "tower_2" }, tech = "targeting",
 		description = "Surveille le flanc gauche de la base.",
 	},
 	{
@@ -225,7 +228,7 @@ local list: { any } = {
 	{
 		id = "tower_4", name = "Tour de contrôle Delta", kind = "tower", tier = 4, x = 64, z = -18,
 		padX = 54, padZ = -18, footprint = { x = 8, z = 8 },
-		cost = 700000, damage = 18, range = 90, interval = 0.8, health = 800, requires = { "tower_3" },
+		cost = 700000, damage = 18, range = 90, interval = 0.8, health = 800, requires = { "tower_3" }, tech = "targeting",
 		description = "La tour la plus puissante, côté coffre.",
 	},
 	{

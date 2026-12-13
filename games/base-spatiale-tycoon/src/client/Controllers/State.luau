@@ -3,9 +3,11 @@
 	  joueur : PlotId, Loaded, Pass_*, Setting_*
 	  base   : Credits, Vault, VaultCapacity, IncomePerSec, Multiplier, Rebirths, BoostUntil, CanRebirth, TeamName...
 	  arène  : OwnerPlotId, CapturePlotId, CaptureProgress, Contested (Workspace.World.Arena)
+	  recherche : ResearchCurrent, ResearchProgress, ResearchRate, ResearchDone, Scientists (JSON)
 	Le client n'a aucune autorité : il affiche seulement.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -48,6 +50,35 @@ end
 
 function State.loot(): number
 	local loot = player:GetAttribute("Loot")
+	return if typeof(loot) == "number" then loot else 0
+end
+
+-- Avancées scientifiques terminées par ma base.
+function State.techsDone(): { [string]: boolean }
+	local done = {}
+	local text = State.get("ResearchDone")
+	if typeof(text) == "string" then
+		for _, id in string.split(text, ",") do
+			if id ~= "" then
+				done[id] = true
+			end
+		end
+	end
+	return done
+end
+
+-- Scientifiques de mon labo : { { id, rarity, name } }
+function State.scientists(): { any }
+	local text = State.get("Scientists")
+	if typeof(text) ~= "string" or text == "" then
+		return {}
+	end
+	local ok, list = pcall(HttpService.JSONDecode, HttpService, text)
+	return if ok and type(list) == "table" then list else {}
+end
+
+function State.lootResearch(): number
+	local loot = player:GetAttribute("LootResearch")
 	return if typeof(loot) == "number" then loot else 0
 end
 

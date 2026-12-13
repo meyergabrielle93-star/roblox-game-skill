@@ -61,13 +61,20 @@ end
 local function updateVaultPrompts()
 	for _, plot in State.allPlots() do
 		local static = plot:FindFirstChild("Static")
+		local mine = plot == State.plot
+		local active = plot:GetAttribute("Status") == "active"
+		-- terminal du centre de recherche : seulement pour mon équipe
+		local lab = static and static:FindFirstChild("ResearchLab")
+		local screen = lab and lab:FindFirstChild("Screen")
+		local labPrompt = screen and screen:FindFirstChild("LabPrompt")
+		if labPrompt and labPrompt:IsA("ProximityPrompt") then
+			labPrompt.Enabled = mine and active
+		end
 		local vault = static and static:FindFirstChild("Vault")
 		local door = vault and vault:FindFirstChild("Door")
 		if not door then
 			continue
 		end
-		local mine = plot == State.plot
-		local active = plot:GetAttribute("Status") == "active"
 		local owned = plot:GetAttribute("OwnedCount")
 		local raidable = typeof(owned) == "number" and owned >= Config.Vault.protectedUntilOwned
 		local collect = door:FindFirstChild("CollectPrompt")

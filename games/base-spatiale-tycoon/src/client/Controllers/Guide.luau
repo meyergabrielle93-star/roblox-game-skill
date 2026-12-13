@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
+local Research = require(Shared.Research)
 
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
@@ -75,16 +76,42 @@ local function vaultDoor(): BasePart?
 	return if door and door:IsA("BasePart") then door else nil
 end
 
+local function labScreen(): BasePart?
+	local plot = State.plot
+	local static = plot and plot:FindFirstChild("Static")
+	local lab = static and static:FindFirstChild("ResearchLab")
+	local screen = lab and lab:FindFirstChild("Screen")
+	return if screen and screen:IsA("BasePart") then screen else nil
+end
+
+local function cheapestPack(): number
+	local best = math.huge
+	for _, pack in Research.Packs do
+		best = math.min(best, Research.packCost(pack, State.number("IncomePerSec")))
+	end
+	return best
+end
+
 local function update()
 	local root = rootPart()
 	local targetPart: BasePart? = nil
 	local hint: string? = nil
 
-	if State.plot and State.loot() > 0 then
+	if State.plot and (State.loot() > 0 or State.lootResearch() > 0) then
 		local static = State.plot:FindFirstChild("Static")
 		local claim = static and static:FindFirstChild("ClaimPad")
 		targetPart = if claim and claim:IsA("BasePart") then claim else nil
-		hint = "💰 Butin de " .. Format.credits(State.loot()) .. " : rentre dans ta base sans te faire éliminer !"
+		local science = if State.lootResearch() > 0 then " + " .. State.lootResearch() .. " PR" else ""
+		hint = "💰 Butin de " .. Format.credits(State.loot()) .. science .. " : rentre dans ta base sans te faire éliminer !"
+	elseif
+		State.plot
+		and State.get("Status") == "active"
+		and #State.scientists() == 0
+		and State.number("OwnedCount") >= 2
+		and State.number("Credits") >= cheapestPack()
+	then
+		targetPart = labScreen()
+		hint = "🔬 Recrute ton premier scientifique au Centre de recherche (touche R ou menu Recherche) !"
 	elseif not State.plot then
 		if root then
 			targetPart = nearestFreeClaimPad(root.Position)

@@ -26,6 +26,7 @@ local ProductionService = require(script.Parent.ProductionService)
 local MeteorService = require(script.Parent.MeteorService)
 local DefenseService = require(script.Parent.DefenseService)
 local WeaponService = require(script.Parent.WeaponService)
+local ResearchService = require(script.Parent.ResearchService)
 local Weapons = require(Shared.Weapons)
 local RateLimiter = require(script.Parent.RateLimiter)
 
@@ -100,7 +101,7 @@ function BaseService.refreshPads(plot: any)
 		end
 		if base.owned[item.id] then
 			setPadState(pad, "owned")
-		elseif Economy.isUnlocked(item.id, base.owned) then
+		elseif Economy.isUnlocked(item.id, base.owned, base.research.done) then
 			setPadState(pad, "available")
 		else
 			setPadState(pad, "hidden")
@@ -129,6 +130,7 @@ function BaseService.context(plot: any): Economy.TeamContext
 		hasVip = anyMemberHas(plot, "Pass_VIP"),
 		boostActive = base.boostUntil > os.time(),
 		hasFlag = plot.hasFlag == true,
+		techs = base.research.done,
 	}
 end
 
@@ -258,6 +260,7 @@ function BaseService.mount(plot: any)
 	MeteorService.attach(plot)
 	DefenseService.attach(plot)
 	WeaponService.syncPlot(plot)
+	ResearchService.publish(plot)
 end
 
 function BaseService.unmount(plot: any)
@@ -271,6 +274,7 @@ function BaseService.unmount(plot: any)
 	plot.base = nil
 	BaseService.refreshPads(plot)
 	BaseService.refreshStats(plot)
+	ResearchService.publish(plot)
 	plot.base = base
 end
 
@@ -285,7 +289,7 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	if not item then
 		return
 	end
-	local ok, reason = Economy.canBuy(itemId, base.owned, base.credits, base.rebirths)
+	local ok, reason = Economy.canBuy(itemId, base.owned, base.credits, base.rebirths, base.research.done)
 	if not ok then
 		if reason == "credits" and RateLimiter.allow(player, "NoCredits", 2.5) then
 			local missing = Economy.itemCost(item, base.rebirths) - base.credits
@@ -395,6 +399,7 @@ function BaseService.rebirth(plot: any, player: Player)
 	base.credits = Config.StartingCredits
 	base.vault = 0
 	base.owned = {}
+	ResearchService.resetProgress(plot) -- les avancées sont à refaire, les scientifiques restent
 	for _, member in plot.members do
 		local profile = DataService.getProfile(member)
 		if profile then

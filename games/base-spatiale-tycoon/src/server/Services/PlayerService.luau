@@ -27,7 +27,9 @@ function PlayerService.applyMovement(player: Player)
 	local boots = player:GetAttribute("Pass_MoonBoots") == true
 	humanoid.UseJumpPower = false
 	local loot = player:GetAttribute("Loot")
-	local slow = if typeof(loot) == "number" and loot > 0 then Config.Vault.lootSpeedFactor else 1
+	local science = player:GetAttribute("LootResearch")
+	local carrying = (typeof(loot) == "number" and loot > 0) or (typeof(science) == "number" and science > 0)
+	local slow = if carrying then Config.Vault.lootSpeedFactor else 1
 	humanoid.WalkSpeed = (if boots then Config.WalkSpeed * 1.5 else Config.WalkSpeed) * slow
 	humanoid.JumpHeight = if boots then Config.JumpHeight * 2.2 else Config.JumpHeight
 end
@@ -77,6 +79,7 @@ function PlayerService.setupPlayer(player: Player, profile: any)
 	end
 	player:SetAttribute("PlotId", 0)
 	player:SetAttribute("Loot", 0)
+	player:SetAttribute("LootResearch", 0)
 	player:SetAttribute("Loaded", true)
 end
 

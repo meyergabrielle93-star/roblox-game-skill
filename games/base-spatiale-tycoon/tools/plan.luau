@@ -91,6 +91,7 @@ for _, spot in L.MeteorSpots do
 end
 rect(0, L.Gate.z, 31, 2, "#14182a", "#00c8ff")
 rect(L.Vault.x, L.Vault.z, L.Vault.size, L.Vault.size, "#ffc83c", "#000", "COFFRE", 0.95)
+rect(L.Lab.x, L.Lab.z, L.Lab.sx, L.Lab.sz, "#78e6ff", "#000", "LABO", 0.9)
 -- murs d'énergie (ouverture au portail)
 for _, w in { { -42, -80, 56, 1 }, { 42, -80, 56, 1 }, { 0, 80, 140, 1 }, { -70, 0, 1, 160 }, { 70, 0, 1, 160 } } do
 	rect(w[1], w[2], w[3], w[4], "#00c8ff", "none", nil, 0.6)
