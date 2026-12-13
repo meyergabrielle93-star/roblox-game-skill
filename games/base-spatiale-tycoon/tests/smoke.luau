@@ -512,6 +512,31 @@ step("boutique avec articles configurés", function()
 	Hud.open("Shop")
 end)
 
+step("vengeance : bouton et éclair", function()
+	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
+	local button = gui and gui:FindFirstChild("Revenge")
+	assert(button, "bouton de vengeance absent")
+	Hud.refreshRevenge()
+	assert(not button.Visible, "bouton masqué sans élimination")
+	attributes.RevengeTarget = "Bob"
+	attributes.RevengeUntil = os.time() + 90
+	Hud.refreshRevenge()
+	assert(button.Visible, "bouton visible après une élimination")
+	assert(string.find(button.Text, "Bob", 1, true) and string.find(button.Text, "1:30", 1, true), "texte du bouton : " .. button.Text)
+	attributes.RevengeUntil = os.time() - 1
+	Hud.refreshRevenge()
+	assert(not button.Visible, "bouton masqué après la fenêtre")
+	attributes.RevengeTarget = nil
+	attributes.RevengeUntil = nil
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextLabel") and d.Text == "Vengeance" then
+			error("la vengeance ne doit pas être listée dans la boutique")
+		end
+	end
+	local Effects = clientLoad("client/Controllers/Effects")
+	Effects.revenge(roblox.Vector3.new(20, 3, 20), "Alice", "Bob")
+end)
+
 local guis = 0
 for _, d in playerGui:GetDescendants() do
 	if d:IsA("GuiObject") then

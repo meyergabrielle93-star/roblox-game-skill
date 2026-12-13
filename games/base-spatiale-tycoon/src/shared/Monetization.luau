@@ -23,8 +23,8 @@ export type Product = {
 	name: string,
 	description: string,
 	suggestedPrice: number,
-	kind: "credits" | "boost" | "starter" | "airdrop",
-	incomeSeconds: number?, -- crédits et largage : X secondes de revenus de la base
+	kind: "credits" | "boost" | "starter" | "airdrop" | "revenge",
+	incomeSeconds: number?, -- crédits, largage, compensation de la vengeance : X secondes de revenus
 	minimum: number?,
 	onePerPlayer: boolean?, -- pack de départ : une seule fois par joueur
 }
@@ -96,6 +96,17 @@ Monetization.Products = {
 		kind = "airdrop",
 		incomeSeconds = 5 * 60,
 		minimum = 1000,
+	},
+	{
+		key = "Revenge",
+		id = 0,
+		name = "Vengeance",
+		description = "Foudroie le joueur qui vient de t'éliminer (dans les 2 min après ta mort). "
+			.. "S'il a quitté le serveur, tu reçois 5 min de revenus à la place.",
+		suggestedPrice = 25,
+		kind = "revenge",
+		incomeSeconds = 5 * 60, -- compensation si la cible n'est plus là
+		minimum = 500,
 	},
 	{
 		key = "CreditsSmall",

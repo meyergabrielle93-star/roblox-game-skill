@@ -1,9 +1,11 @@
 --[[
 	Hud — interface principale : compteur de crédits et coffre, état du drapeau de l'Arène,
-	boutons de téléportation (« Ma base », « Boutique »), menu latéral, bulle d'aide,
+	boutons de téléportation (« Ma base », « Boutique »), bouton de Vengeance (après une élimination),
+	menu latéral, bulle d'aide,
 	zone de notifications, et gestion des fenêtres (une seule ouverte à la fois).
 ]]
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
+local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 
@@ -26,6 +29,7 @@ local player = Players.LocalPlayer
 local TOP_HEIGHT = 156 -- hauteur du panneau des crédits
 local FLAG_HEIGHT = 30 -- barre du drapeau, sous le panneau des crédits
 local TRAVEL_HEIGHT = 44 -- boutons de téléportation, sous la barre du drapeau
+local REVENGE_HEIGHT = 46 -- bouton de Vengeance, sous les boutons de téléportation
 
 local Hud = {}
 
@@ -43,6 +47,7 @@ local flagFill: Frame
 local flagLabel: TextLabel
 local travelFrame: Frame
 local travelButtons: { [string]: TextButton } = {}
+local revengeButton: TextButton
 
 -- Mise à l'échelle selon la taille de l'écran (téléphone -> écran large).
 local function currentScale(): number
@@ -285,11 +290,27 @@ local function refreshTravel()
 end
 Hud.refreshTravel = refreshTravel
 
+-- Bouton de Vengeance : visible pendant quelques minutes après avoir été éliminé par un joueur.
+local function refreshRevenge()
+	local product = Monetization.productByKey("Revenge")
+	local target = player:GetAttribute("RevengeTarget")
+	local untilTime = player:GetAttribute("RevengeUntil")
+	local left = if typeof(untilTime) == "number" then untilTime - Workspace:GetServerTimeNow() else 0
+	local visible = product ~= nil and product.id ~= 0 and typeof(target) == "string" and left > 0
+	revengeButton.Visible = visible
+	if visible then
+		local seconds = math.ceil(left)
+		revengeButton.Text = string.format("⚡ Se venger de %s · %d:%02d", tostring(target), seconds // 60, seconds % 60)
+	end
+end
+Hud.refreshRevenge = refreshRevenge
+
 -- Place la barre du drapeau et les boutons sous le panneau des crédits (selon l'échelle).
 local function layoutTop()
 	local scale = currentScale()
 	flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6) * scale)
 	travelFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 6) * scale)
+	revengeButton.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 6 + TRAVEL_HEIGHT + 8) * scale)
 end
 
 -- Construction --------------------------------------------------------------------------------------
@@ -422,6 +443,27 @@ function Hud.init()
 		end)
 		travelButtons[entry.key] = button
 	end
+
+	-- Vengeance (sous les boutons de téléportation) : produit Robux, foudroie son dernier tueur
+	revengeButton = Widgets.button("⚡ Se venger", Color3.fromRGB(150, 60, 230), {
+		Name = "Revenge",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(370, REVENGE_HEIGHT),
+		Visible = false,
+		Parent = gui,
+	})
+	Widgets.stroke(Color3.fromRGB(255, 230, 90), 2, 0.2).Parent = revengeButton
+	Hud.scaled(revengeButton)
+	Widgets.onClick(revengeButton, function()
+		local product = Monetization.productByKey("Revenge")
+		if product and product.id ~= 0 then
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end
+	end)
+	player:GetAttributeChangedSignal("RevengeTarget"):Connect(refreshRevenge)
+	player:GetAttributeChangedSignal("RevengeUntil"):Connect(refreshRevenge)
+	refreshRevenge()
+
 	layoutTop()
 	player:GetAttributeChangedSignal("TravelReadyAt"):Connect(refreshTravel)
 	State.Changed:Connect(function(name)
@@ -433,6 +475,7 @@ function Hud.init()
 		while true do
 			task.wait(0.5)
 			refreshTravel()
+			refreshRevenge()
 		end
 	end)
 	refreshTravel()

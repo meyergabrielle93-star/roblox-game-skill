@@ -21,5 +21,6 @@ return {
 	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
 	Teleport = "rbxasset://sounds/electronicpingshort.wav", -- boutons « Ma base » / « Boutique »
 	Airdrop = "rbxasset://sounds/electronicpingshort.wav", -- largage offert à tout le serveur
+	Revenge = "rbxasset://sounds/electronicpingshort.wav", -- foudre de la Vengeance
 	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
 }

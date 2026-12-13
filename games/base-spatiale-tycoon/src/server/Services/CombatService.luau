@@ -14,9 +14,11 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
 
@@ -26,12 +28,20 @@ export type Source = {
 	player: Player?, -- tireur (nil pour une défense)
 	plot: any?, -- équipe responsable des dégâts
 	label: string, -- "Pistolet laser", "Tour de contrôle Alpha"...
+	revenge: boolean?, -- foudre de la Vengeance (pas une élimination)
 }
+
+-- Raison d'un échec de vengeance : "none" (plus de cible), "left" (cible partie), "timeout".
+export type RevengeFail = (reason: string, targetName: string?) -> ()
 
 local PlotService
 local notify: (player: Player, text: string, kind: string?) -> ()
 local onDeathCallbacks: { (victim: Player) -> () } = {}
 local lastHit: { [Player]: { source: Source, time: number } } = {}
+-- victime -> joueur qui l'a éliminée (vengeance possible jusqu'à `expires`, os.clock)
+local lastKiller: { [Player]: { killer: Player, expires: number } } = {}
+-- acheteur -> vengeance payée, en attente du retour en jeu de la cible
+local pendingRevenge: { [Player]: { target: Player, deadline: number, onFail: RevengeFail } } = {}
 
 local hubCenter: Vector3
 local shopCenter: Vector3
@@ -124,6 +134,81 @@ function CombatService.damage(victim: Player, amount: number, source: Source): b
 	return true
 end
 
+-- Vengeance ---------------------------------------------------------------------------------------
+
+local function clearRevenge(victim: Player)
+	lastKiller[victim] = nil
+	victim:SetAttribute("RevengeTarget", nil)
+	victim:SetAttribute("RevengeUntil", nil)
+end
+
+-- Le joueur que `victim` peut foudroyer, ou nil (délai passé, cible partie, sans base ou coéquipière).
+function CombatService.revengeTarget(victim: Player): Player?
+	local record = lastKiller[victim]
+	if not record or os.clock() > record.expires then
+		return nil
+	end
+	local killer = record.killer
+	if killer.Parent ~= Players then
+		return nil
+	end
+	local killerPlot = CombatService.teamOf(killer)
+	if not killerPlot or killerPlot == CombatService.teamOf(victim) then
+		return nil
+	end
+	return killer
+end
+
+-- Foudroie la cible si elle est en jeu et sans bouclier. Renvoie true si elle a été frappée.
+local function strike(buyer: Player, target: Player): boolean
+	local root, humanoid = CombatService.rootOf(target)
+	if not root or not humanoid then
+		return false
+	end
+	local character = target.Character
+	if character and character:FindFirstChildOfClass("ForceField") then
+		return false
+	end
+	lastHit[target] = { source = { player = buyer, label = "Vengeance", revenge = true }, time = os.clock() }
+	Net.get("Effect"):FireAllClients("revenge", root.Position, buyer.DisplayName, target.DisplayName)
+	humanoid:TakeDamage(humanoid.Health + humanoid.MaxHealth)
+	return true
+end
+
+--[[
+	Vengeance achetée par `buyer`. Renvoie :
+	  "struck"  : la cible est foudroyée tout de suite ;
+	  "pending" : la cible est morte ou protégée, la foudre l'attend (onFail si elle ne revient pas) ;
+	  "none"    : plus personne à venger (l'appelant compense l'achat).
+]]
+function CombatService.revenge(buyer: Player, onFail: RevengeFail): string
+	local target = CombatService.revengeTarget(buyer)
+	clearRevenge(buyer) -- une seule vengeance par mort
+	if not target then
+		return "none"
+	end
+	if strike(buyer, target) then
+		return "struck"
+	end
+	pendingRevenge[buyer] = { target = target, deadline = os.clock() + Config.Revenge.pendingTime, onFail = onFail }
+	notify(buyer, "⚡ La foudre frappera " .. target.DisplayName .. " dès son retour en jeu.", "info")
+	return "pending"
+end
+
+-- Frappe les cibles en attente qui sont revenues en jeu (appelé en boucle).
+function CombatService.processRevenges()
+	for buyer, entry in pendingRevenge do
+		local target = entry.target
+		local valid = target.Parent == Players and CombatService.teamOf(target) ~= nil
+		if valid and strike(buyer, target) then
+			pendingRevenge[buyer] = nil
+		elseif not valid or os.clock() > entry.deadline then
+			pendingRevenge[buyer] = nil
+			task.spawn(entry.onFail, if valid then "timeout" else "left", target.DisplayName)
+		end
+	end
+end
+
 -- Appelé quand un joueur meurt (pour rendre un butin, etc.)
 function CombatService.onDeath(callback: (victim: Player) -> ())
 	table.insert(onDeathCallbacks, callback)
@@ -146,7 +231,16 @@ local function handleDeath(victim: Player)
 		victimProfile.Data.stats.deaths += 1
 	end
 
-	if hit and os.clock() - hit.time <= Config.Combat.killCreditTime then
+	if hit and hit.source.revenge then
+		-- foudre de la Vengeance : pas d'élimination comptée, pas de contre-vengeance
+		local buyer = hit.source.player
+		if buyer then
+			notify(victim, "⚡ " .. buyer.DisplayName .. " s'est vengé de toi !", "error")
+			if buyer.Parent == Players then
+				notify(buyer, "⚡ Vengeance accomplie : " .. victim.DisplayName .. " a été foudroyé !", "success")
+			end
+		end
+	elseif hit and os.clock() - hit.time <= Config.Combat.killCreditTime then
 		local killer = hit.source.player
 		if killer and killer.Parent == Players then
 			local profile = DataService.getProfile(killer)
@@ -156,6 +250,15 @@ local function handleDeath(victim: Player)
 			end
 			notify(killer, "💥 Tu as éliminé " .. victim.DisplayName .. " !", "success")
 			notify(victim, killer.DisplayName .. " t'a éliminé (" .. hit.source.label .. ").", "error")
+			-- la victime peut se venger pendant quelques minutes
+			lastKiller[victim] = { killer = killer, expires = os.clock() + Config.Revenge.window }
+			victim:SetAttribute("RevengeTarget", killer.DisplayName)
+			victim:SetAttribute("RevengeUntil", Workspace:GetServerTimeNow() + Config.Revenge.window)
+			-- le tueur s'est vengé à la main : plus besoin de payer
+			local record = lastKiller[killer]
+			if record and record.killer == victim then
+				clearRevenge(killer)
+			end
 		elseif hit.source.plot then
 			local teamName = hit.source.plot.slot.model:GetAttribute("TeamName") or "une équipe"
 			notify(victim, "Abattu par la défense de " .. tostring(teamName) .. " (" .. hit.source.label .. ").", "error")
@@ -193,11 +296,30 @@ end
 
 function CombatService.clear(player: Player)
 	lastHit[player] = nil
+	lastKiller[player] = nil
+	pendingRevenge[player] = nil
+	for victim, record in lastKiller do
+		if record.killer == player then
+			clearRevenge(victim)
+		end
+	end
+	for buyer, entry in pendingRevenge do
+		if entry.target == player then
+			pendingRevenge[buyer] = nil
+			task.spawn(entry.onFail, "left", player.DisplayName)
+		end
+	end
 end
 
 function CombatService.init(deps: { PlotService: any, notify: any })
 	PlotService = deps.PlotService
 	notify = deps.notify
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			CombatService.processRevenges()
+		end
+	end)
 end
 
 return CombatService

@@ -272,6 +272,51 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 	end)
 end
 
+-- Vengeance : un éclair tombe du ciel sur la cible (visible par tout le serveur).
+function Effects.revenge(position: Vector3, buyer: string, target: string)
+	Effects.playSound("Revenge", 0.9)
+	local top = position + Vector3.new(0, 120, 0)
+	local bolt = Instance.new("Model")
+	bolt.Name = "RevengeBolt"
+	local previous = top
+	local steps = 8
+	for i = 1, steps do
+		local point = top:Lerp(position, i / steps)
+		if i < steps then
+			point += Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+		end
+		local length = (point - previous).Magnitude
+		local segment = Instance.new("Part")
+		segment.Anchored = true
+		segment.CanCollide = false
+		segment.CanQuery = false
+		segment.CastShadow = false
+		segment.Material = Enum.Material.Neon
+		segment.Color = Color3.fromRGB(200, 150, 255)
+		segment.Size = Vector3.new(1.2, 1.2, length)
+		segment.CFrame = CFrame.lookAt((previous + point) / 2, point)
+		segment.Parent = bolt
+		previous = point
+	end
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(200, 150, 255)
+	light.Brightness = 6
+	light.Range = 40
+	light.Parent = bolt:FindFirstChildWhichIsA("BasePart")
+	bolt.Parent = Workspace
+	Effects.burst(position, Color3.fromRGB(200, 150, 255), 60)
+	Effects.floatingText(position + Vector3.new(0, 6, 0), "⚡ Vengeance de " .. buyer, Color3.fromRGB(230, 200, 255))
+	if target == player.DisplayName or buyer == player.DisplayName then
+		flash(Color3.fromRGB(190, 140, 255))
+	end
+	for _, part in bolt:GetChildren() do
+		if part:IsA("BasePart") then
+			TweenService:Create(part, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		end
+	end
+	Debris:AddItem(bolt, 0.7)
+end
+
 local function updateMusic()
 	local id = Sounds.Music
 	if id == "" then
@@ -344,6 +389,8 @@ function Effects.init()
 			if typeof(a) == "Vector3" then
 				Effects.burst(a, Color3.fromRGB(150, 220, 255), 30)
 			end
+		elseif kind == "revenge" and typeof(a) == "Vector3" and typeof(b) == "string" and typeof(c) == "string" then
+			Effects.revenge(a, b, c)
 		elseif kind == "research" then
 			Effects.playSound("Research", 0.7)
 			flash(Color3.fromRGB(120, 230, 255))

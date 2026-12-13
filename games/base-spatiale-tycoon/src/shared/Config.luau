@@ -110,6 +110,13 @@ Config.Combat = {
 	-- La station d'apparition est une zone sûre.
 }
 
+-- Vengeance (produit Robux, voir Monetization.luau) ---------------------------------------
+
+Config.Revenge = {
+	window = 120, -- secondes après sa mort pour acheter la vengeance
+	pendingTime = 90, -- si la cible est morte ou protégée, la foudre l'attend jusqu'à 90 s
+}
+
 -- Téléportation (boutons « Ma base » et « Boutique ») ---------------------------------
 
 Config.Travel = {

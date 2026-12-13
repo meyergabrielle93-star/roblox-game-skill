@@ -1117,6 +1117,127 @@ end
 check(drops >= 2, "une caisse tombe dans chaque base")
 eq(alice.profile.Data.stats.airdrops, 1, "statistique des largages offerts")
 
+-- 11. Vengeance ----------------------------------------------------------------------------------------------
+section("Vengeance")
+local revenge = Monetization.productByKey("Revenge")
+check(revenge ~= nil and revenge.kind == "revenge", "produit Vengeance déclaré")
+check(revenge ~= nil and revenge.suggestedPrice == 25, "prix conseillé : 25 R$")
+
+local function fresh(player, position: Vector3)
+	player.Character = makeCharacter(position)
+	CombatService.hookCharacter(player)
+	player.Character.shield = nil -- pas de bouclier de réapparition dans ces tests
+end
+local function heard(player, needle: string): boolean
+	for _, text in notifications[player.Name] or {} do
+		if string.find(text, needle, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local alicePos, bobPos = local2world(plotA, 0, 0), local2world(plotB, 0, 0)
+local function bobKillsAlice()
+	fresh(alice, alicePos)
+	fresh(bob, bobPos)
+	CombatService.damage(alice, 500, { player = bob, label = "Pistolet laser" })
+	fresh(alice, alicePos) -- Alice réapparaît
+end
+
+-- Bob élimine Alice : elle peut se venger pendant la fenêtre
+bobKillsAlice()
+check(alice:GetAttribute("RevengeTarget") == "Bob", "Alice voit qui se venger")
+eq(alice:GetAttribute("RevengeUntil"), clock + Config.Revenge.window, "fin de la fenêtre publiée (heure serveur)")
+check(CombatService.revengeTarget(alice) == bob, "Bob est la cible de la vengeance d'Alice")
+check(CombatService.revengeTarget(bob) == nil, "Bob n'a personne à venger")
+
+-- Alice achète la vengeance : Bob est foudroyé
+local bobKills, bobDeaths, aliceKills2 = bob.profile.Data.stats.kills, bob.profile.Data.stats.deaths, alice.profile.Data.stats.kills
+notifications = {}
+local sentBefore = #sent
+check(MonetizationService.grantProduct(revenge, alice, plotA) == true, "vengeance donnée")
+eq(bob.Character.humanoid.Health, 0, "Bob est foudroyé")
+eq(bob.profile.Data.stats.deaths, bobDeaths + 1, "mort comptée pour Bob")
+eq(alice.profile.Data.stats.kills, aliceKills2, "la vengeance ne compte pas comme une élimination")
+eq(bob.profile.Data.stats.kills, bobKills, "les éliminations de Bob ne changent pas")
+eq(alice.profile.Data.stats.revenges, 1, "statistique des vengeances")
+local bolt = false
+for i = sentBefore + 1, #sent do
+	local args = sent[i].args
+	if sent[i].remote == "Effect" and args[1] == "revenge" and args[3] == "Alice" and args[4] == "Bob" then
+		bolt = true
+	end
+end
+check(bolt, "tout le serveur voit l'éclair")
+check(heard(bob, "s'est vengé de toi"), "Bob sait qui l'a foudroyé")
+check(heard(alice, "Vengeance accomplie"), "Alice est prévenue")
+check(alice:GetAttribute("RevengeTarget") == nil, "une seule vengeance par mort (bouton masqué)")
+check(CombatService.revengeTarget(bob) == nil and bob:GetAttribute("RevengeTarget") == nil, "pas de contre-vengeance pour Bob")
+
+-- racheter sans nouvelle mort : compensée en crédits
+fresh(bob, bobPos)
+plotA.incomePerSec = 40
+local creditsBefore = plotA.base.credits
+notifications = {}
+check(MonetizationService.grantProduct(revenge, alice, plotA) == true, "achat sans cible accepté")
+eq(plotA.base.credits - creditsBefore, Monetization.creditPackAmount(revenge, 40), "achat sans cible : compensé en crédits")
+check(bob.Character.humanoid.Health > 0, "personne n'est foudroyé sans cible")
+check(heard(alice, "Plus personne"), "Alice sait pourquoi")
+
+-- la fenêtre expire
+bobKillsAlice()
+advance(Config.Revenge.window + 1, 1)
+check(CombatService.revengeTarget(alice) == nil, "plus de vengeance après la fenêtre")
+creditsBefore = plotA.base.credits
+MonetizationService.grantProduct(revenge, alice, plotA)
+check(plotA.base.credits > creditsBefore and bob.Character.humanoid.Health > 0, "fenêtre passée : compensation, pas de foudre")
+
+-- la cible est protégée : la foudre attend son retour en jeu
+bobKillsAlice()
+bob.Character.shield = {}
+notifications = {}
+MonetizationService.grantProduct(revenge, alice, plotA)
+check(bob.Character.humanoid.Health > 0, "le bouclier retarde la foudre")
+check(heard(alice, "dès son retour"), "Alice sait que la foudre attend")
+bob.Character.shield = nil
+advance(1)
+eq(bob.Character.humanoid.Health, 0, "Bob est foudroyé dès la fin de son bouclier")
+
+-- la cible ne revient pas à temps : compensation
+bobKillsAlice()
+bob.Character.shield = {}
+creditsBefore = plotA.base.credits
+notifications = {}
+MonetizationService.grantProduct(revenge, alice, plotA)
+advance(Config.Revenge.pendingTime + 1, 1)
+check(bob.Character.humanoid.Health > 0, "toujours protégé")
+check(plotA.base.credits > creditsBefore and heard(alice, "à temps"), "délai d'attente passé : compensation")
+bob.Character.shield = nil
+advance(1)
+check(bob.Character.humanoid.Health > 0, "pas de foudre après la compensation")
+
+-- la cible quitte le serveur pendant l'attente : compensation
+bobKillsAlice()
+bob.Character.shield = {}
+MonetizationService.grantProduct(revenge, alice, plotA)
+creditsBefore = plotA.base.credits
+notifications = {}
+CombatService.clear(bob)
+check(plotA.base.credits > creditsBefore and heard(alice, "quitté le serveur"), "cible partie : compensation")
+bob.Character.shield = nil
+
+-- la cible quitte le serveur avant l'achat : le bouton disparaît
+bobKillsAlice()
+CombatService.clear(bob)
+check(alice:GetAttribute("RevengeTarget") == nil, "cible partie : bouton masqué")
+
+-- se venger à la main rend la vengeance inutile
+bobKillsAlice()
+CombatService.damage(bob, 500, { player = alice, label = "Matraque" })
+check(alice:GetAttribute("RevengeTarget") == nil, "Alice s'est vengée elle-même : plus de bouton")
+check(bob:GetAttribute("RevengeTarget") == "Alice", "Bob peut se venger à son tour")
+fresh(bob, bobPos)
+
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then
 	process.exit(1)

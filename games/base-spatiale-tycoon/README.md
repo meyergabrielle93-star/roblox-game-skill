@@ -89,6 +89,12 @@ Les défenses ci-dessous apparaissent comme boutons d'achat une fois l'avancée 
 
 Les bases sont entourées de **murs d'énergie** : on n'y entre que par le portail (les tirs, eux, traversent les murs).
 
+**Vengeance ⚡ (25 R$)** : quand un joueur t'élimine, un bouton « Se venger de … » apparaît en haut de l'écran
+pendant 2 minutes. Payé, un éclair foudroie ce joueur (même dans une zone sûre) ; son butin est rendu comme
+pour toute mort. Une seule vengeance par mort, elle ne compte pas comme une élimination et ne permet pas de
+contre-vengeance. Si la cible est morte ou sous son bouclier, la foudre l'attend 90 s ; si elle part ou ne
+revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages : `Config.Revenge`.
+
 ### Comment fonctionne le duo ?
 
 - Un joueur seul **revendique** une base (cercle vert à l'entrée) : sa **base solo** est chargée.
@@ -136,6 +142,7 @@ Les identifiants sont à `0` : la boutique affiche « bientôt » tant qu'ils ne
    | Game pass | Thème Lave | Néons orange et sol de lave (décoratif) | 79 R$ |
    | Produit | Pack de départ | Une fois par joueur : scientifique Rare ou mieux du Paquet Laboratoire, 15 min de Surcharge x2, Traînée cosmique permanente | 49 R$ |
    | Produit | Largage pour le serveur | Toutes les bases du serveur reçoivent 5 min de revenus (min. 1 000), celle de l'acheteur 10 min ; annonce à tout le serveur | 99 R$ |
+   | Produit | Vengeance | Foudroie le joueur qui vient d'éliminer l'acheteur (bouton visible 2 min après la mort) ; sinon 5 min de revenus (min. 500) | 25 R$ |
    | Produit | Caisse de crédits | 10 min de revenus de la base (min. 500) | 49 R$ |
    | Produit | Coffre de crédits | 1 h de revenus de la base (min. 5 000) | 199 R$ |
    | Produit | Surcharge x2 | Revenus x2 pendant 15 min (cumulable) | 79 R$ |
@@ -152,6 +159,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
   d'équipe (cercle, nom sur le portail, drapeau de l'Arène). Le thème est sauvegardé avec la base ; n'importe quel
   membre qui possède le pass peut l'appliquer depuis la boutique 🛒. Couleurs et sols : `src/shared/Themes.luau`.
 - **Largage** : une caisse tombe en parachute sur le coffre de chaque base, avec une bannière « offert par … ».
+- **Vengeance** : pas listée dans la boutique ; elle s'achète avec le bouton qui apparaît après une élimination.
 
 ## Personnaliser
 
@@ -163,6 +171,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Changer les paquets, leurs prix, les 25 scientifiques, les chances, les avancées | `src/shared/Research.luau` |
 | Déplacer ou agrandir la boutique de scientifiques | `src/shared/Config.luau` (`Config.Shop`) |
 | Changer la recharge ou les règles de la téléportation | `src/shared/Config.luau` (`Config.Travel`) |
+| Changer la durée du bouton de Vengeance ou l'attente de la foudre | `src/shared/Config.luau` (`Config.Revenge`) |
 | Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
@@ -196,7 +205,7 @@ src/
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
 │       ├── BaseService      achats, crédits, coffre, saut hyperespace
-│       ├── CombatService    règles du combat (équipes, zone sûre, dégâts, éliminations)
+│       ├── CombatService    règles du combat (équipes, zone sûre, dégâts, éliminations, vengeance)
 │       ├── WeaponService    armes des joueurs, tirs vérifiés par le serveur
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
@@ -247,8 +256,8 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (160+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
-  thèmes, pack de départ, largage,
+- ✅ Simulation côté serveur (200+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+  thèmes, pack de départ, largage, vengeance,
   drapeau, barrières, tours, armes, cadence de tir, recrutement, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs

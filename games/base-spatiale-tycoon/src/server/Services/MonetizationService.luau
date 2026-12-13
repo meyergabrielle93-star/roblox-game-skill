@@ -14,7 +14,10 @@
 	  - crédits, Surcharge : pour la base de l'acheteur ;
 	  - Pack de départ (une fois par joueur, bouton masqué ensuite) : scientifique Rare ou mieux,
 	    15 min de Surcharge et la Traînée cosmique (cosmétique permanent) ;
-	  - Largage : toutes les bases actives du serveur reçoivent des crédits, celle de l'acheteur le double.
+	  - Largage : toutes les bases actives du serveur reçoivent des crédits, celle de l'acheteur le double ;
+	  - Vengeance : foudroie le joueur qui vient d'éliminer l'acheteur (voir CombatService).
+	    Si la cible a quitté le serveur ou ne revient pas en jeu, l'acheteur reçoit des crédits
+	    à la place : un achat n'est jamais perdu.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -28,6 +31,7 @@ local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 
+local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
 
 local MonetizationService = {}
@@ -120,6 +124,31 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 		local profile = DataService.getProfile(player)
 		if profile then
 			profile.Data.stats.airdrops = (profile.Data.stats.airdrops or 0) + 1
+		end
+		return true
+	elseif product.kind == "revenge" then
+		local function compensate(reason: string, targetName: string?)
+			local current = PlotService.getPlot(player)
+			if player.Parent ~= Players or not current or not current.base then
+				return
+			end
+			local amount = Monetization.creditPackAmount(product, current.incomePerSec)
+			current.base.credits += amount
+			BaseService.refreshStats(current)
+			local why = if reason == "left"
+				then tostring(targetName) .. " a quitté le serveur avant la foudre."
+				elseif reason == "timeout" then tostring(targetName) .. " n'est pas revenu en jeu à temps."
+				else "Plus personne à venger."
+			notify(player, "⚡ " .. why .. " Tu reçois " .. Format.credits(amount) .. " à la place.", "info")
+		end
+		local result = CombatService.revenge(player, compensate)
+		if result == "none" then
+			compensate("none")
+		else
+			local profile = DataService.getProfile(player)
+			if profile then
+				profile.Data.stats.revenges = (profile.Data.stats.revenges or 0) + 1
+			end
 		end
 		return true
 	elseif product.kind == "boost" then

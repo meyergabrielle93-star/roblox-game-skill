@@ -342,7 +342,8 @@ local function renderShop()
 
 	section(shopContent, "Bonus", nextOrder())
 	for _, product in Monetization.Products do
-		if product.id == 0 or product.kind == "starter" then
+		-- pack de départ : carte à part ; vengeance : bouton qui apparaît après une élimination
+		if product.id == 0 or product.kind == "starter" or product.kind == "revenge" then
 			continue
 		end
 		anything = true
