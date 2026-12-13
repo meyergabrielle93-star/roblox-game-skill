@@ -19,5 +19,6 @@ return {
 	Flag = "rbxasset://sounds/electronicpingshort.wav", -- drapeau capturé
 	RareScientist = "rbxasset://sounds/electronicpingshort.wav", -- scientifique Épique ou mieux
 	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
+	Teleport = "rbxasset://sounds/electronicpingshort.wav", -- boutons « Ma base » / « Boutique »
 	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
 }

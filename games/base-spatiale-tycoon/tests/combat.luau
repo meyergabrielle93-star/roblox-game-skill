@@ -185,6 +185,10 @@ local function makeCharacter(position: Vector3)
 	function character:GetChildren()
 		return {}
 	end
+	function character:PivotTo(cf)
+		root.CFrame = cf
+		root.Position = cf.Position
+	end
 	function character:WaitForChild(name)
 		return if name == "Humanoid" then humanoid else nil
 	end
@@ -246,6 +250,9 @@ local nextRaycast: any = nil
 local FakeWorkspace = setmetatable({
 	Raycast = function()
 		return nextRaycast
+	end,
+	GetServerTimeNow = function()
+		return clock
 	end,
 }, {
 	__index = function(_, key)
@@ -398,6 +405,7 @@ local BaseService = load("server/Services/BaseService")
 local RaidService = load("server/Services/RaidService")
 local ArenaService = load("server/Services/ArenaService")
 local ResearchService = load("server/Services/ResearchService")
+local TravelService = load("server/Services/TravelService")
 local Research = load("shared/Research")
 
 local slots = WorldBuilder.build()
@@ -475,6 +483,9 @@ local FakePlotService = {
 	onPlayerPlotChanged = function(callback)
 		table.insert(plotChanged, callback)
 	end,
+	teleportToPlot = function(player, plot)
+		player.Character:PivotTo(plot.slot.spawnCFrame)
+	end,
 }
 local movement = 0
 local FakePlayerService = {
@@ -490,6 +501,7 @@ BaseService.init({}, { notify = notify })
 RaidService.init(plots, { BaseService = BaseService, PlotService = FakePlotService, PlayerService = FakePlayerService, notify = notify })
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
 ResearchService.init(plots, { BaseService = BaseService, WeaponService = WeaponService, PlotService = FakePlotService, notify = notify })
+TravelService.init({ PlotService = FakePlotService, notify = notify })
 
 local function newBase(owned: { string })
 	local set = {}
@@ -909,6 +921,70 @@ advance(1, 1)
 check(plotB.base.research.done.forcefields == true, "Champs de force terminés")
 local gatePad = plotB.slot.pads.barrier_gate
 check(gatePad:GetAttribute("State") == "available", "le bouton de la barrière laser apparaît")
+
+-- 8. Téléportation (boutons « Ma base » et « Boutique ») -------------------------------------------
+section("Téléportation")
+local travelRemote = remotes.Travel.fire
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+bob.Character = makeCharacter(Vector3.new(0, 3, 0))
+CombatService.hookCharacter(bob)
+bob.Character.shield = nil
+clock += 100
+travelRemote(bob, "shop")
+check(ResearchService.isAtShop(bob.Character.root.Position), "« Boutique » mène à la boutique")
+check(CombatService.isInSafeZone(bob.Character.root.Position), "on arrive en zone sûre")
+check(flatDistance(bob.Character.root.Position, shopPosition) > 4, "on n'arrive pas dans le présentoir central")
+check(bob:GetAttribute("TravelReadyAt") == clock + Config.Travel.cooldown, "recharge affichée sur les boutons")
+local sentTeleport = false
+for i = #sent, math.max(1, #sent - 3), -1 do
+	if sent[i].remote == "Effect" and sent[i].args[2] == "teleport" then
+		sentTeleport = true
+	end
+end
+check(sentTeleport, "effet de téléportation")
+clock += 1
+travelRemote(bob, "base")
+check(ResearchService.isAtShop(bob.Character.root.Position), "pas de nouvelle téléportation pendant la recharge")
+check(string.find(lastNotification(bob), "recharge", 1, true) ~= nil, "Bob est prévenu de la recharge")
+clock += Config.Travel.cooldown
+travelRemote(bob, "base")
+check(flatDistance(bob.Character.root.Position, plotB.slot.spawnCFrame.Position) < 1, "« Ma base » ramène à sa base")
+-- pas de fuite en plein combat
+clock += Config.Travel.cooldown + 1
+alice.Character = makeCharacter(Vector3.new(0, 3, 0))
+CombatService.hookCharacter(alice)
+check(CombatService.damage(bob, 5, { player = alice, label = "test" }), "Alice touche Bob")
+clock += 1
+travelRemote(bob, "shop")
+check(not ResearchService.isAtShop(bob.Character.root.Position), "pas de téléportation juste après un coup")
+check(string.find(lastNotification(bob), "combat", 1, true) ~= nil, "Bob est prévenu (combat)")
+clock += Config.Travel.combatLock
+travelRemote(bob, "shop")
+check(ResearchService.isAtShop(bob.Character.root.Position), "téléportation possible une fois à l'abri")
+-- pas de téléportation avec un butin
+clock += Config.Travel.cooldown + Config.Travel.combatLock + 1
+bob:SetAttribute("Loot", 500)
+travelRemote(bob, "base")
+check(ResearchService.isAtShop(bob.Character.root.Position), "pas de téléportation avec un butin")
+check(string.find(lastNotification(bob), "butin", 1, true) ~= nil, "Bob doit ramener le butin à pied")
+bob:SetAttribute("Loot", 0)
+bob:SetAttribute("LootResearch", 40)
+travelRemote(bob, "base")
+check(ResearchService.isAtShop(bob.Character.root.Position), "ni avec de la science volée")
+bob:SetAttribute("LootResearch", 0)
+-- sans base : seulement la boutique
+local dave = makePlayer("Dave", 99)
+clock += 1
+travelRemote(dave, "base")
+check(flatDistance(dave.Character.root.Position, Vector3.new(0, 0, 0)) < 1, "pas de « Ma base » sans base")
+travelRemote(dave, "lune")
+travelRemote(dave, 42)
+check(flatDistance(dave.Character.root.Position, Vector3.new(0, 0, 0)) < 1, "destination invalide ignorée")
+clock += 1
+travelRemote(dave, "shop")
+check(ResearchService.isAtShop(dave.Character.root.Position), "la boutique est ouverte à tous")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

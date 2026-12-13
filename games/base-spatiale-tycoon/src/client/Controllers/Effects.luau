@@ -251,6 +251,12 @@ function Effects.init()
 			Effects.playSound("Flag", 0.7)
 		elseif kind == "scientist" and typeof(a) == "string" then
 			Effects.revealScientist(a, if typeof(b) == "string" then b else "", c == true)
+		elseif kind == "teleport" then
+			Effects.playSound("Teleport", 0.6)
+			flash(Color3.fromRGB(150, 220, 255))
+			if typeof(a) == "Vector3" then
+				Effects.burst(a, Color3.fromRGB(150, 220, 255), 30)
+			end
 		elseif kind == "research" then
 			Effects.playSound("Research", 0.7)
 			flash(Color3.fromRGB(120, 230, 255))

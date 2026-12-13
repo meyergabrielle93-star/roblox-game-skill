@@ -1,6 +1,7 @@
 --[[
 	Hud — interface principale : compteur de crédits et coffre, état du drapeau de l'Arène,
-	menu latéral, bulle d'aide, zone de notifications, et gestion des fenêtres (une seule ouverte à la fois).
+	boutons de téléportation (« Ma base », « Boutique »), menu latéral, bulle d'aide,
+	zone de notifications, et gestion des fenêtres (une seule ouverte à la fois).
 ]]
 
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
+local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 
 local UI = script.Parent.Parent.UI
@@ -22,6 +24,8 @@ local new = Widgets.new
 local player = Players.LocalPlayer
 
 local TOP_HEIGHT = 156 -- hauteur du panneau des crédits
+local FLAG_HEIGHT = 30 -- barre du drapeau, sous le panneau des crédits
+local TRAVEL_HEIGHT = 44 -- boutons de téléportation, sous la barre du drapeau
 
 local Hud = {}
 
@@ -37,6 +41,8 @@ local hintLabel: TextLabel
 local flagFrame: Frame
 local flagFill: Frame
 local flagLabel: TextLabel
+local travelFrame: Frame
+local travelButtons: { [string]: TextButton } = {}
 
 -- Mise à l'échelle selon la taille de l'écran (téléphone -> écran large).
 local function currentScale(): number
@@ -264,6 +270,28 @@ local function refreshFlag()
 	flagFill.Size = UDim2.fromScale(if typeof(progress) == "number" then math.clamp(progress, 0, 1) else 0, 1)
 end
 
+-- Boutons de téléportation ---------------------------------------------------------------------------
+
+local TRAVEL_TEXT = { base = "🏠 Ma base", shop = "🧪 Boutique" }
+
+local function refreshTravel()
+	local readyAt = player:GetAttribute("TravelReadyAt")
+	local left = if typeof(readyAt) == "number" then readyAt - Workspace:GetServerTimeNow() else 0
+	for destination, button in travelButtons do
+		local enabled = left <= 0 and (destination ~= "base" or State.plot ~= nil)
+		Widgets.setEnabled(button, enabled)
+		button.Text = if left > 0 then TRAVEL_TEXT[destination] .. " · " .. math.ceil(left) .. " s" else TRAVEL_TEXT[destination]
+	end
+end
+Hud.refreshTravel = refreshTravel
+
+-- Place la barre du drapeau et les boutons sous le panneau des crédits (selon l'échelle).
+local function layoutTop()
+	local scale = currentScale()
+	flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6) * scale)
+	travelFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 6) * scale)
+end
+
 -- Construction --------------------------------------------------------------------------------------
 
 function Hud.init()
@@ -339,8 +367,7 @@ function Hud.init()
 	flagFrame = new("Frame", {
 		Name = "Flag",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8 + TOP_HEIGHT * currentScale() + 6),
-		Size = UDim2.fromOffset(400, 30),
+		Size = UDim2.fromOffset(400, FLAG_HEIGHT),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.25,
 		ClipsDescendants = true,
@@ -365,6 +392,50 @@ function Hud.init()
 		ZIndex = 2,
 		Parent = flagFrame,
 	})
+
+	-- Boutons de téléportation (sous le drapeau)
+	travelFrame = new("Frame", {
+		Name = "Travel",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(400, TRAVEL_HEIGHT),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	Hud.scaled(travelFrame)
+	for index, entry in { { key = "base", color = Theme.Accent }, { key = "shop", color = Color3.fromRGB(200, 80, 180) } } do
+		local button = Widgets.button(TRAVEL_TEXT[entry.key], entry.color, {
+			Name = "Travel_" .. entry.key,
+			Size = UDim2.new(0, 180, 1, 0),
+			LayoutOrder = index,
+			Parent = travelFrame,
+		})
+		Widgets.stroke(Theme.Text, 1.5, 0.6).Parent = button
+		Widgets.onClick(button, function()
+			Net.get("Travel"):FireServer(entry.key)
+		end)
+		travelButtons[entry.key] = button
+	end
+	layoutTop()
+	player:GetAttributeChangedSignal("TravelReadyAt"):Connect(refreshTravel)
+	State.Changed:Connect(function(name)
+		if name == "Plot" then
+			refreshTravel()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			refreshTravel()
+		end
+	end)
+	refreshTravel()
 
 	-- Menu latéral (gauche)
 	local menu = new("Frame", {
@@ -443,7 +514,7 @@ function Hud.init()
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 			updateScales()
-			flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + TOP_HEIGHT * currentScale() + 6)
+			layoutTop()
 		end)
 	end
 

@@ -27,6 +27,7 @@ local WeaponService = require(Services.WeaponService)
 local RaidService = require(Services.RaidService)
 local ArenaService = require(Services.ArenaService)
 local ResearchService = require(Services.ResearchService)
+local TravelService = require(Services.TravelService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -61,6 +62,7 @@ RaidService.init(plots, {
 	notify = notify,
 })
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
+TravelService.init({ PlotService = PlotService, notify = notify })
 ResearchService.init(plots, {
 	BaseService = BaseService,
 	WeaponService = WeaponService,
@@ -88,6 +90,7 @@ local function onPlayerRemoving(player: Player)
 	WeaponService.clear(player)
 	DataService.releasePlayer(player)
 	RateLimiter.clear(player)
+	TravelService.clear(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

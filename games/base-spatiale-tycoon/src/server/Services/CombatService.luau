@@ -57,6 +57,12 @@ function CombatService.teamOf(player: Player): any?
 	return nil
 end
 
+-- Secondes écoulées depuis le dernier coup reçu (math.huge si aucun récent).
+function CombatService.lastHitAge(player: Player): number
+	local hit = lastHit[player]
+	return if hit then os.clock() - hit.time else math.huge
+end
+
 function CombatService.rootOf(player: Player): (BasePart?, Humanoid?)
 	local character = player.Character
 	if not character then

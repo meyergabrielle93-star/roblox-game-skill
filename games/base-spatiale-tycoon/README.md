@@ -19,6 +19,7 @@ sur un sol lunaire en gravité réduite.
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
+| **Téléportation** | Deux boutons en haut de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
 | **Durée** | ~1 h 30 pour finir une première base en solo, ~1 h 10 en duo (sans game pass ni drapeau). Toutes les avancées : ~1 h 30 aussi, en suivant les paquets. |
 
@@ -148,6 +149,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
 | Changer les paquets, leurs prix, les 25 scientifiques, les chances, les avancées | `src/shared/Research.luau` |
 | Déplacer ou agrandir la boutique de scientifiques | `src/shared/Config.luau` (`Config.Shop`) |
+| Changer la recharge ou les règles de la téléportation | `src/shared/Config.luau` (`Config.Travel`) |
 | Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
@@ -185,6 +187,7 @@ src/
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
+│       ├── TravelService    boutons de téléportation « Ma base » et « Boutique »
 │       ├── ResearchService  recrutement, recherche, vol de science
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
 │       ├── MeteorService    météorites à récolter
@@ -228,7 +231,7 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (110+ vérifications) : coffre, pillage, butin rendu à la mort,
+- ✅ Simulation côté serveur (130+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   drapeau, barrières, tours, armes, cadence de tir, recrutement, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs

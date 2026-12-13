@@ -109,7 +109,7 @@ local function update()
 		and State.number("Credits") >= cheapestPack()
 	then
 		targetPart = shopStand()
-		hint = "🧪 Va à la Boutique de scientifiques (entre la station et l'Arène) ouvrir ton premier paquet !"
+		hint = "🧪 Va à la Boutique de scientifiques (bouton « Boutique » en haut) ouvrir ton premier paquet !"
 	elseif not State.plot then
 		if root then
 			targetPart = nearestFreeClaimPad(root.Position)

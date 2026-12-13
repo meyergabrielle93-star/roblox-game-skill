@@ -284,6 +284,9 @@ local localPlayer = {
 	GetAttribute = function(_, name)
 		return attributes[name]
 	end,
+	GetAttributeChangedSignal = function()
+		return stubSignal
+	end,
 	WaitForChild = function(_, name)
 		if name == "Backpack" then
 			return wrap(backpack)
@@ -429,6 +432,18 @@ attributes.PlotId = 1
 attributes.Pass_DoubleCredits = true
 fireAttribute("PlotId")
 openAll("base duo")
+
+step("boutons de téléportation", function()
+	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
+	local travel = gui and gui:FindFirstChild("Travel")
+	assert(travel and travel:FindFirstChild("Travel_base") and travel:FindFirstChild("Travel_shop"), "boutons de téléportation absents")
+	attributes.TravelReadyAt = os.time() + 10
+	Hud.refreshTravel()
+	assert(string.find(travel:FindFirstChild("Travel_shop").Text, "s", 1, true), "compte à rebours absent")
+	attributes.TravelReadyAt = 0
+	Hud.refreshTravel()
+	assert(travel:FindFirstChild("Travel_base").Text == "🏠 Ma base", "bouton Ma base")
+end)
 
 step("carte de recrutement d'un scientifique", function()
 	local Effects = clientLoad("client/Controllers/Effects")

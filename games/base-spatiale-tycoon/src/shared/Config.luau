@@ -110,6 +110,14 @@ Config.Combat = {
 	-- La station d'apparition est une zone sûre.
 }
 
+-- Téléportation (boutons « Ma base » et « Boutique ») ---------------------------------
+
+Config.Travel = {
+	cooldown = 15, -- secondes entre deux téléportations
+	combatLock = 5, -- pas de téléportation dans les 5 s qui suivent un coup reçu
+	-- et jamais avec un butin sur soi (il faut le ramener à pied)
+}
+
 -- Arène et drapeau -----------------------------------------------------------
 
 Config.Arena = {

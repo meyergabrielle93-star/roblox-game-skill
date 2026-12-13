@@ -697,7 +697,16 @@ local function renderRecruit()
 		Theme.Text
 	)
 	if not atShop then
-		paragraph(recruitContent, "📍 Pour acheter, va à la Boutique de scientifiques (entre la station et l'Arène).", nextOrder(), Theme.Gold)
+		local _, go = card(
+			recruitContent,
+			nextOrder(),
+			"📍 Tu n'es pas à la boutique",
+			"Pour acheter, va à la Boutique de scientifiques (entre la station et l'Arène) ou téléporte-toi."
+		)
+		go.Text = "🧪 Y aller"
+		Widgets.onClick(go, function()
+			Net.get("Travel"):FireServer("shop")
+		end)
 	end
 
 	for _, pack in Research.Packs do
