@@ -1,6 +1,6 @@
 --[[
-	Hud — interface principale : compteur de crédits, menu latéral, bulle d'aide,
-	zone de notifications, et gestion des fenêtres (une seule ouverte à la fois).
+	Hud — interface principale : compteur de crédits et coffre, état du drapeau de l'Arène,
+	menu latéral, bulle d'aide, zone de notifications, et gestion des fenêtres (une seule ouverte à la fois).
 ]]
 
 local Players = game:GetService("Players")
@@ -31,6 +31,9 @@ local openName: string? = nil
 local labels: { [string]: TextLabel } = {}
 local hintFrame: Frame
 local hintLabel: TextLabel
+local flagFrame: Frame
+local flagFill: Frame
+local flagLabel: TextLabel
 
 -- Mise à l'échelle selon la taille de l'écran (téléphone -> écran large).
 local function currentScale(): number
@@ -156,10 +159,19 @@ local function refresh()
 		labels.credits.Text = "—"
 		labels.income.Text = "Pas encore de base"
 		labels.team.Text = "Marche sur le cercle vert d'une base libre"
+		labels.vault.Text = ""
 		menuButtons.Rebirth.BackgroundColor3 = Theme.PanelLight
 		return
 	end
 	labels.credits.Text = Format.credits(State.number("Credits"))
+	local vault, capacity = State.number("Vault"), State.number("VaultCapacity")
+	local full = capacity > 0 and vault >= capacity
+	labels.vault.Text = "🔐 Coffre : "
+		.. Format.number(vault)
+		.. " / "
+		.. Format.number(capacity)
+		.. (if full then "  — PLEIN, va le vider !" else "")
+	labels.vault.TextColor3 = if full then Theme.Danger else Theme.Gold
 	local parts = {
 		"+" .. Format.number(State.number("IncomePerSec")) .. "/s",
 		Format.multiplier(math.max(1, State.number("Multiplier"))),
@@ -170,6 +182,9 @@ local function refresh()
 	end
 	if State.memberCount() >= Config.TeamSize then
 		table.insert(parts, "Duo +" .. math.floor((Config.DuoBonus - 1) * 100 + 0.5) .. "%")
+	end
+	if State.get("HasFlag") == true then
+		table.insert(parts, "🚩 +" .. math.floor((Config.Arena.bonus - 1) * 100 + 0.5) .. "%")
 	end
 	labels.income.Text = table.concat(parts, "  ·  ")
 	local status = State.get("Status")
@@ -182,6 +197,52 @@ local function refresh()
 	menuButtons.Rebirth.BackgroundColor3 = if State.get("CanRebirth") == true then Theme.Gold else Theme.PanelLight
 end
 Hud.refresh = refresh
+
+-- État du drapeau de l'Arène (sous le compteur) -------------------------------------------------------
+
+local function teamNameOf(plotId: number): (string, Color3?)
+	local model = State.getPlotModel(plotId)
+	if not model then
+		return "?", nil
+	end
+	local name = model:GetAttribute("TeamName")
+	local floor = model.PrimaryPart
+	local text = if typeof(name) == "string" and name ~= "" then name else "Base " .. plotId
+	local static = model:FindFirstChild("Static")
+	local claim = static and static:FindFirstChild("ClaimPad")
+	local color = if claim and claim:IsA("BasePart") then claim.Color elseif floor then floor.Color else nil
+	return text, color
+end
+
+local function refreshFlag()
+	local arena = State.arena()
+	if not arena then
+		flagFrame.Visible = false
+		return
+	end
+	flagFrame.Visible = true
+	local ownerId = arena:GetAttribute("OwnerPlotId")
+	local captureId = arena:GetAttribute("CapturePlotId")
+	local progress = arena:GetAttribute("CaptureProgress")
+	local contested = arena:GetAttribute("Contested") == true
+	local myId = player:GetAttribute("PlotId")
+	local text: string
+	if typeof(ownerId) == "number" and ownerId ~= 0 then
+		local name = teamNameOf(ownerId)
+		text = if ownerId == myId then "🚩 Ton équipe tient le drapeau !" else "🚩 Drapeau : " .. name
+	else
+		text = "🚩 Drapeau libre — va au centre de l'Arène"
+	end
+	if contested then
+		text ..= "  ·  ⚔️ contesté"
+	elseif typeof(captureId) == "number" and captureId ~= 0 then
+		local name, color = teamNameOf(captureId)
+		text ..= "  ·  capture : " .. (if captureId == myId then "toi" else name)
+		flagFill.BackgroundColor3 = color or Theme.Accent
+	end
+	flagLabel.Text = text
+	flagFill.Size = UDim2.fromScale(if typeof(progress) == "number" then math.clamp(progress, 0, 1) else 0, 1)
+end
 
 -- Construction --------------------------------------------------------------------------------------
 
@@ -199,7 +260,7 @@ function Hud.init()
 		Name = "Credits",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(400, 104),
+		Size = UDim2.fromOffset(400, 130),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.15,
 		Parent = gui,
@@ -227,13 +288,53 @@ function Hud.init()
 		LayoutOrder = 2,
 		Parent = top,
 	})
+	labels.vault = Widgets.label({
+		Name = "Vault",
+		Text = "",
+		TextColor3 = Theme.Gold,
+		Size = UDim2.new(1, -20, 0, 24),
+		MaxTextSize = 19,
+		LayoutOrder = 3,
+		Parent = top,
+	})
 	labels.team = Widgets.label({
 		Text = "",
 		TextColor3 = Theme.Accent,
 		Size = UDim2.new(1, -20, 0, 22),
 		MaxTextSize = 18,
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 		Parent = top,
+	})
+
+	-- Drapeau de l'Arène (sous le compteur)
+	flagFrame = new("Frame", {
+		Name = "Flag",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8 + 130 * currentScale() + 6),
+		Size = UDim2.fromOffset(400, 30),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.25,
+		ClipsDescendants = true,
+		Parent = gui,
+	}, { Widgets.corner(10), Widgets.stroke(Theme.Gold, 1.5, 0.5) })
+	Hud.scaled(flagFrame)
+	flagFill = new("Frame", {
+		Name = "Progress",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.Accent,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Parent = flagFrame,
+	}, { Widgets.corner(10) })
+	flagLabel = Widgets.label({
+		Name = "FlagLabel",
+		Text = "",
+		Size = UDim2.new(1, -16, 1, -8),
+		Position = UDim2.fromOffset(8, 4),
+		TextColor3 = Theme.Text,
+		MaxTextSize = 17,
+		ZIndex = 2,
+		Parent = flagFrame,
 	})
 
 	-- Menu latéral (gauche)
@@ -241,13 +342,14 @@ function Hud.init()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(176, 4 * 56),
+		Size = UDim2.fromOffset(176, 5 * 56),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Widgets.list(10) })
 	Hud.scaled(menu)
 	local entries = {
 		{ key = "Team", text = "👥  Équipe" },
+		{ key = "Combat", text = "⚔️  Combat" },
 		{ key = "Shop", text = "🛒  Boutique" },
 		{ key = "Rebirth", text = "🚀  Hyperespace" },
 		{ key = "Settings", text = "⚙️  Réglages" },
@@ -309,8 +411,26 @@ function Hud.init()
 
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScales)
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			updateScales()
+			flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + 130 * currentScale() + 6)
+		end)
 	end
+
+	task.spawn(function()
+		local world = Workspace:WaitForChild("World", 30)
+		local arena = world and world:WaitForChild("Arena", 30)
+		if arena then
+			arena.AttributeChanged:Connect(refreshFlag)
+		end
+		refreshFlag()
+	end)
+	State.Changed:Connect(function(name)
+		if name == "Plot" or name == "TeamName" then
+			refreshFlag()
+		end
+	end)
+	refreshFlag()
 
 	State.Changed:Connect(refresh)
 	refresh()

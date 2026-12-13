@@ -1,0 +1,761 @@
+--[[
+	Simulation des règles de combat côté serveur, avec Lune (hors Roblox) :
+	coffre, pillage, butin rendu à la mort, drapeau de l'Arène, barrières, tours et armes.
+
+	Les vrais modules du serveur sont chargés (CombatService, DefenseService, WeaponService,
+	RaidService, ArenaService, BaseService, ModelLibrary, WorldBuilder) ; seuls les joueurs,
+	la sauvegarde, le réseau, le temps et les rayons (Raycast) sont simulés.
+	    lune run tests/combat.luau
+]]
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local process = require("@lune/process")
+
+local RealInstance = roblox.Instance
+local CFrame = roblox.CFrame
+local Vector3 = roblox.Vector3
+
+local dataModel = RealInstance.new("DataModel")
+local RealWorkspace = dataModel:GetService("Workspace")
+
+-- Temps simulé ---------------------------------------------------------------------------------
+local clock = 1000
+local fakeOs = setmetatable({
+	clock = function()
+		return clock
+	end,
+	time = function()
+		return 1700000000 + math.floor(clock)
+	end,
+}, { __index = os })
+
+-- Signaux et tâches simulés ----------------------------------------------------------------------
+local function newSignal()
+	local handlers = {}
+	local signal = {}
+	function signal:Connect(fn)
+		table.insert(handlers, fn)
+		return { Disconnect = function() end }
+	end
+	function signal:Once(fn)
+		local fired = false
+		return signal:Connect(function(...)
+			if not fired then
+				fired = true
+				fn(...)
+			end
+		end)
+	end
+	local function fire(...)
+		for _, fn in table.clone(handlers) do
+			fn(...)
+		end
+	end
+	return signal, fire
+end
+
+local loops: { thread } = {}
+local fakeTask = {}
+function fakeTask.spawn(fn, ...)
+	local co = coroutine.create(fn)
+	local ok, err = coroutine.resume(co, ...)
+	if not ok then
+		error(err)
+	end
+	if coroutine.status(co) ~= "dead" then
+		table.insert(loops, co)
+	end
+end
+fakeTask.defer = fakeTask.spawn
+function fakeTask.wait()
+	coroutine.yield()
+end
+function fakeTask.delay() end
+
+-- avance le temps et fait faire un tour à chaque boucle de fond
+local function advance(seconds: number, stepSize: number?)
+	local dt = stepSize or 0.25
+	local elapsed = 0
+	while elapsed < seconds - 1e-9 do
+		clock += dt
+		elapsed += dt
+		for _, co in table.clone(loops) do
+			local ok, err = coroutine.resume(co)
+			if not ok then
+				error(err)
+			end
+		end
+	end
+end
+
+-- Réseau simulé ---------------------------------------------------------------------------------
+local sent: { { remote: string, args: { any } } } = {}
+local remotes = {}
+local function remote(name: string)
+	if not remotes[name] then
+		local signal, fire = newSignal()
+		remotes[name] = {
+			OnServerEvent = signal,
+			fire = fire,
+			FireClient = function(_, player, ...)
+				table.insert(sent, { remote = name, args = { player, ... } })
+			end,
+			FireAllClients = function(_, ...)
+				table.insert(sent, { remote = name, args = { ... } })
+			end,
+		}
+	end
+	return remotes[name]
+end
+local FakeNet = {
+	get = function(name)
+		return remote(name)
+	end,
+	getUnreliable = function(name)
+		return remote(name)
+	end,
+	setup = function() end,
+}
+
+-- Joueurs simulés ---------------------------------------------------------------------------------
+local notifications: { [string]: { string } } = {}
+local function notify(player, text)
+	notifications[player.Name] = notifications[player.Name] or {}
+	table.insert(notifications[player.Name], text)
+end
+local function lastNotification(player): string
+	local list = notifications[player.Name] or {}
+	return list[#list] or ""
+end
+
+local playerList = {}
+local FakePlayers = {}
+
+local function makeCharacter(position: Vector3)
+	local character = { tool = nil, shield = nil }
+	local died, fireDied = newSignal()
+	local humanoid = { Health = 100, MaxHealth = 100, Died = died }
+	function humanoid:IsA(className)
+		return className == "Humanoid"
+	end
+	function humanoid:TakeDamage(amount)
+		if character.shield then
+			return
+		end
+		self.Health = math.max(0, self.Health - amount)
+		if self.Health <= 0 then
+			fireDied()
+		end
+	end
+	local root = { Position = position, CFrame = CFrame.new(position) }
+	function root:IsA(className)
+		return className == "BasePart"
+	end
+	function root:FindFirstAncestorOfClass()
+		return character
+	end
+	function root:IsDescendantOf(other)
+		return other == character
+	end
+	character.humanoid = humanoid
+	character.root = root
+	function character:FindFirstChildOfClass(className)
+		if className == "Humanoid" then
+			return humanoid
+		elseif className == "ForceField" then
+			return character.shield
+		elseif className == "Tool" then
+			return character.tool
+		end
+		return nil
+	end
+	function character:FindFirstChild(name)
+		if name == "HumanoidRootPart" then
+			return root
+		end
+		return nil
+	end
+	function character:FindFirstAncestorOfClass()
+		return nil
+	end
+	function character:GetChildren()
+		return {}
+	end
+	function character:WaitForChild(name)
+		return if name == "Humanoid" then humanoid else nil
+	end
+	return character
+end
+
+local function moveTo(player, position: Vector3)
+	local root = player.Character.root
+	root.Position = position
+	root.CFrame = CFrame.new(position)
+end
+
+local function makePlayer(name: string, userId: number)
+	local attributes = {}
+	local backpack = RealInstance.new("Folder")
+	backpack.Name = "Backpack"
+	local player = {
+		Name = name,
+		DisplayName = name,
+		UserId = userId,
+		Parent = FakePlayers,
+		CharacterAdded = (newSignal()),
+		backpack = backpack,
+		plot = nil,
+		profile = { Data = { stats = { totalEarned = 0, kills = 0, deaths = 0, raids = 0, captures = 0, purchases = 0, rebirths = 0 } } },
+	}
+	function player:GetAttribute(key)
+		return attributes[key]
+	end
+	function player:SetAttribute(key, value)
+		attributes[key] = value
+	end
+	function player:FindFirstChild()
+		return nil
+	end
+	function player:FindFirstChildOfClass(className)
+		return if className == "Backpack" then backpack else nil
+	end
+	player.Character = makeCharacter(Vector3.new(0, 3, 0))
+	table.insert(playerList, player)
+	return player
+end
+
+FakePlayers.PlayerAdded = (newSignal())
+function FakePlayers:GetPlayers()
+	return playerList
+end
+function FakePlayers:GetPlayerFromCharacter(character)
+	for _, player in playerList do
+		if player.Character == character then
+			return player
+		end
+	end
+	return nil
+end
+
+-- Raycast simulé : le test choisit ce que touche le prochain rayon
+local nextRaycast: any = nil
+local FakeWorkspace = setmetatable({
+	Raycast = function()
+		return nextRaycast
+	end,
+}, {
+	__index = function(_, key)
+		return (RealWorkspace :: any)[key]
+	end,
+})
+
+-- Chargeur de modules -------------------------------------------------------------------------------
+local function moduleProxy(path: string): any
+	return setmetatable({ __path = path }, {
+		__index = function(_, key)
+			if key == "WaitForChild" or key == "FindFirstChild" then
+				return function(_, child)
+					return moduleProxy(path .. "/" .. child)
+				end
+			elseif key == "Parent" then
+				return moduleProxy(string.match(path, "^(.*)/[^/]+$") or "")
+			end
+			return moduleProxy(path .. "/" .. key)
+		end,
+	})
+end
+
+local overrides: { [string]: any } = {
+	["shared/Net"] = FakeNet,
+	["server/Services/DataService"] = {
+		getProfile = function(player)
+			return player.profile
+		end,
+		sanitizeBase = function() end,
+		isLoaded = function()
+			return true
+		end,
+	},
+}
+
+local services = {
+	Players = FakePlayers,
+	Workspace = FakeWorkspace,
+	Lighting = dataModel:GetService("Lighting"),
+	ServerStorage = dataModel:GetService("ServerStorage"),
+	ReplicatedStorage = { WaitForChild = function() return moduleProxy("shared") end },
+	Debris = { AddItem = function() end },
+	TweenService = { Create = function() return { Play = function() end } end },
+	PhysicsService = {},
+	RunService = { IsServer = function() return true end, Heartbeat = { Wait = function() return 0.1 end } },
+}
+
+local cache = {}
+local function load(path: string): any
+	if overrides[path] then
+		return overrides[path]
+	end
+	if cache[path] then
+		return cache[path]
+	end
+	local folder = string.match(path, "^(.*)/[^/]+$") or ""
+	local env = {
+		game = {
+			GetService = function(_, name)
+				-- le décor est construit dans le vrai Workspace ; les rayons passent par le faux
+				if name == "Workspace" and (path == "server/Services/WorldBuilder" or path == "server/Services/ModelLibrary") then
+					return RealWorkspace
+				end
+				return services[name] or error("service non simulé : " .. name)
+			end,
+		},
+		script = { Parent = moduleProxy(folder) },
+		require = function(target)
+			return load(target.__path)
+		end,
+		Instance = {
+			new = function(className)
+				if className == "ForceField" then
+					-- bouclier de réapparition : posé sur le personnage simulé
+					return setmetatable({}, {
+						__newindex = function(self, key, value)
+							rawset(self, key, value)
+							if key == "Parent" and type(value) == "table" then
+								value.shield = self
+							end
+						end,
+					})
+				end
+				return RealInstance.new(className)
+			end,
+		},
+		CFrame = CFrame,
+		Vector3 = Vector3,
+		Vector2 = roblox.Vector2,
+		Color3 = roblox.Color3,
+		UDim = roblox.UDim,
+		UDim2 = roblox.UDim2,
+		Enum = roblox.Enum,
+		PhysicalProperties = roblox.PhysicalProperties,
+		RaycastParams = { new = function() return {} end },
+		Random = {
+			new = function(seed)
+				math.randomseed(seed)
+				return { NextNumber = function(_, a, b) return a + math.random() * (b - a) end }
+			end,
+		},
+		task = fakeTask,
+		os = fakeOs,
+		warn = function(...)
+			print("warn:", ...)
+		end,
+	}
+	local chunk = luau.load(fs.readFile("src/" .. path .. ".luau"), { debugName = path, environment = env })
+	cache[path] = chunk()
+	return cache[path]
+end
+
+-- Vérifications ----------------------------------------------------------------------------------------
+local passed, failed = 0, 0
+local function check(condition: boolean, message: string)
+	if condition then
+		passed += 1
+	else
+		failed += 1
+		print("  ÉCHEC : " .. message)
+	end
+end
+local function section(name: string)
+	print(name)
+end
+
+-- Monde et équipes --------------------------------------------------------------------------------------
+local Config = load("shared/Config")
+local Economy = load("shared/Economy")
+local Items = load("shared/Items")
+local WorldBuilder = load("server/Services/WorldBuilder")
+local ModelLibrary = load("server/Services/ModelLibrary")
+local CombatService = load("server/Services/CombatService")
+local DefenseService = load("server/Services/DefenseService")
+local WeaponService = load("server/Services/WeaponService")
+local BaseService = load("server/Services/BaseService")
+local RaidService = load("server/Services/RaidService")
+local ArenaService = load("server/Services/ArenaService")
+
+local slots = WorldBuilder.build()
+
+-- Lune n'implémente pas Model:GetPivot / PivotTo : petite enveloppe qui les ajoute.
+local function withPivot(real: any): any
+	if typeof(real) ~= "Instance" or not (real:IsA("Model") or real:IsA("Folder")) then
+		return real
+	end
+	return setmetatable({}, {
+		__index = function(_, key)
+			if key == "GetPivot" then
+				return function()
+					return real.PrimaryPart.CFrame
+				end
+			elseif key == "PivotTo" then
+				return function(_, target)
+					local delta = target * real.PrimaryPart.CFrame:Inverse()
+					for _, descendant in real:GetDescendants() do
+						if descendant:IsA("BasePart") then
+							descendant.CFrame = delta * descendant.CFrame
+						end
+					end
+				end
+			elseif key == "FindFirstChild" then
+				return function(_, name)
+					return withPivot(real:FindFirstChild(name))
+				end
+			end
+			local value = real[key]
+			if type(value) == "function" then
+				return function(_, ...)
+					return value(real, ...)
+				end
+			end
+			return value
+		end,
+		__newindex = function(_, key, value)
+			real[key] = value
+		end,
+	})
+end
+
+local function fakePrompt()
+	local triggered, fireTriggered = newSignal()
+	local holdBegan, fireHold = newSignal()
+	return { Triggered = triggered, PromptButtonHoldBegan = holdBegan, fire = fireTriggered, fireHold = fireHold }
+end
+
+local plots = {}
+local realBuildings = {}
+for _, slot in slots do
+	realBuildings[slot.id] = slot.buildings
+	slot.buildings = withPivot(slot.buildings)
+	slot.vault.model = withPivot(slot.vault.model)
+	slot.vault.collectPrompt = fakePrompt() :: any
+	slot.vault.raidPrompt = fakePrompt() :: any
+	table.insert(plots, {
+		id = slot.id,
+		slot = slot,
+		members = {},
+		status = "free",
+		token = 1,
+		multiplier = 1,
+		incomePerSec = 0,
+		busy = false,
+	})
+end
+
+local plotChanged = {}
+local FakePlotService = {
+	getPlot = function(player)
+		return player.plot
+	end,
+	onPlayerPlotChanged = function(callback)
+		table.insert(plotChanged, callback)
+	end,
+}
+local movement = 0
+local FakePlayerService = {
+	applyMovement = function()
+		movement += 1
+	end,
+}
+
+CombatService.init({ PlotService = FakePlotService, notify = notify })
+DefenseService.init({ notify = notify })
+WeaponService.init()
+BaseService.init({}, { notify = notify })
+RaidService.init(plots, { BaseService = BaseService, PlotService = FakePlotService, PlayerService = FakePlayerService, notify = notify })
+ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
+
+local function newBase(owned: { string })
+	local set = {}
+	for _, id in owned do
+		set[id] = true
+	end
+	return { credits = 0, totalEarned = 0, owned = set, rebirths = 0, boostUntil = 0, vault = 0 }
+end
+
+local function join(player, plot, owned: { string })
+	table.insert(plot.members, player)
+	player.plot = plot
+	player:SetAttribute("PlotId", plot.id)
+	plot.status = "active"
+	plot.base = plot.base or newBase(owned)
+	plot.slot.model:SetAttribute("TeamName", player.Name)
+	BaseService.refreshStats(plot)
+end
+
+local function local2world(plot, x: number, z: number): Vector3
+	return (plot.slot.origin * CFrame.new(x, 3, z)).Position
+end
+
+local alice = makePlayer("Alice", 1) -- base 1
+local bob = makePlayer("Bob", 2) -- base 2
+local carl = makePlayer("Carl", 3) -- sans base
+local plotA, plotB = plots[1], plots[2]
+local starter = { "drill_1", "drill_2", "solar", "drill_3", "scan_1" } -- 5 constructions : coffre pillable
+join(alice, plotA, starter)
+join(bob, plotB, starter)
+
+-- 1. Règles de combat ------------------------------------------------------------------------------------
+section("Règles de combat")
+moveTo(alice, local2world(plotA, 0, 0))
+moveTo(bob, local2world(plotA, 0, -40))
+check(CombatService.teamOf(carl) == nil, "un joueur sans base n'a pas d'équipe")
+check(CombatService.isTarget(bob, plotA), "Bob (autre équipe) est une cible pour la base 1")
+check(not CombatService.isTarget(alice, plotA), "pas de tir ami")
+check(not CombatService.isTarget(carl, plotA), "un joueur sans base n'est jamais une cible")
+check(not CombatService.damage(carl, 10, { player = bob, label = "test" }), "on ne blesse pas un joueur sans base")
+check(not CombatService.damage(bob, 10, { player = carl, label = "test" }), "un joueur sans base ne blesse personne")
+local hx, hz = Config.hubCenter()
+moveTo(bob, Vector3.new(hx + 5, 3, hz))
+check(CombatService.isInSafeZone(bob.Character.root.Position), "la station est une zone sûre")
+check(not CombatService.damage(bob, 10, { player = alice, label = "test" }), "personne n'est blessé dans la station")
+moveTo(bob, local2world(plotA, 0, -40))
+check(CombatService.damage(bob, 10, { player = alice, label = "test" }), "Alice peut blesser Bob")
+check(bob.Character.humanoid.Health == 90, "Bob a perdu 10 PV")
+bob.Character.shield = {}
+check(not CombatService.damage(bob, 10, { player = alice, label = "test" }), "le bouclier de réapparition protège")
+bob.Character.shield = nil
+bob.Character.humanoid.Health = 100
+
+-- 2. Coffre --------------------------------------------------------------------------------------------------
+section("Coffre-fort")
+plotA.incomePerSec = 10
+local capacity = Economy.vaultCapacity(10)
+BaseService.addToVault(plotA, capacity + 500)
+check(plotA.base.vault == capacity, "le coffre est plafonné")
+check(plotA.slot.model:GetAttribute("Vault") == capacity, "attribut Vault répliqué")
+BaseService.collectVault(plotA, bob)
+check(plotA.base.vault == capacity, "un ennemi ne peut pas vider le coffre avec Récupérer")
+plotA.slot.vault.collectPrompt.fire(bob)
+check(plotA.base.vault == capacity, "le bouton Récupérer ignore les autres équipes")
+plotA.slot.vault.collectPrompt.fire(alice)
+check(plotA.base.vault == 0 and plotA.base.credits == capacity, "Alice vide le coffre dans le portefeuille")
+
+-- 3. Pillage --------------------------------------------------------------------------------------------------
+section("Pillage")
+local vaultPosition = plotA.slot.vault.model:GetPivot().Position
+plotA.base.vault = 10000
+plotA.base.owned = { drill_1 = true }
+moveTo(bob, vaultPosition + Vector3.new(0, 0, -6))
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.vault == 10000, "une base débutante est protégée")
+plotA.base.owned = newBase(starter).owned
+
+moveTo(bob, local2world(plotA, 0, -70))
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.vault == 10000, "il faut être près du coffre pour piller")
+
+moveTo(bob, vaultPosition + Vector3.new(0, 0, -6))
+plotA.slot.vault.raidPrompt.fireHold(bob)
+check(string.find(lastNotification(alice), "pille", 1, true) ~= nil, "Alice est prévenue du pillage en cours")
+plotA.slot.vault.raidPrompt.fire(bob)
+local stolen = math.floor(10000 * Config.Vault.raidPercent)
+check(plotA.base.vault == 10000 - stolen, "Bob emporte " .. stolen)
+check(bob:GetAttribute("Loot") == stolen, "Bob porte le butin")
+check(movement > 0, "le pilleur est ralenti")
+check(RaidService.carrying(bob) == stolen, "butin suivi par le serveur")
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.vault == 10000 - stolen, "pas de second pillage avec un butin sur le dos")
+
+-- Bob est éliminé par Alice : le butin retourne au coffre
+local aliceKills = alice.profile.Data.stats.kills
+CombatService.hookCharacter(bob)
+bob.Character.shield = nil
+CombatService.damage(bob, 200, { player = alice, label = "Pistolet laser" })
+check(bob.Character.humanoid.Health == 0, "Bob est éliminé")
+check(plotA.base.vault == 10000, "le butin est revenu dans le coffre d'Alice")
+check(bob:GetAttribute("Loot") == 0, "Bob n'a plus de butin")
+check(alice.profile.Data.stats.kills == aliceKills + 1, "élimination comptée pour Alice")
+check(bob.profile.Data.stats.deaths == 1, "mort comptée pour Bob")
+
+-- Bob réapparaît et retente : coffre verrouillé
+bob.Character = makeCharacter(vaultPosition + Vector3.new(0, 0, -6))
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.vault == 10000, "coffre verrouillé juste après un pillage")
+check(string.find(lastNotification(bob), "verrouillé", 1, true) ~= nil, "Bob sait que le coffre est verrouillé")
+
+-- après le verrou, Bob pille puis rentre chez lui
+advance(Config.Vault.raidCooldown + 1, 1)
+plotA.slot.vault.raidPrompt.fire(bob)
+check(bob:GetAttribute("Loot") == stolen, "nouveau pillage après le verrou")
+local bobCredits = plotB.base.credits
+moveTo(bob, local2world(plotB, 0, 0))
+advance(0.5)
+check(plotB.base.credits == bobCredits + stolen, "butin déposé dans la base de Bob")
+check(bob:GetAttribute("Loot") == 0, "butin déposé")
+check(bob.profile.Data.stats.raids == 1, "pillage réussi compté")
+
+-- un pilleur qui quitte son équipe perd son butin (rendu au coffre)
+advance(Config.Vault.raidCooldown + 1, 1)
+moveTo(bob, vaultPosition + Vector3.new(0, 0, -6))
+local before = plotA.base.vault
+plotA.slot.vault.raidPrompt.fire(bob)
+check(plotA.base.vault < before, "troisième pillage")
+for _, callback in plotChanged do
+	callback(bob)
+end
+check(plotA.base.vault == before, "butin rendu quand le pilleur change d'équipe")
+
+-- 4. Drapeau --------------------------------------------------------------------------------------------------
+section("Drapeau de l'Arène")
+local arena = WorldBuilder.arena.model
+moveTo(bob, local2world(plotB, 0, 0))
+moveTo(alice, Vector3.new(2, 3, 0))
+local multiplierBefore = plotA.multiplier
+advance(Config.Arena.captureTime / 2)
+check(arena:GetAttribute("CapturePlotId") == plotA.id, "Alice est en train de capturer")
+check(arena:GetAttribute("OwnerPlotId") == 0, "pas encore capturé à mi-chemin")
+advance(Config.Arena.captureTime / 2 + 0.5)
+check(arena:GetAttribute("OwnerPlotId") == plotA.id, "Alice a capturé le drapeau")
+check(plotA.hasFlag == true, "la base 1 tient le drapeau")
+check(math.abs(plotA.multiplier - multiplierBefore * Config.Arena.bonus) < 1e-6, "bonus de revenus du drapeau appliqué")
+check(plotA.slot.model:GetAttribute("HasFlag") == true, "attribut HasFlag répliqué")
+check(alice.profile.Data.stats.captures == 1, "capture comptée")
+
+-- Bob arrive : contesté, rien ne bouge
+moveTo(bob, Vector3.new(-2, 3, 0))
+advance(Config.Arena.captureTime + 1)
+check(arena:GetAttribute("Contested") == true, "drapeau contesté à deux équipes")
+check(arena:GetAttribute("OwnerPlotId") == plotA.id, "pas de capture quand c'est contesté")
+
+-- Alice part : Bob capture
+moveTo(alice, local2world(plotA, 0, 0))
+advance(Config.Arena.captureTime + 1)
+check(arena:GetAttribute("OwnerPlotId") == plotB.id, "Bob a pris le drapeau")
+check(plotA.hasFlag == false and plotB.hasFlag == true, "le bonus change de camp")
+check(math.abs(plotA.multiplier - multiplierBefore) < 1e-6, "Alice perd le bonus")
+
+-- un joueur sans base ne peut rien capturer
+moveTo(bob, local2world(plotB, 0, 0))
+moveTo(carl, Vector3.new(0, 3, 0))
+advance(Config.Arena.captureTime + 1)
+check(arena:GetAttribute("OwnerPlotId") == plotB.id, "un joueur sans base ne capture pas")
+
+-- l'équipe qui tient le drapeau quitte le serveur : drapeau libre
+plotB.status = "free"
+plotB.members = {}
+advance(0.25)
+check(arena:GetAttribute("OwnerPlotId") == 0, "drapeau libéré quand l'équipe part")
+plotB.status = "active"
+plotB.members = { bob }
+
+-- 5. Défenses -------------------------------------------------------------------------------------------------
+section("Défenses")
+for _, id in { "barrier_gate", "tower_1" } do
+	plotA.base.owned[id] = true
+	ModelLibrary.buildItem(realBuildings[plotA.id], plotA.slot.origin, Items.ById[id], plotA.slot.color)
+end
+DefenseService.attach(plotA)
+check(plotA.defense.towers.tower_1 ~= nil, "tour enregistrée")
+check(#plotA.defense.barriers == 1, "barrière enregistrée")
+
+-- Bob traverse la barrière de l'entrée ; Alice aussi (elle ne doit rien prendre)
+bob.Character = makeCharacter(local2world(plotA, 0, -77))
+alice.Character = makeCharacter(local2world(plotA, 2, -77))
+nextRaycast = nil -- ligne de vue dégagée
+advance(0.25)
+check(bob.Character.humanoid.Health < 100, "la barrière laser blesse Bob")
+check(alice.Character.humanoid.Health == 100, "la barrière ne blesse pas son équipe")
+
+-- la tour tire sur Bob hors de la barrière mais à portée
+bob.Character = makeCharacter(local2world(plotA, -40, -95))
+advance(2)
+check(bob.Character.humanoid.Health < 100, "la tour tire sur Bob à portée")
+local towerShots = 0
+for _, message in sent do
+	if message.remote == "Shot" and message.args[3] == "tower" then
+		towerShots += 1
+	end
+end
+check(towerShots > 0, "les tirs de la tour sont envoyés aux clients")
+
+-- hors de portée : rien
+bob.Character = makeCharacter(local2world(plotA, 0, -300))
+advance(2)
+check(bob.Character.humanoid.Health == 100, "hors de portée, la tour ne tire pas")
+
+-- ligne de vue bloquée : rien
+bob.Character = makeCharacter(local2world(plotA, -40, -95))
+nextRaycast = { Instance = { IsDescendantOf = function() return false end }, Position = Vector3.new() }
+advance(2)
+check(bob.Character.humanoid.Health == 100, "pas de tir sans ligne de vue")
+nextRaycast = nil
+
+-- 6. Armes ----------------------------------------------------------------------------------------------------
+section("Armes")
+WeaponService.syncPlayer(bob)
+local tools = {}
+for _, child in bob.backpack:GetChildren() do
+	tools[child:GetAttribute("WeaponId")] = true
+end
+check(tools.baton and tools.pistol and not tools.rifle, "Bob reçoit la matraque et le pistolet (pas le fusil)")
+WeaponService.syncPlayer(carl)
+check(#carl.backpack:GetChildren() == 0, "pas d'arme sans base")
+
+local fire = remotes.WeaponFire.fire
+local function fakeTool(id: string)
+	return { GetAttribute = function() return id end, FindFirstChild = function() return nil end }
+end
+-- Bob vise Alice avec le pistolet
+bob.Character = makeCharacter(local2world(plotA, 0, -110))
+alice.Character = makeCharacter(local2world(plotA, 0, -100))
+bob.Character.tool = fakeTool("pistol")
+nextRaycast = { Instance = alice.Character.root, Position = alice.Character.root.Position }
+fire(bob, "pistol", alice.Character.root.Position)
+check(alice.Character.humanoid.Health == 100 - load("shared/Weapons").ById.pistol.damage, "le pistolet touche Alice")
+fire(bob, "pistol", alice.Character.root.Position)
+check(alice.Character.humanoid.Health == 100 - load("shared/Weapons").ById.pistol.damage, "cadence de tir respectée")
+clock += 1
+fire(bob, "rifle", alice.Character.root.Position)
+check(alice.Character.humanoid.Health == 100 - load("shared/Weapons").ById.pistol.damage, "arme non débloquée refusée")
+bob.Character.tool = nil
+fire(bob, "pistol", alice.Character.root.Position)
+check(alice.Character.humanoid.Health == 100 - load("shared/Weapons").ById.pistol.damage, "arme pas en main refusée")
+fire(bob, "pistol", "pas un vecteur")
+fire(bob, 42, Vector3.new())
+check(true, "entrées invalides ignorées sans erreur")
+
+-- Bob détruit la tour d'Alice
+bob.Character.tool = fakeTool("pistol")
+local tower = plotA.defense.towers.tower_1
+local towerPart = tower.model:FindFirstChild("Platform")
+local shots = 0
+while tower.disabledUntil == 0 and shots < 100 do
+	clock += 1
+	nextRaycast = { Instance = towerPart, Position = towerPart.CFrame.Position }
+	fire(bob, "pistol", towerPart.CFrame.Position)
+	shots += 1
+end
+check(tower.disabledUntil > 0, "la tour est détruite après " .. shots .. " tirs")
+check(tower.model:GetAttribute("Destroyed") == true, "tour marquée détruite")
+bob.Character = makeCharacter(local2world(plotA, -40, -95))
+nextRaycast = nil
+advance(2)
+check(bob.Character.humanoid.Health == 100, "une tour détruite ne tire plus")
+advance(Config.Combat.towerRespawn + 1)
+check(tower.disabledUntil == 0 and tower.hp == Items.ById.tower_1.health, "la tour se répare")
+bob.Character = makeCharacter(local2world(plotA, -40, -95))
+advance(2)
+check(bob.Character.humanoid.Health < 100, "la tour réparée tire de nouveau")
+
+-- Alice ne peut pas endommager sa propre tour
+local hpBefore = tower.hp
+alice.Character.tool = fakeTool("pistol")
+clock += 1
+nextRaycast = { Instance = towerPart, Position = towerPart.CFrame.Position }
+fire(alice, "pistol", towerPart.CFrame.Position)
+check(tower.hp == hpBefore, "on n'endommage pas ses propres tours")
+
+print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

@@ -569,6 +569,267 @@ function recipes.rocket(model, o, item, plotColor)
 	end
 end
 
+-- Défenses ----------------------------------------------------------------------------
+
+local LASER = Color3.fromRGB(255, 40, 60)
+
+-- Faisceau laser entre deux points (local à la base), non solide : c'est DefenseService
+-- qui blesse les ennemis présents dans la zone de la barrière.
+local function laser(model: Model, o: CFrame, a: Vector3, b: Vector3)
+	local length = (b - a).Magnitude
+	local beam = part(model, {
+		Name = "Laser",
+		Size = Vector3.new(0.25, 0.25, length),
+		CFrame = o * CFrame.lookAt((a + b) / 2, b),
+		Color = LASER,
+		Material = Enum.Material.Neon,
+		Transparency = 0.15,
+		CanCollide = false,
+		CastShadow = false,
+	})
+	beam:SetAttribute("Laser", true)
+end
+
+function recipes.barrier(model, o, item, _plotColor)
+	local zone = item.zone :: { x: number, z: number, sx: number, sz: number, height: number }
+	local hx, hz = zone.sx / 2, zone.sz / 2
+	local corners: { Vector3 }
+	if item.id == "barrier_gate" then
+		-- deux émetteurs de part et d'autre de l'entrée, faisceaux horizontaux entre eux
+		corners = { Vector3.new(zone.x - hx + 0.6, 0, item.z), Vector3.new(zone.x + hx - 0.6, 0, item.z) }
+	else
+		corners = {
+			Vector3.new(zone.x - hx, 0, zone.z - hz),
+			Vector3.new(zone.x + hx, 0, zone.z - hz),
+			Vector3.new(zone.x + hx, 0, zone.z + hz),
+			Vector3.new(zone.x - hx, 0, zone.z + hz),
+		}
+	end
+	local first: Part? = nil
+	for _, corner in corners do
+		local pylon = part(model, {
+			Name = "Emitter",
+			Size = Vector3.new(1.2, zone.height, 1.2),
+			CFrame = o * CFrame.new(corner.X, zone.height / 2, corner.Z),
+			Color = DARK,
+			Material = Enum.Material.Metal,
+		})
+		first = first or pylon
+		ball(model, o * CFrame.new(corner.X, zone.height + 0.5, corner.Z), 1.2, { Color = LASER, Material = Enum.Material.Neon })
+	end
+	model.PrimaryPart = first
+	local heights = {}
+	for h = 1.5, zone.height - 0.5, 2.5 do
+		table.insert(heights, h)
+	end
+	local count = #corners
+	local segments = if count == 2 then 1 else count
+	for i = 1, segments do
+		local a = corners[i]
+		local b = corners[i % count + 1]
+		for _, h in heights do
+			laser(model, o, a + Vector3.new(0, h, 0), b + Vector3.new(0, h, 0))
+		end
+	end
+end
+
+-- Tour de contrôle : colonne, plateforme, et un tireur (sous-modèle "Turret") qui pivote vers sa cible.
+ModelLibrary.TowerPlatformY = 14
+
+function recipes.tower(model, o, item, plotColor)
+	local x, z = item.x, item.z
+	local top = ModelLibrary.TowerPlatformY
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(8, 1.5, 8),
+		CFrame = o * CFrame.new(x, 0.75, z),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	model.PrimaryPart = base
+	for _, dx in { -2.6, 2.6 } do
+		for _, dz in { -2.6, 2.6 } do
+			part(model, {
+				Size = Vector3.new(1, top, 1),
+				CFrame = o * CFrame.new(x + dx, top / 2, z + dz),
+				Color = MID,
+				Material = Enum.Material.Metal,
+			})
+		end
+	end
+	part(model, {
+		Size = Vector3.new(4, top - 2, 4),
+		CFrame = o * CFrame.new(x, top / 2, z),
+		Color = LIGHT,
+	})
+	part(model, {
+		Name = "Platform",
+		Size = Vector3.new(8, 1, 8),
+		CFrame = o * CFrame.new(x, top + 0.5, z),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	part(model, {
+		Size = Vector3.new(8.2, 0.4, 8.2),
+		CFrame = o * CFrame.new(x, top + 1.2, z),
+		Color = plotColor,
+		Material = Enum.Material.Neon,
+	})
+
+	-- Le tireur : un robot avec un canon, qui tourne autour de l'axe vertical.
+	local turret = newModel("Turret")
+	local pivot = part(turret, {
+		Name = "Pivot",
+		Size = Vector3.new(1, 1, 1),
+		CFrame = o * CFrame.new(x, top + 1, z),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	turret.PrimaryPart = pivot
+	local p = pivot.CFrame
+	part(turret, { Size = Vector3.new(2.2, 2.6, 1.4), CFrame = p * CFrame.new(0, 2, 0), Color = LIGHT })
+	part(turret, { Size = Vector3.new(1.6, 1.4, 1.4), CFrame = p * CFrame.new(0, 4, 0), Color = LIGHT })
+	part(turret, {
+		Name = "Visor",
+		Size = Vector3.new(1.3, 0.45, 0.2),
+		CFrame = p * CFrame.new(0, 4.1, -0.72),
+		Color = plotColor,
+		Material = Enum.Material.Neon,
+	})
+	part(turret, { Size = Vector3.new(0.7, 2.2, 0.7), CFrame = p * CFrame.new(-0.6, 0.1, 0), Color = MID })
+	part(turret, { Size = Vector3.new(0.7, 2.2, 0.7), CFrame = p * CFrame.new(0.6, 0.1, 0), Color = MID })
+	part(turret, {
+		Name = "Gun",
+		Size = Vector3.new(0.6, 0.6, 3.2),
+		CFrame = p * CFrame.new(1.4, 2.6, -1.2),
+		Color = DARK,
+		Material = Enum.Material.Metal,
+	})
+	local muzzle = part(turret, {
+		Name = "Muzzle",
+		Size = Vector3.new(0.4, 0.4, 0.4),
+		CFrame = p * CFrame.new(1.4, 2.6, -2.9),
+		Color = LASER,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	light(muzzle, LASER, 8, 1)
+	turret.Parent = model
+
+	-- Barre de vie (mise à jour par DefenseService)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthGui"
+	gui.Size = UDim2.fromOffset(110, 14)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0)
+	gui.MaxDistance = 120
+	gui.LightInfluence = 0
+	gui.Adornee = pivot
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(80, 230, 110)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	gui.Parent = model
+end
+
+-- Coffre-fort (toujours présent dans chaque base) : jauge et boutons Récupérer / Piller.
+export type Vault = {
+	model: Model,
+	label: TextLabel,
+	collectPrompt: ProximityPrompt,
+	raidPrompt: ProximityPrompt,
+}
+
+function ModelLibrary.buildVault(parent: Instance, o: CFrame, plotColor: Color3): Vault
+	local v = Layout.Vault
+	local x, z, size = v.x, v.z, v.size
+	local model = newModel("Vault")
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(size, 1, size),
+		CFrame = o * CFrame.new(x, 0.5, z),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	model.PrimaryPart = base
+	local body = part(model, {
+		Name = "Body",
+		Size = Vector3.new(size - 2, 7, size - 2),
+		CFrame = o * CFrame.new(x, 4.5, z),
+		Color = Color3.fromRGB(150, 156, 170),
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(size - 1.6, 0.5, size - 1.6),
+		CFrame = o * CFrame.new(x, 8.2, z),
+		Color = plotColor,
+		Material = Enum.Material.Neon,
+	})
+	-- porte ronde tournée vers l'entrée de la base (-Z)
+	local doorZ = z - (size - 2) / 2 - 0.2
+	local door = part(model, {
+		Name = "Door",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 5, 5),
+		CFrame = o * CFrame.new(x, 4.5, doorZ) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(90, 96, 110),
+		Material = Enum.Material.Metal,
+	})
+	for angle = 0, 270, 90 do
+		part(model, {
+			Size = Vector3.new(0.3, 2.2, 0.3),
+			CFrame = o * CFrame.new(x, 4.5, doorZ - 0.35) * CFrame.Angles(0, 0, math.rad(angle + 45)) * CFrame.new(0, 1.1, 0),
+			Color = Color3.fromRGB(255, 200, 60),
+			Material = Enum.Material.Neon,
+		})
+	end
+
+	-- jauge au-dessus du coffre
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "VaultGui"
+	gui.Size = UDim2.fromOffset(220, 60)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
+	gui.MaxDistance = 150
+	gui.LightInfluence = 0
+	gui.Parent = body
+	local label = Instance.new("TextLabel")
+	label.Name = "Amount"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 210, 70)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "COFFRE"
+	label.Parent = gui
+
+	local function prompt(name: string, action: string, hold: number, key: Enum.KeyCode): ProximityPrompt
+		local pp = Instance.new("ProximityPrompt")
+		pp.Name = name
+		pp.ActionText = action
+		pp.ObjectText = "Coffre-fort"
+		pp.HoldDuration = hold
+		pp.KeyboardKeyCode = key
+		pp.MaxActivationDistance = 11
+		pp.RequiresLineOfSight = false
+		pp.Enabled = true -- chaque client masque le bouton qui ne le concerne pas (voir client/Pads)
+		pp.Parent = door
+		return pp
+	end
+	local collectPrompt = prompt("CollectPrompt", "Récupérer", 0, Enum.KeyCode.E)
+	local raidPrompt = prompt("RaidPrompt", "Piller", Config.Vault.raidHold, Enum.KeyCode.F)
+
+	model.Parent = parent
+	return { model = model, label = label, collectPrompt = collectPrompt, raidPrompt = raidPrompt }
+end
+
 -- Construction d'un objet acheté ---------------------------------------------------------
 
 local function customTemplate(itemId: string): Model?

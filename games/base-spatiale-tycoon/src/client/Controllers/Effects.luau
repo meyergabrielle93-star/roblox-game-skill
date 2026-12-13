@@ -168,6 +168,23 @@ function Effects.init()
 			Effects.playSound("Rebirth", 0.8)
 		elseif kind == "rebirth" then
 			flash(Color3.fromRGB(255, 255, 255))
+		elseif kind == "vaultCollect" and typeof(a) == "number" and typeof(b) == "Vector3" then
+			Effects.playSound("Collect", 0.6)
+			Effects.burst(b + Vector3.new(0, 5, 0), Color3.fromRGB(255, 210, 70), 40)
+			Effects.floatingText(b + Vector3.new(0, 9, 0), "+" .. Format.credits(a), Color3.fromRGB(255, 210, 70))
+		elseif kind == "raidAlert" then
+			Effects.playSound("Alarm", 0.7)
+			flash(Color3.fromRGB(255, 40, 40))
+		elseif kind == "raided" then
+			Effects.playSound("Alarm", 0.7)
+		elseif kind == "raidSuccess" then
+			Effects.playSound("Purchase", 0.7)
+			flash(Color3.fromRGB(255, 210, 70))
+		elseif kind == "zap" and typeof(a) == "Vector3" then
+			Effects.playSound("Zap", 0.5)
+			Effects.burst(a, Color3.fromRGB(255, 40, 60), 15)
+		elseif kind == "flag" then
+			Effects.playSound("Flag", 0.7)
 		end
 	end)
 

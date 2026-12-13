@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="830">
+<rect width="100%" height="100%" fill="#0b1020"/>
+<circle cx="400.0" cy="400.0" r="389.9" fill="#4a4a50"/>
+<line x1="400.0" y1="319.0" x2="400.0" y2="232.9" stroke="#969ba5" stroke-width="10.1"/>
+<line x1="470.2" y1="359.5" x2="540.3" y2="319.0" stroke="#969ba5" stroke-width="10.1"/>
+<rect x="539.6" y="197.5" width="141.8" height="162.0" fill="#3e424c" stroke="#00c8ff" stroke-width="3" transform="rotate(60.0 610.5 278.5)"/>
+<text x="610.5" y="283.5" font-size="14" text-anchor="middle" fill="#00c8ff" font-family="sans-serif" font-weight="bold">BASE 1</text>
+<line x1="470.2" y1="440.5" x2="540.3" y2="481.0" stroke="#969ba5" stroke-width="10.1"/>
+<rect x="539.6" y="440.5" width="141.8" height="162.0" fill="#3e424c" stroke="#ff50c8" stroke-width="3" transform="rotate(120.0 610.5 521.5)"/>
+<text x="610.5" y="526.5" font-size="14" text-anchor="middle" fill="#ff50c8" font-family="sans-serif" font-weight="bold">BASE 2</text>
+<line x1="400.0" y1="481.0" x2="400.0" y2="562.0" stroke="#969ba5" stroke-width="10.1"/>
+<rect x="329.1" y="562.0" width="141.8" height="162.0" fill="#3e424c" stroke="#ff9628" stroke-width="3" transform="rotate(180.0 400.0 643.0)"/>
+<text x="400.0" y="648.0" font-size="14" text-anchor="middle" fill="#ff9628" font-family="sans-serif" font-weight="bold">BASE 3</text>
+<line x1="329.8" y1="440.5" x2="259.7" y2="481.0" stroke="#969ba5" stroke-width="10.1"/>
+<rect x="118.6" y="440.5" width="141.8" height="162.0" fill="#3e424c" stroke="#78ff50" stroke-width="3" transform="rotate(240.0 189.5 521.5)"/>
+<text x="189.5" y="526.5" font-size="14" text-anchor="middle" fill="#78ff50" font-family="sans-serif" font-weight="bold">BASE 4</text>
+<line x1="329.8" y1="359.5" x2="259.7" y2="319.0" stroke="#969ba5" stroke-width="10.1"/>
+<rect x="118.6" y="197.5" width="141.8" height="162.0" fill="#3e424c" stroke="#a06eff" stroke-width="3" transform="rotate(-60.0 189.5 278.5)"/>
+<text x="189.5" y="283.5" font-size="14" text-anchor="middle" fill="#a06eff" font-family="sans-serif" font-weight="bold">BASE 5</text>
+<circle cx="400.0" cy="400.0" r="81.0" fill="#464a58" stroke="#ffc83c" stroke-width="3"/>
+<circle cx="400.0" cy="400.0" r="12.2" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="400.0" y="382.7" font-size="14" text-anchor="middle" fill="#ffc83c" font-family="sans-serif" font-weight="bold">ARÈNE</text>
+<text x="400.0" y="409.1" font-size="14" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">🚩</text>
+<circle cx="400.0" cy="187.3" r="45.6" fill="#1e3a50" stroke="#00c8ff" stroke-width="3"/>
+<text x="400.0" y="192.3" font-size="14" text-anchor="middle" fill="#00c8ff" font-family="sans-serif" font-weight="bold">STATION (zone sûre)</text>
+<text x="10" y="820" font-size="12" fill="#a0afd2" font-family="sans-serif">Vue du dessus. Chaque base a son entrée tournée vers l'Arène ; la station d'apparition est dans l'ouverture de l'arc.</text>
+</svg>

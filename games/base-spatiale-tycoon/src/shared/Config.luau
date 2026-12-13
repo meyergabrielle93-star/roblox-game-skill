@@ -10,12 +10,35 @@ local Config = {}
 
 -- Monde ---------------------------------------------------------------------
 
+-- Carte : l'Arène est au centre (0, 0). Les 5 bases sont sur un arc de cercle tourné vers elle,
+-- la station d'apparition (zone sûre) est dans l'ouverture de l'arc.
 Config.PlotCount = 5 -- nombre de bases par serveur
 Config.TeamSize = 2 -- solo ou duo
-Config.RingRadius = 200 -- distance hub -> centre d'une base (studs)
+Config.RingRadius = 240 -- distance Arène -> centre d'une base (studs)
+Config.ArcStepDegrees = 60 -- écart entre deux bases sur l'arc
+Config.HubAngleDegrees = 270 -- direction de la station d'apparition (au milieu de l'ouverture)
+Config.HubDistance = 210 -- distance Arène -> station
 Config.HubRadius = 45
-Config.GroundRadius = 340
+Config.GroundRadius = 385
 Config.PlotSize = { x = 140, z = 160 } -- taille d'une base (studs)
+Config.WallHeight = 26 -- murs d'énergie autour des bases (plus haut qu'un saut avec bottes)
+
+-- Angle (degrés) du centre de la base n° index autour de l'Arène.
+function Config.plotAngle(index: number): number
+	return Config.HubAngleDegrees + index * Config.ArcStepDegrees
+end
+
+-- Position (x, z) du centre de la base n° index.
+function Config.plotCenter(index: number): (number, number)
+	local angle = math.rad(Config.plotAngle(index))
+	return math.cos(angle) * Config.RingRadius, math.sin(angle) * Config.RingRadius
+end
+
+-- Position (x, z) du centre de la station d'apparition.
+function Config.hubCenter(): (number, number)
+	local angle = math.rad(Config.HubAngleDegrees)
+	return math.cos(angle) * Config.HubDistance, math.sin(angle) * Config.HubDistance
+end
 
 Config.Gravity = 100 -- 196.2 = gravité normale de Roblox ; plus bas = sauts "lunaires"
 Config.WalkSpeed = 18
@@ -46,6 +69,42 @@ Config.Meteor = {
 	lifetime = 40,
 	incomeSeconds = 10, -- une météorite vaut ~10 s de revenus
 	minValue = 25,
+}
+
+-- Coffre et pillage ---------------------------------------------------------
+-- Les revenus automatiques (foreuses, bâtiments) vont dans le coffre de la base.
+-- On le vide pour dépenser l'argent ; les ennemis peuvent le piller.
+
+Config.Vault = {
+	capacitySeconds = 600, -- le coffre contient au plus 10 min de revenus...
+	minCapacity = 1000, -- ...et au moins 1 000 CR
+	raidPercent = 0.35, -- part du coffre volée par un pillage
+	raidMinimum = 200, -- en dessous, rien à piller
+	raidHold = 3, -- secondes à maintenir pour piller
+	raidCooldown = 120, -- coffre verrouillé après un pillage (s)
+	protectedUntilOwned = 5, -- coffre impillable tant que la base a moins de 5 constructions
+	lootSpeedFactor = 0.8, -- un pilleur chargé est ralenti
+}
+
+-- Combat --------------------------------------------------------------------
+
+Config.Combat = {
+	respawnShield = 4, -- bouclier (ForceField) après réapparition (s)
+	killCreditTime = 10, -- une élimination compte pour le dernier tireur des 10 dernières secondes
+	towerRespawn = 45, -- une tour détruite se répare au bout de 45 s
+	defenseTick = 0.2, -- fréquence de la boucle des défenses (s)
+	-- Les joueurs sans base ne peuvent ni attaquer ni être attaqués.
+	-- La station d'apparition est une zone sûre.
+}
+
+-- Arène et drapeau -----------------------------------------------------------
+
+Config.Arena = {
+	radius = 80,
+	captureRadius = 12, -- se tenir à cette distance du drapeau pour le capturer
+	captureTime = 12, -- secondes pour capturer (seul)
+	duoCaptureTime = 8, -- secondes si les 2 membres de l'équipe sont dans la zone
+	bonus = 1.15, -- +15 % de revenus pour l'équipe qui tient le drapeau
 }
 
 -- Classement ----------------------------------------------------------------

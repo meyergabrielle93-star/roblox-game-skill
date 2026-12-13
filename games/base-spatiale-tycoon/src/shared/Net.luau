@@ -2,8 +2,9 @@
 	Net — création (serveur) et récupération (client) des RemoteEvents.
 
 	Sens des échanges :
-	  Serveur -> client : Notify, Effect, InviteReceived
-	  Client -> serveur : InviteSend, InviteRespond, TeamLeave, TeamKick, RequestRebirth, SetSetting
+	  Serveur -> client : Notify, Effect, InviteReceived, Shot (non fiable : effets de tir)
+	  Client -> serveur : InviteSend, InviteRespond, TeamLeave, TeamKick, RequestRebirth, SetSetting,
+	                      WeaponFire
 	Toute donnée venant du client est vérifiée côté serveur (type, valeur, droits, fréquence).
 ]]
 
@@ -22,6 +23,12 @@ Net.Names = {
 	"TeamKick",
 	"RequestRebirth",
 	"SetSetting",
+	"WeaponFire",
+}
+
+-- Événements "non fiables" : rapides, mais un message peut se perdre (parfait pour les effets visuels).
+Net.UnreliableNames = {
+	"Shot",
 }
 
 local FOLDER_NAME = "Remotes"
@@ -41,6 +48,20 @@ function Net.setup()
 			remote.Parent = folder
 		end
 	end
+	for _, name in Net.UnreliableNames do
+		if not folder:FindFirstChild(name) then
+			local remote = Instance.new("UnreliableRemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+	end
+end
+
+function Net.getUnreliable(name: string): UnreliableRemoteEvent
+	assert(table.find(Net.UnreliableNames, name), "UnreliableRemoteEvent inconnu : " .. name)
+	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME, 30)
+	assert(folder, "Le dossier Remotes n'a pas été créé par le serveur")
+	return folder:WaitForChild(name) :: UnreliableRemoteEvent
 end
 
 function Net.get(name: string): RemoteEvent

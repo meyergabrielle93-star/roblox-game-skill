@@ -1,7 +1,9 @@
 --[[
 	Guide — une flèche lumineuse et une bulle d'aide indiquent quoi faire ensuite :
 	  - sans base : le cercle vert de la base libre la plus proche ;
-	  - avec base : le prochain bouton d'achat (le moins cher disponible).
+	  - avec base : le prochain bouton d'achat (le moins cher disponible) ;
+	    si le coffre contient de quoi le payer, la flèche mène d'abord au coffre ;
+	  - avec un butin : le chemin du retour vers sa base.
 	Désactivable dans les Réglages.
 ]]
 
@@ -65,12 +67,25 @@ local function nextPad(): (BasePart?, number)
 	return best, bestCost
 end
 
+local function vaultDoor(): BasePart?
+	local plot = State.plot
+	local static = plot and plot:FindFirstChild("Static")
+	local vault = static and static:FindFirstChild("Vault")
+	local door = vault and vault:FindFirstChild("Door")
+	return if door and door:IsA("BasePart") then door else nil
+end
+
 local function update()
 	local root = rootPart()
 	local targetPart: BasePart? = nil
 	local hint: string? = nil
 
-	if not State.plot then
+	if State.plot and State.loot() > 0 then
+		local static = State.plot:FindFirstChild("Static")
+		local claim = static and static:FindFirstChild("ClaimPad")
+		targetPart = if claim and claim:IsA("BasePart") then claim else nil
+		hint = "💰 Butin de " .. Format.credits(State.loot()) .. " : rentre dans ta base sans te faire éliminer !"
+	elseif not State.plot then
 		if root then
 			targetPart = nearestFreeClaimPad(root.Position)
 		end
@@ -81,14 +96,24 @@ local function update()
 		hint = "Chargement de la base duo..."
 	else
 		local pad, cost = nextPad()
+		local vault = State.number("Vault")
+		local capacity = State.number("VaultCapacity")
 		if pad then
 			targetPart = pad
 			local item = Items.ById[pad.Name]
 			local name = if item then item.name else pad.Name
 			local missing = cost - State.number("Credits")
-			hint = if missing > 0
-				then "Prochain achat : " .. name .. " — encore " .. Format.credits(missing)
-				else "Prochain achat : " .. name .. " (" .. Format.cost(cost) .. ") — marche sur le bouton vert !"
+			if missing > 0 and vault >= 1 and (vault >= missing or (capacity > 0 and vault >= capacity)) then
+				targetPart = vaultDoor() or pad
+				hint = "🔐 Va vider ton coffre (" .. Format.credits(vault) .. ") pour acheter : " .. name
+			else
+				hint = if missing > 0
+					then "Prochain achat : " .. name .. " — encore " .. Format.credits(missing) .. " (le coffre se remplit)"
+					else "Prochain achat : " .. name .. " (" .. Format.cost(cost) .. ") — marche sur le bouton vert !"
+			end
+		elseif capacity > 0 and vault >= capacity then
+			targetPart = vaultDoor()
+			hint = "🔐 Ton coffre est plein : va le vider !"
 		elseif State.get("CanRebirth") == true then
 			hint = "🚀 Ta fusée est prête : ouvre HYPERESPACE pour faire le saut !"
 		end

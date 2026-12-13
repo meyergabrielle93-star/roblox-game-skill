@@ -1,5 +1,5 @@
 --[[
-	Panels — les fenêtres du menu : Équipe, Boutique, Hyperespace, Réglages.
+	Panels — les fenêtres du menu : Équipe, Combat, Boutique, Hyperespace, Réglages.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -12,6 +12,7 @@ local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
+local Weapons = require(Shared.Weapons)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
@@ -395,17 +396,114 @@ local function renderSettings()
 	)
 end
 
+-- Combat ------------------------------------------------------------------------------------------------
+
+local combatContent: ScrollingFrame
+
+local function statusRow(parent: Instance, order: number, title: string, detail: string, ok: boolean)
+	local line = row(parent, order, 54)
+	Widgets.label({
+		Text = (if ok then "✅  " else "🔒  ") .. title,
+		Size = UDim2.new(1, -20, 0, 24),
+		Position = UDim2.fromOffset(10, 4),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = if ok then Theme.Text else Theme.TextDim,
+		MaxTextSize = 19,
+		Parent = line,
+	})
+	Widgets.label({
+		Text = detail,
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.TextDim,
+		MaxTextSize = 15,
+		Parent = line,
+	})
+end
+
+local function ownedItems(): { [string]: boolean }
+	-- un bâtiment est possédé si son modèle existe dans la base
+	local owned = {}
+	local buildings = State.plot and State.plot:FindFirstChild("Buildings")
+	if buildings then
+		for _, child in buildings:GetChildren() do
+			owned[child.Name] = true
+		end
+	end
+	return owned
+end
+
+local function renderCombat()
+	clear(combatContent)
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
+	end
+	local owned = ownedItems()
+
+	section(combatContent, "Règles", nextOrder())
+	paragraph(
+		combatContent,
+		"• Tes revenus automatiques vont dans le COFFRE de ta base : va le vider (E) pour pouvoir acheter.\n"
+			.. "• Les autres équipes peuvent le piller (F, maintenir) et emporter "
+			.. math.floor(Config.Vault.raidPercent * 100 + 0.5)
+			.. " % du coffre. Élimine le pilleur avant qu'il rentre chez lui pour tout récupérer !\n"
+			.. "• Seuls les joueurs qui ont une base peuvent se battre. La station est une zone sûre.\n"
+			.. "• Reste seul dans le cercle du drapeau, au centre de l'Arène, pour le capturer : +"
+			.. math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
+			.. " % de revenus pour ton équipe.",
+		nextOrder(),
+		Theme.Text
+	)
+
+	section(combatContent, "Armes", nextOrder())
+	for _, weapon in Weapons.List do
+		local unlocked = owned[weapon.unlockedBy] == true
+		local source = Items.ById[weapon.unlockedBy]
+		local detail = if unlocked
+			then weapon.description .. "  ·  dégâts " .. weapon.damage
+			else "Débloquée par : " .. (if source then source.name else weapon.unlockedBy)
+		statusRow(combatContent, nextOrder(), weapon.name, detail, unlocked)
+	end
+
+	section(combatContent, "Défenses de la base", nextOrder())
+	for _, item in Items.List do
+		if item.kind ~= "tower" and item.kind ~= "barrier" then
+			continue
+		end
+		local have = owned[item.id] == true
+		local detail: string
+		if have and item.kind == "tower" then
+			local model = State.plot and (State.plot:FindFirstChild("Buildings") :: Instance):FindFirstChild(item.id)
+			local destroyed = model and model:GetAttribute("Destroyed") == true
+			detail = if destroyed then "💥 Détruite — en réparation" else "En service · portée " .. tostring(item.range)
+		elseif have then
+			detail = "Active · blesse les ennemis qui la traversent"
+		else
+			detail = item.description .. "  ·  " .. Format.cost(item.cost)
+		end
+		statusRow(combatContent, nextOrder(), item.name, detail, have)
+	end
+	if not State.plot then
+		paragraph(combatContent, "Revendique une base pour débloquer des armes et des défenses.", nextOrder(), Theme.Gold)
+	end
+end
+
 -- Initialisation -----------------------------------------------------------------------------------------
 
 local renderers: { [string]: () -> () } = {}
 
 function Panels.init()
 	teamContent = select(2, Hud.createModal("Team", "👥 Équipe"))
+	combatContent = select(2, Hud.createModal("Combat", "⚔️ Combat", 500))
 	shopContent = select(2, Hud.createModal("Shop", "🛒 Boutique"))
 	rebirthContent = select(2, Hud.createModal("Rebirth", "🚀 Hyperespace", 420))
 	settingsContent = select(2, Hud.createModal("Settings", "⚙️ Réglages", 360))
 	renderers = {
 		Team = renderTeam,
+		Combat = renderCombat,
 		Shop = renderShop,
 		Rebirth = renderRebirth,
 		Settings = renderSettings,
@@ -435,7 +533,7 @@ function Panels.init()
 		end)
 	end
 	State.Changed:Connect(function(name)
-		if name ~= "Credits" and name ~= "IncomePerSec" then
+		if name ~= "Credits" and name ~= "IncomePerSec" and name ~= "Vault" then
 			rerender()
 		end
 	end)

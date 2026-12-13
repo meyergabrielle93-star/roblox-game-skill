@@ -1,5 +1,9 @@
 --[[
-	BaseService — ce qui se passe DANS une base : achats, bâtiments, crédits, bonus, saut hyperespace.
+	BaseService — ce qui se passe DANS une base : achats, bâtiments, crédits, coffre, bonus, saut hyperespace.
+
+	Deux réserves d'argent par base :
+	  - le portefeuille (base.credits) : sert à acheter ; reçoit météorites, achats Robux, butins ;
+	  - le coffre (base.vault) : reçoit les revenus automatiques ; à vider pour acheter ; pillable.
 
 	Toute l'économie est calculée ici, côté serveur. Le client ne fait que lire les
 	attributs de la base (Credits, IncomePerSec, Multiplier...) pour l'affichage.
@@ -20,6 +24,9 @@ local DataService = require(script.Parent.DataService)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 local ProductionService = require(script.Parent.ProductionService)
 local MeteorService = require(script.Parent.MeteorService)
+local DefenseService = require(script.Parent.DefenseService)
+local WeaponService = require(script.Parent.WeaponService)
+local Weapons = require(Shared.Weapons)
 local RateLimiter = require(script.Parent.RateLimiter)
 
 local BaseService = {}
@@ -121,6 +128,7 @@ function BaseService.context(plot: any): Economy.TeamContext
 		hasDoubleCredits = anyMemberHas(plot, "Pass_DoubleCredits"),
 		hasVip = anyMemberHas(plot, "Pass_VIP"),
 		boostActive = base.boostUntil > os.time(),
+		hasFlag = plot.hasFlag == true,
 	}
 end
 
@@ -130,7 +138,7 @@ function BaseService.refreshStats(plot: any)
 	if not base then
 		plot.multiplier = 1
 		plot.incomePerSec = 0
-		for _, name in { "Credits", "IncomePerSec", "Rebirths", "BoostUntil", "OwnedCount" } do
+		for _, name in { "Credits", "IncomePerSec", "Rebirths", "BoostUntil", "OwnedCount", "Vault", "VaultCapacity", "VaultLockedUntil" } do
 			model:SetAttribute(name, 0)
 		end
 		model:SetAttribute("Multiplier", 1)
@@ -148,27 +156,74 @@ function BaseService.refreshStats(plot: any)
 	model:SetAttribute("BoostUntil", base.boostUntil)
 	model:SetAttribute("OwnedCount", Economy.ownedCount(base.owned))
 	model:SetAttribute("CanRebirth", Economy.canRebirth(base.owned))
+	model:SetAttribute("Vault", base.vault)
+	model:SetAttribute("VaultCapacity", Economy.vaultCapacity(plot.incomePerSec))
+	model:SetAttribute("VaultLockedUntil", plot.vaultLockedUntil or 0)
+	model:SetAttribute("HasFlag", plot.hasFlag == true)
 	BaseService.updateLeaderstats(plot)
 end
 
 -- Crédits -----------------------------------------------------------------------------------------------
 
--- Ajoute des crédits gagnés en jouant (le multiplicateur est déjà appliqué par l'appelant).
-function BaseService.addCredits(plot: any, amount: number)
-	local base = plot.base
-	if not base or plot.status ~= "active" or amount <= 0 or amount ~= amount then
-		return
-	end
-	base.credits += amount
-	base.totalEarned += amount
+local function countEarned(plot: any, amount: number)
+	plot.base.totalEarned += amount
 	for _, member in plot.members do
 		local profile = DataService.getProfile(member)
 		if profile then
 			profile.Data.stats.totalEarned += amount
 		end
 	end
+end
+
+-- Ajoute des crédits au portefeuille (le multiplicateur est déjà appliqué par l'appelant).
+function BaseService.addCredits(plot: any, amount: number)
+	local base = plot.base
+	if not base or plot.status ~= "active" or amount <= 0 or amount ~= amount then
+		return
+	end
+	base.credits += amount
+	countEarned(plot, amount)
 	plot.slot.model:SetAttribute("Credits", base.credits)
 	BaseService.updateLeaderstats(plot)
+end
+
+-- Ajoute des revenus automatiques au coffre (plafonné). `returned` = butin rendu (pas compté comme gain).
+function BaseService.addToVault(plot: any, amount: number, returned: boolean?)
+	local base = plot.base
+	if not base or plot.status ~= "active" or amount <= 0 or amount ~= amount then
+		return
+	end
+	local capacity = Economy.vaultCapacity(plot.incomePerSec)
+	local room = math.max(0, capacity - base.vault)
+	local added = if returned then amount else math.min(amount, room)
+	if added <= 0 then
+		return -- coffre plein : il faut le vider !
+	end
+	base.vault += added
+	if not returned then
+		countEarned(plot, added)
+	end
+	plot.slot.model:SetAttribute("Vault", base.vault)
+end
+
+-- Un membre vide le coffre dans le portefeuille de l'équipe.
+function BaseService.collectVault(plot: any, player: Player)
+	local base = plot.base
+	if not base or plot.status ~= "active" or not table.find(plot.members, player) then
+		return
+	end
+	local amount = math.floor(base.vault)
+	if amount <= 0 then
+		notify(player, "Le coffre est vide pour l'instant.", "info")
+		return
+	end
+	base.vault -= amount
+	base.credits += amount
+	local model = plot.slot.model
+	model:SetAttribute("Vault", base.vault)
+	model:SetAttribute("Credits", base.credits)
+	BaseService.updateLeaderstats(plot)
+	effect(plot, "vaultCollect", amount, plot.slot.vault.model:GetPivot().Position)
 end
 
 function BaseService.addBoost(plot: any, seconds: number)
@@ -187,6 +242,7 @@ function BaseService.mount(plot: any)
 	DataService.sanitizeBase(base)
 	ProductionService.detach(plot)
 	MeteorService.detach(plot)
+	DefenseService.detach(plot)
 	plot.busy = false
 	for _, child in plot.slot.buildings:GetChildren() do
 		child:Destroy()
@@ -200,11 +256,14 @@ function BaseService.mount(plot: any)
 	BaseService.refreshStats(plot)
 	ProductionService.attach(plot)
 	MeteorService.attach(plot)
+	DefenseService.attach(plot)
+	WeaponService.syncPlot(plot)
 end
 
 function BaseService.unmount(plot: any)
 	ProductionService.detach(plot)
 	MeteorService.detach(plot)
+	DefenseService.detach(plot)
 	for _, child in plot.slot.buildings:GetChildren() do
 		child:Destroy()
 	end
@@ -247,8 +306,17 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	BaseService.refreshPads(plot)
 	BaseService.refreshStats(plot)
 	ProductionService.refresh(plot)
+	DefenseService.refresh(plot)
+	WeaponService.syncPlot(plot)
 
 	effect(plot, "purchase", itemId, model:GetPivot().Position)
+	for _, weapon in Weapons.List do
+		if weapon.unlockedBy == itemId then
+			for _, member in plot.members do
+				notify(member, "🔫 Nouvelle arme débloquée : " .. weapon.name .. " ! (" .. weapon.description .. ")", "success")
+			end
+		end
+	end
 	for _, member in plot.members do
 		if member ~= player then
 			notify(member, player.DisplayName .. " a construit : " .. item.name, "info")
@@ -325,6 +393,7 @@ function BaseService.rebirth(plot: any, player: Player)
 
 	base.rebirths += 1
 	base.credits = Config.StartingCredits
+	base.vault = 0
 	base.owned = {}
 	for _, member in plot.members do
 		local profile = DataService.getProfile(member)

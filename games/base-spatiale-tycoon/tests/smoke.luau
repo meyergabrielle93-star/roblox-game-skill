@@ -1,6 +1,7 @@
 --[[
 	Tests de fumée avec les vraies classes Roblox fournies par Lune (@lune/roblox) :
-	  1. génère le monde (hub + 5 bases) et construit les 23 bâtiments ;
+	  1. génère le monde (Arène, station, 5 bases en arc, coffres) et construit tous les bâtiments
+	     (dont les tours de contrôle et les barrières laser) ;
 	  2. construit toute l'interface (HUD, fenêtres, notifications, invitation),
 	     sans base puis avec une base, en simulant le joueur local.
 	Chaque propriété écrite est validée par la base de données des classes Roblox.
@@ -210,7 +211,7 @@ local serverLoad = makeLoader({
 	},
 })
 
-step("monde : hub + 5 bases + 23 bâtiments", function()
+step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
 	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
 	local Items = serverLoad("shared/Items")
@@ -219,7 +220,33 @@ step("monde : hub + 5 bases + 23 bâtiments", function()
 	for _, item in Items.List do
 		local model = ModelLibrary.buildItem(slots[1].buildings, slots[1].origin, item, slots[1].color)
 		assert(model.PrimaryPart ~= nil, "pas de PrimaryPart pour " .. item.id)
+		if item.kind == "tower" then
+			local turret = model:FindFirstChild("Turret")
+			assert(turret and turret.PrimaryPart, "tour sans tireur : " .. item.id)
+			assert(model:FindFirstChild("HealthGui"), "tour sans barre de vie : " .. item.id)
+		elseif item.kind == "barrier" then
+			assert(model:FindFirstChild("Laser"), "barrière sans laser : " .. item.id)
+		end
 	end
+	local arena = WorldBuilder.arena
+	assert(arena and arena.model.Parent and arena.flag and arena.captureRing, "Arène incomplète")
+	assert(arena.model:GetAttribute("OwnerPlotId") == 0, "drapeau libre au départ")
+	for _, slot in slots do
+		assert(slot.vault.collectPrompt.Parent and slot.vault.raidPrompt.Parent, "coffre sans boutons")
+		local static = slot.model:FindFirstChild("Static")
+		for _, name in { "WallFrontLeft", "WallFrontRight", "WallBack", "WallLeft", "WallRight" } do
+			local wall = static:FindFirstChild(name)
+			assert(wall and wall.CanQuery == false, "mur manquant : " .. name)
+		end
+		-- l'entrée de chaque base regarde vers l'Arène
+		local toCenter = (-slot.origin.Position).Unit
+		assert(slot.origin.LookVector:Dot(toCenter) > 0.99, "base " .. slot.id .. " mal orientée")
+	end
+	local hub = Workspace:FindFirstChild("World"):FindFirstChild("Hub")
+	local spawn = hub:FindFirstChild("HubSpawn")
+	local hx, hz = serverLoad("shared/Config").hubCenter()
+	local spawnPosition = spawn.CFrame.Position
+	assert(math.abs(spawnPosition.X - hx) < 0.01 and math.abs(spawnPosition.Z - hz) < 0.01, "station mal placée")
 	local parts = 0
 	for _, d in Workspace:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -234,6 +261,8 @@ local attributes: { [string]: any } = { Loaded = true, PlotId = 0, Setting_music
 local attributeSignal, fireAttribute = newSignal()
 local playerGui = RealInstance.new("Folder")
 playerGui.Name = "PlayerGui"
+local backpack = RealInstance.new("Folder")
+backpack.Name = "Backpack"
 local localPlayer = {
 	UserId = 1,
 	Name = "Testeur",
@@ -244,9 +273,13 @@ local localPlayer = {
 		return attributes[name]
 	end,
 	WaitForChild = function(_, name)
+		if name == "Backpack" then
+			return wrap(backpack)
+		end
 		assert(name == "PlayerGui")
 		return wrap(playerGui)
 	end,
+	CharacterAdded = stubSignal,
 	FindFirstChild = function(_, name)
 		return if name == "PlayerGui" then wrap(playerGui) else nil
 	end,
@@ -326,10 +359,11 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Pads").init()
 	clientLoad("client/Controllers/Guide").init()
 	clientLoad("client/Controllers/ChatTags").init()
+	clientLoad("client/Controllers/Weapons").init()
 end)
 
 local function openAll(label: string)
-	for _, name in { "Team", "Shop", "Rebirth", "Settings" } do
+	for _, name in { "Team", "Combat", "Shop", "Rebirth", "Settings" } do
 		step(label .. " : fenêtre " .. name, function()
 			Hud.open(name)
 		end)
@@ -352,9 +386,25 @@ for key, value in {
 	Status = "active", HostUserId = 1, PartnerUserId = 2, TeamName = "Testeur & Ami",
 	Credits = 123456, IncomePerSec = 789, Multiplier = 1.8, Rebirths = 2,
 	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true,
+	Vault = 5000, VaultCapacity = 5000, HasFlag = true,
 } do
 	plot:SetAttribute(key, value)
 end
+local arenaModel = Workspace:FindFirstChild("World"):FindFirstChild("Arena")
+arenaModel:SetAttribute("OwnerPlotId", 1)
+arenaModel:SetAttribute("CapturePlotId", 2)
+arenaModel:SetAttribute("CaptureProgress", 0.4)
+-- quelques bâtiments (armes et défenses débloquées) pour la fenêtre Combat
+do
+	local Items = serverLoad("shared/Items")
+	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
+	local slot = { buildings = plot:FindFirstChild("Buildings") }
+	for _, id in { "drill_1", "scan_1", "barrier_gate", "tower_1" } do
+		ModelLibrary.buildItem(slot.buildings, roblox.CFrame.new(), Items.ById[id], roblox.Color3.new(1, 1, 1))
+	end
+	plot:FindFirstChild("Buildings"):FindFirstChild("tower_1"):SetAttribute("Destroyed", true)
+end
+attributes.Loot = 1500
 attributes.PlotId = 1
 attributes.Pass_DoubleCredits = true
 fireAttribute("PlotId")

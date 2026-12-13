@@ -19,6 +19,7 @@ export type TeamContext = {
 	hasDoubleCredits: boolean,
 	hasVip: boolean,
 	boostActive: boolean,
+	hasFlag: boolean?,
 }
 
 Economy.VipBonus = 1.1
@@ -91,6 +92,9 @@ function Economy.teamMultiplier(ctx: TeamContext): number
 	if ctx.boostActive then
 		mult *= Config.BoostMultiplier
 	end
+	if ctx.hasFlag then
+		mult *= Config.Arena.bonus
+	end
 	return mult
 end
 
@@ -134,6 +138,19 @@ function Economy.canRebirth(owned: Owned): boolean
 		end
 	end
 	return true
+end
+
+-- Capacité du coffre (selon les revenus de la base).
+function Economy.vaultCapacity(incomePerSecond: number): number
+	return math.max(Config.Vault.minCapacity, math.floor(incomePerSecond * Config.Vault.capacitySeconds))
+end
+
+-- Montant volé par un pillage (0 si le coffre est trop vide ou la base trop jeune).
+function Economy.raidAmount(vault: number, owned: Owned): number
+	if Economy.ownedCount(owned) < Config.Vault.protectedUntilOwned or vault < Config.Vault.raidMinimum then
+		return 0
+	end
+	return math.floor(vault * Config.Vault.raidPercent)
 end
 
 function Economy.meteorValue(incomePerSecond: number): number

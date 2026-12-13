@@ -1,5 +1,7 @@
 --[[
-	Génère docs/plan-base.svg : plan vu de dessus d'une base (entrée en bas).
+	Génère deux plans vus de dessus :
+	  docs/plan-base.svg  : une base (entrée en bas, côté Arène) ;
+	  docs/plan-carte.svg : la carte (Arène au centre, 5 bases en arc, station d'apparition).
 	    lune run tools/plan.luau
 ]]
 
@@ -52,7 +54,7 @@ local function circle(cx, cz, r, fill, label)
 	end
 end
 
-table.insert(out, string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">', W + 2 * MARGIN, H + 2 * MARGIN + 56))
+table.insert(out, string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">', W + 2 * MARGIN, H + 2 * MARGIN + 30 + math.ceil(#Items.List / 6) * 12))
 table.insert(out, '<rect width="100%" height="100%" fill="#0b1020"/>')
 rect(0, 0, Config.PlotSize.x, Config.PlotSize.z, "#3e424c", "#00c8ff")
 
@@ -71,6 +73,11 @@ for _, item in Items.List do
 		rect(item.x, item.z, 6, 6, color, "#000", nil)
 	elseif item.kind == "upgrader" then
 		rect(item.x, item.z, 3, 11, color, "#000", nil, 0.85)
+	elseif item.kind == "tower" then
+		rect(item.x, item.z, item.footprint.x, item.footprint.z, "#ff4060", "#000", "T", 0.9)
+	elseif item.kind == "barrier" then
+		local zone = item.zone
+		rect(zone.x, zone.z, zone.sx, zone.sz, "none", "#ff2840", nil, 1)
 	elseif item.kind ~= "line" and item.kind ~= "rocket" then
 		rect(item.x, item.z, item.footprint.x, item.footprint.z, color, "#000", nil, 0.75)
 	elseif item.kind == "rocket" then
@@ -83,18 +90,66 @@ for _, spot in L.MeteorSpots do
 	circle(spot.x, spot.z, 1.5, "#ff8c28", nil)
 end
 rect(0, L.Gate.z, 31, 2, "#14182a", "#00c8ff")
+rect(L.Vault.x, L.Vault.z, L.Vault.size, L.Vault.size, "#ffc83c", "#000", "COFFRE", 0.95)
+-- murs d'énergie (ouverture au portail)
+for _, w in { { -42, -80, 56, 1 }, { 42, -80, 56, 1 }, { 0, 80, 140, 1 }, { -70, 0, 1, 160 }, { 70, 0, 1, 160 } } do
+	rect(w[1], w[2], w[3], w[4], "#00c8ff", "none", nil, 0.6)
+end
 
 local legend = {}
 for _, item in Items.List do
 	table.insert(legend, item.order .. "=" .. item.name)
 end
 local y = H + 2 * MARGIN + 6
-table.insert(out, string.format('<text x="%d" y="%d" font-size="10" fill="#a0afd2" font-family="sans-serif">Cercles verts : boutons d\'achat (ordre). Orange : météorites. Entrée (côté hub) en bas.</text>', MARGIN, y + 6))
-for row = 0, 2 do
-	local first, last = row * 8 + 1, math.min(#legend, row * 8 + 8)
+table.insert(out, string.format('<text x="%d" y="%d" font-size="10" fill="#a0afd2" font-family="sans-serif">Verts : boutons d\'achat (ordre). Orange : météorites. T : tours. Rouge : barrières laser. Entrée (côté Arène) en bas.</text>', MARGIN, y + 6))
+for row = 0, math.ceil(#legend / 6) - 1 do
+	local first, last = row * 6 + 1, math.min(#legend, row * 6 + 6)
 	table.insert(out, string.format('<text x="%d" y="%d" font-size="9" fill="#a0afd2" font-family="sans-serif">%s</text>', MARGIN, y + 20 + row * 12, table.concat(legend, " · ", first, last)))
 end
 table.insert(out, "</svg>")
 
 fs.writeFile("docs/plan-base.svg", table.concat(out, "\n"))
 print("docs/plan-base.svg écrit")
+
+-- Carte -------------------------------------------------------------------------------------
+local M = {}
+local SIZE = 800
+local scale = SIZE / (Config.GroundRadius * 2 + 20)
+local function mx(x: number): number return SIZE / 2 + x * scale end
+local function mz(z: number): number return SIZE / 2 + z * scale end
+table.insert(M, string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">', SIZE, SIZE + 30))
+table.insert(M, '<rect width="100%" height="100%" fill="#0b1020"/>')
+table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#4a4a50"/>', mx(0), mz(0), Config.GroundRadius * scale))
+local colors = { "#00c8ff", "#ff50c8", "#ff9628", "#78ff50", "#a06eff" }
+local function line(x1, z1, x2, z2, color)
+	table.insert(M, string.format('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%.1f"/>', mx(x1), mz(z1), mx(x2), mz(z2), color, 10 * scale))
+end
+local function label(x, z, text, color)
+	table.insert(M, string.format('<text x="%.1f" y="%.1f" font-size="14" text-anchor="middle" fill="%s" font-family="sans-serif" font-weight="bold">%s</text>', mx(x), mz(z) + 5, color, text))
+end
+-- allées
+local hx, hz = Config.hubCenter()
+local hubDistance = math.sqrt(hx * hx + hz * hz)
+line(hx / hubDistance * Config.Arena.radius, hz / hubDistance * Config.Arena.radius, hx / hubDistance * (hubDistance - Config.HubRadius), hz / hubDistance * (hubDistance - Config.HubRadius), "#969ba5")
+for index = 1, Config.PlotCount do
+	local x, z = Config.plotCenter(index)
+	local d = math.sqrt(x * x + z * z)
+	line(x / d * Config.Arena.radius, z / d * Config.Arena.radius, x / d * (d - Config.PlotSize.z / 2), z / d * (d - Config.PlotSize.z / 2), "#969ba5")
+	-- base tournée vers le centre : rectangle pivoté
+	local angle = math.deg(math.atan2(z, x)) + 90
+	table.insert(M, string.format(
+		'<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#3e424c" stroke="%s" stroke-width="3" transform="rotate(%.1f %.1f %.1f)"/>',
+		mx(x) - Config.PlotSize.x / 2 * scale, mz(z) - Config.PlotSize.z / 2 * scale, Config.PlotSize.x * scale, Config.PlotSize.z * scale,
+		colors[index], angle, mx(x), mz(z)))
+	label(x, z, "BASE " .. index, colors[index])
+end
+table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#464a58" stroke="#ffc83c" stroke-width="3"/>', mx(0), mz(0), Config.Arena.radius * scale))
+table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>', mx(0), mz(0), Config.Arena.captureRadius * scale))
+label(0, -22, "ARÈNE", "#ffc83c")
+label(0, 4, "🚩", "#fff")
+table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#1e3a50" stroke="#00c8ff" stroke-width="3"/>', mx(hx), mz(hz), Config.HubRadius * scale))
+label(hx, hz, "STATION (zone sûre)", "#00c8ff")
+table.insert(M, string.format('<text x="10" y="%d" font-size="12" fill="#a0afd2" font-family="sans-serif">Vue du dessus. Chaque base a son entrée tournée vers l\'Arène ; la station d\'apparition est dans l\'ouverture de l\'arc.</text>', SIZE + 20))
+table.insert(M, "</svg>")
+fs.writeFile("docs/plan-carte.svg", table.concat(M, "\n"))
+print("docs/plan-carte.svg écrit")

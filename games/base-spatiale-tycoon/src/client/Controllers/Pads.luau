@@ -1,8 +1,13 @@
 --[[
 	Pads — couleur des boutons d'achat vue par ce joueur :
 	  vert  = je peux l'acheter     rouge = pas assez de crédits     gris = base d'une autre équipe
-	Masque aussi les météorites des autres bases (le serveur refuse de toute façon).
+	Masque aussi les météorites des autres bases (le serveur refuse de toute façon), et choisit
+	le bouton du coffre-fort : "Récupérer" sur mon coffre, "Piller" sur celui des autres équipes.
 ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local State = require(script.Parent.State)
 
@@ -53,6 +58,29 @@ local function watchMeteors(plot: Model)
 	end
 end
 
+local function updateVaultPrompts()
+	for _, plot in State.allPlots() do
+		local static = plot:FindFirstChild("Static")
+		local vault = static and static:FindFirstChild("Vault")
+		local door = vault and vault:FindFirstChild("Door")
+		if not door then
+			continue
+		end
+		local mine = plot == State.plot
+		local active = plot:GetAttribute("Status") == "active"
+		local owned = plot:GetAttribute("OwnedCount")
+		local raidable = typeof(owned) == "number" and owned >= Config.Vault.protectedUntilOwned
+		local collect = door:FindFirstChild("CollectPrompt")
+		local raid = door:FindFirstChild("RaidPrompt")
+		if collect and collect:IsA("ProximityPrompt") then
+			collect.Enabled = mine and active
+		end
+		if raid and raid:IsA("ProximityPrompt") then
+			raid.Enabled = not mine and active and State.plot ~= nil and raidable
+		end
+	end
+end
+
 function Pads.init()
 	local scheduled = false
 	local function schedule()
@@ -74,14 +102,23 @@ function Pads.init()
 			end
 		end
 		task.spawn(watchMeteors, plot)
+		plot.AttributeChanged:Connect(function(name)
+			if name == "Status" or name == "OwnedCount" then
+				updateVaultPrompts()
+			end
+		end)
 	end
 
 	State.Changed:Connect(function(name)
 		if name == "Credits" or name == "Plot" then
 			schedule()
 		end
+		if name == "Plot" or name == "Status" then
+			updateVaultPrompts()
+		end
 	end)
 	paintAll()
+	updateVaultPrompts()
 end
 
 return Pads

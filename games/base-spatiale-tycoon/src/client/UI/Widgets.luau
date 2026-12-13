@@ -31,27 +31,11 @@ function Widgets.new(className: string, props: { [string]: any }?, children: { I
 end
 
 function Widgets.corner(radius: number?): UICorner
-	function Widgets.onClick(button: TextButton, callback: () -> ())
-	button.Activated:Connect(function()
-		if button:GetAttribute("Enabled") ~= false then
-			callback()
-		end
-	end)
-end
-
-return Widgets.new("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
+	return Widgets.new("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
 end
 
 function Widgets.stroke(color: Color3?, thickness: number?, transparency: number?): UIStroke
-	function Widgets.onClick(button: TextButton, callback: () -> ())
-	button.Activated:Connect(function()
-		if button:GetAttribute("Enabled") ~= false then
-			callback()
-		end
-	end)
-end
-
-return Widgets.new("UIStroke", {
+	return Widgets.new("UIStroke", {
 		Color = color or Theme.Stroke,
 		Thickness = thickness or 2,
 		Transparency = transparency or 0.2,
@@ -60,15 +44,7 @@ return Widgets.new("UIStroke", {
 end
 
 function Widgets.padding(px: number): UIPadding
-	function Widgets.onClick(button: TextButton, callback: () -> ())
-	button.Activated:Connect(function()
-		if button:GetAttribute("Enabled") ~= false then
-			callback()
-		end
-	end)
-end
-
-return Widgets.new("UIPadding", {
+	return Widgets.new("UIPadding", {
 		PaddingTop = UDim.new(0, px),
 		PaddingBottom = UDim.new(0, px),
 		PaddingLeft = UDim.new(0, px),
@@ -77,15 +53,7 @@ return Widgets.new("UIPadding", {
 end
 
 function Widgets.list(padding: number?, direction: Enum.FillDirection?, align: Enum.HorizontalAlignment?): UIListLayout
-	function Widgets.onClick(button: TextButton, callback: () -> ())
-	button.Activated:Connect(function()
-		if button:GetAttribute("Enabled") ~= false then
-			callback()
-		end
-	end)
-end
-
-return Widgets.new("UIListLayout", {
+	return Widgets.new("UIListLayout", {
 		Padding = UDim.new(0, padding or 6),
 		FillDirection = direction or Enum.FillDirection.Vertical,
 		HorizontalAlignment = align or Enum.HorizontalAlignment.Center,

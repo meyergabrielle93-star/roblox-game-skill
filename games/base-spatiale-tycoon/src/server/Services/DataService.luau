@@ -26,6 +26,7 @@ export type BaseData = {
 	owned: { [string]: boolean },
 	rebirths: number,
 	boostUntil: number,
+	vault: number, -- revenus automatiques en attente dans le coffre-fort (pillable)
 }
 
 function DataService.newBase(): BaseData
@@ -35,6 +36,7 @@ function DataService.newBase(): BaseData
 		owned = {},
 		rebirths = 0,
 		boostUntil = 0,
+		vault = 0,
 	}
 end
 
@@ -45,6 +47,10 @@ local PLAYER_TEMPLATE = {
 		purchases = 0,
 		meteors = 0,
 		rebirths = 0,
+		kills = 0,
+		deaths = 0,
+		raids = 0,
+		captures = 0,
 	},
 	settings = {
 		music = true,
@@ -82,6 +88,10 @@ function DataService.sanitizeBase(base: BaseData)
 	if type(base.totalEarned) ~= "number" then
 		base.totalEarned = 0
 	end
+	if type(base.vault) ~= "number" or base.vault ~= base.vault then
+		base.vault = 0
+	end
+	base.vault = math.max(0, base.vault)
 end
 
 function DataService.loadPlayer(player: Player): any

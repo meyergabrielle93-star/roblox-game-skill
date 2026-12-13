@@ -1,7 +1,8 @@
 --[[
 	State — ce que le client sait de sa partie, lu depuis les attributs répliqués :
 	  joueur : PlotId, Loaded, Pass_*, Setting_*
-	  base   : Credits, IncomePerSec, Multiplier, Rebirths, BoostUntil, CanRebirth, TeamName...
+	  base   : Credits, Vault, VaultCapacity, IncomePerSec, Multiplier, Rebirths, BoostUntil, CanRebirth, TeamName...
+	  arène  : OwnerPlotId, CapturePlotId, CaptureProgress, Contested (Workspace.World.Arena)
 	Le client n'a aucune autorité : il affiche seulement.
 ]]
 
@@ -37,6 +38,17 @@ function State.allPlots(): { Model }
 		end
 	end
 	return list
+end
+
+function State.arena(): Model?
+	local world = Workspace:FindFirstChild("World")
+	local arena = world and world:FindFirstChild("Arena")
+	return if arena and arena:IsA("Model") then arena else nil
+end
+
+function State.loot(): number
+	local loot = player:GetAttribute("Loot")
+	return if typeof(loot) == "number" then loot else 0
 end
 
 function State.get(name: string): any

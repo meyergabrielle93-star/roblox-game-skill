@@ -26,7 +26,9 @@ function PlayerService.applyMovement(player: Player)
 	end
 	local boots = player:GetAttribute("Pass_MoonBoots") == true
 	humanoid.UseJumpPower = false
-	humanoid.WalkSpeed = if boots then Config.WalkSpeed * 1.5 else Config.WalkSpeed
+	local loot = player:GetAttribute("Loot")
+	local slow = if typeof(loot) == "number" and loot > 0 then Config.Vault.lootSpeedFactor else 1
+	humanoid.WalkSpeed = (if boots then Config.WalkSpeed * 1.5 else Config.WalkSpeed) * slow
 	humanoid.JumpHeight = if boots then Config.JumpHeight * 2.2 else Config.JumpHeight
 end
 
@@ -64,12 +66,17 @@ function PlayerService.setupPlayer(player: Player, profile: any)
 	local rebirths = Instance.new("NumberValue")
 	rebirths.Name = "Sauts"
 	rebirths.Parent = leaderstats
+	local kills = Instance.new("NumberValue")
+	kills.Name = "Éliminations"
+	kills.Value = profile.Data.stats.kills or 0
+	kills.Parent = leaderstats
 	leaderstats.Parent = player
 
 	for key in SETTINGS do
 		player:SetAttribute("Setting_" .. key, profile.Data.settings[key] ~= false)
 	end
 	player:SetAttribute("PlotId", 0)
+	player:SetAttribute("Loot", 0)
 	player:SetAttribute("Loaded", true)
 end
 

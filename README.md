@@ -120,4 +120,4 @@ See `docs/plans/` for the full design document and 32-task implementation plan.
 
 ## Jeux d'exemple
 
-- [`games/base-spatiale-tycoon`](games/base-spatiale-tycoon/) — tycoon de base spatiale, 5 bases par serveur, jouable en solo ou en duo (projet Rojo + place `.rbxl` prêt à ouvrir dans Studio).
+- [`games/base-spatiale-tycoon`](games/base-spatiale-tycoon/) — tycoon de base spatiale avec combat entre équipes : 5 bases en arc autour d'une Arène à drapeau, coffres à piller, armes et défenses, jouable en solo ou en duo (projet Rojo + place `.rbxl` prêt à ouvrir dans Studio).

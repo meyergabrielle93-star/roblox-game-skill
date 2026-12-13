@@ -13,5 +13,9 @@ return {
 	Meteor = "",
 	Invite = "rbxasset://sounds/electronicpingshort.wav",
 	Rebirth = "",
+	Collect = "rbxasset://sounds/electronicpingshort.wav", -- coffre vidé
+	Alarm = "", -- coffre en train d'être pillé
+	Zap = "", -- touché par une barrière laser
+	Flag = "rbxasset://sounds/electronicpingshort.wav", -- drapeau capturé
 	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
 }

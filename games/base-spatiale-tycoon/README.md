@@ -1,18 +1,43 @@
 # 🚀 Base Spatiale Tycoon
 
-Un jeu Roblox de type **tycoon** : chaque équipe construit sa base spatiale, en **solo ou en duo**.
-**5 bases par serveur**, disposées en étoile autour d'une station centrale, sur un sol lunaire en gravité réduite.
+Un jeu Roblox de type **tycoon + combat** : chaque équipe construit sa base spatiale, en **solo ou en duo**,
+et peut **attaquer les autres** pour piller leur coffre.
+**5 bases par serveur**, disposées **en arc de cercle** autour d'une grande **Arène** avec un drapeau à capturer,
+sur un sol lunaire en gravité réduite.
+
+![Carte](docs/plan-carte.svg)
 
 ## Le jeu en bref
 
 | | |
 |---|---|
-| **Boucle** | Les foreuses font tomber des cristaux sur un tapis roulant → les scanners multiplient leur valeur → la raffinerie les transforme en crédits → on achète de nouvelles constructions. |
-| **Contenu** | 23 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 6 bâtiments à revenus passifs, 2 bâtiments multiplicateurs, et la fusée. |
+| **Boucle** | Les foreuses font tomber des cristaux sur un tapis roulant → les scanners multiplient leur valeur → la raffinerie les transforme en crédits → les crédits s'accumulent dans le **coffre-fort** → on va le vider (`E`) pour acheter de nouvelles constructions. |
+| **Contenu** | 29 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 6 bâtiments à revenus passifs, 2 bâtiments multiplicateurs, **2 barrières laser, 4 tours de contrôle**, et la fusée. |
+| **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition est une zone sûre**. |
+| **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
+| **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
-| **Durée** | ~70 min pour finir une première base en solo, ~1 h en duo (sans game pass). |
+| **Durée** | ~1 h 30 pour finir une première base en solo, ~1 h 10 en duo (sans game pass ni drapeau). |
+
+### Armes et défenses
+
+| Arme | Débloquée par | Particularité |
+|---|---|---|
+| Matraque électrique | Foreuse lunaire (1er achat) | Corps à corps |
+| Pistolet laser | Scanner de pureté | Précis, rapide |
+| Fusil à plasma | Seconde ligne d'extraction | Tir automatique (maintenir le clic) |
+| Canon à ions | Laboratoire de recherche | Dégâts de zone, détruit vite les tours |
+| Fusil à rail | Réacteur à fusion | Très longue portée |
+
+| Défense | Effet |
+|---|---|
+| Barrière laser (entrée) | Blesse les ennemis qui franchissent le portail |
+| Tours de contrôle Alpha, Bêta, Gamma, Delta | Un tireur vise l'ennemi le plus proche. Une tour a des points de vie : détruite, elle se répare en 45 s |
+| Barrière laser du coffre | Blesse les pilleurs autour du coffre |
+
+Les bases sont entourées de **murs d'énergie** : on n'y entre que par le portail (les tirs, eux, traversent les murs).
 
 ### Comment fonctionne le duo ?
 
@@ -30,6 +55,8 @@ Un jeu Roblox de type **tycoon** : chaque équipe construit sa base spatiale, en
 2. Clique sur **▶ Jouer** (F5). Le décor est généré au lancement : en mode édition, la scène est presque vide, c'est normal.
 3. **Tester le duo** : onglet **Test** → *Clients and Servers* → choisis **2 joueurs** → **Start**.
    Dans une des fenêtres, ouvre *Équipe* et invite l'autre joueur.
+4. **Tester le combat** : lance **3 joueurs** ; deux revendiquent chacun une base. Le menu ⚔️ *Combat*
+   rappelle les règles, les armes débloquées et l'état des défenses.
 
 > 💡 Dans Studio, la sauvegarde est **factice** (rien n'est conservé entre deux tests) tant que
 > l'accès aux API n'est pas activé : *Accueil > Paramètres du jeu > Sécurité > Enable Studio Access to API Services*.
@@ -68,12 +95,14 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Je veux… | Où ? |
 |---|---|
 | Changer la gravité, la vitesse, le bonus duo, les météorites… | `src/shared/Config.luau` |
-| Changer les prix, revenus, noms, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
+| Régler le coffre, le pillage, le drapeau, la carte | `src/shared/Config.luau` (sections *Coffre*, *Combat*, *Arène*, *Monde*) |
+| Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
+| Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
 
-Plan d'une base (entrée en bas, côté hub) — les numéros sont l'ordre de progression :
+Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de progression :
 
 ![Plan d'une base](docs/plan-base.svg)
 
@@ -83,7 +112,8 @@ Plan d'une base (entrée en bas, côté hub) — les numéros sont l'ordre de pr
 src/
 ├── shared/                  → ReplicatedStorage.Shared (serveur + client)
 │   ├── Config.luau          réglages généraux
-│   ├── Items.luau           catalogue des 23 constructions + plan de la base
+│   ├── Items.luau           catalogue des 29 constructions (dont défenses) + plan de la base
+│   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Economy.luau         calculs purs : prix, multiplicateurs, revenus
 │   ├── Monetization.luau    game passes et produits
 │   ├── Format.luau          affichage des nombres (1.25K, 3.4M…)
@@ -93,11 +123,16 @@ src/
 │   ├── Main.server.luau     démarrage
 │   ├── Packages/ProfileStore.luau   sauvegarde (MadStudio, licence Apache 2.0)
 │   └── Services/
-│       ├── WorldBuilder     décor, hub, 5 bases
+│       ├── WorldBuilder     décor, Arène, station, 5 bases en arc, murs, coffres
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
-│       ├── BaseService      achats, crédits, saut hyperespace
+│       ├── BaseService      achats, crédits, coffre, saut hyperespace
+│       ├── CombatService    règles du combat (équipes, zone sûre, dégâts, éliminations)
+│       ├── WeaponService    armes des joueurs, tirs vérifiés par le serveur
+│       ├── DefenseService   barrières laser et tours de contrôle
+│       ├── RaidService      coffre-fort, pillage, butin
+│       ├── ArenaService     drapeau de l'Arène et bonus de revenus
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
 │       ├── MeteorService    météorites à récolter
 │       ├── MonetizationService  passes et produits (ProcessReceipt)
@@ -106,7 +141,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, ChatTags
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, ChatTags, Weapons
     └── UI/                  Theme, Widgets
 ```
 
@@ -114,6 +149,8 @@ src/
 répliqués (`Credits`, `IncomePerSec`…). Chaque RemoteEvent est vérifié (type, droits, fréquence),
 les cristaux restent sous l'autorité physique du serveur, et les achats se font en marchant sur
 les boutons (détection côté serveur, réservée aux membres de l'équipe).
+Pour les tirs, le client envoie seulement « je tire avec telle arme vers tel point » : le serveur vérifie
+que l'arme est débloquée et en main, la cadence et la zone sûre, puis lance lui-même le rayon.
 
 ## Développer avec Rojo (optionnel)
 
@@ -124,7 +161,8 @@ rojo build default.project.json -o build/BaseSpatialeTycoon.rbxl   # régénére
 rojo serve                                                          # synchro en direct avec Studio (plugin Rojo)
 lune run tests/run.luau                                             # tests de l'économie et du plan
 lune run tests/smoke.luau                                           # génère le monde + toute l'interface avec les vraies classes Roblox
-lune run tools/plan.luau                                            # régénérer docs/plan-base.svg
+lune run tests/combat.luau                                          # simule coffre, pillage, drapeau, tours et armes côté serveur
+lune run tools/plan.luau                                            # régénérer docs/plan-base.svg et docs/plan-carte.svg
 ```
 
 ⚠️ Si tu modifies les scripts directement dans Studio, ces changements ne sont pas reportés dans `src/`.
@@ -133,8 +171,11 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 1 600+ vérifications automatiques : économie, formatage, plan sans chevauchement, progression complète.
-- ✅ Test de fumée : le monde (hub, 5 bases, les 23 bâtiments) et toute l'interface sont construits avec
-  les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : fais un premier
-  test solo puis duo, et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.
+- ✅ 2 700+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes, progression complète.
+- ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
+  l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
+- ✅ Simulation du combat côté serveur (70+ vérifications) : coffre, pillage, butin rendu à la mort,
+  drapeau, barrières, tours, armes et cadence de tir.
+- ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
+  la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
+  et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

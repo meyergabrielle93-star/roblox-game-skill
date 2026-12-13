@@ -4,6 +4,7 @@
 	  - les scanners multiplient la valeur des cristaux qui passent dessous ;
 	  - la raffinerie transforme les cristaux en crédits ;
 	  - les bâtiments passifs rapportent des crédits chaque seconde.
+	Tous ces revenus automatiques vont dans le coffre-fort de la base (voir RaidService).
 
 	Une seule boucle gère toutes les bases (pas un thread par foreuse) et les zones
 	sont testées par calcul de position (plus fiable que l'événement .Touched).
@@ -31,7 +32,7 @@ local TIER_COLORS = {
 }
 local DROP_PHYSICS = PhysicalProperties.new(0.7, 0.9, 0, 1, 1)
 
-local addCredits: (plot: any, amount: number) -> ()
+local addToVault: (plot: any, amount: number) -> ()
 local activePlots: { [any]: boolean } = {}
 
 type Zone = { cf: CFrame, half: Vector3, id: string, mult: number, color: Color3? }
@@ -237,12 +238,12 @@ local function stepPlot(plot: any, now: number)
 	end
 
 	if earned > 0 then
-		addCredits(plot, earned * plot.multiplier)
+		addToVault(plot, earned * plot.multiplier) -- les revenus automatiques vont au coffre-fort
 	end
 end
 
-function ProductionService.init(deps: { addCredits: any })
-	addCredits = deps.addCredits
+function ProductionService.init(deps: { addToVault: any })
+	addToVault = deps.addToVault
 
 	PhysicsService:RegisterCollisionGroup(ProductionService.DropGroup)
 	PhysicsService:RegisterCollisionGroup(ProductionService.CharacterGroup)

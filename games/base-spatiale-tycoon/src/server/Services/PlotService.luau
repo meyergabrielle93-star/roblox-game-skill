@@ -41,6 +41,9 @@ export type Plot = {
 	busy: boolean,
 	production: any?,
 	meteorState: any?,
+	defense: any?,
+	hasFlag: boolean?, -- géré par ArenaService
+	vaultLockedUntil: number?, -- géré par RaidService (os.time)
 }
 
 local PlotService = {}
@@ -50,6 +53,7 @@ local playerPlot: { [Player]: Plot } = {}
 local invites: { [Player]: { from: Player, expires: number } } = {} -- clé = joueur invité
 
 local BaseService -- injecté par init()
+local plotChangedCallbacks: { (player: Player) -> () } = {}
 local notify: (player: Player, text: string, kind: string?) -> ()
 
 -- Utilitaires --------------------------------------------------------------------------------
@@ -63,8 +67,9 @@ local function teamName(plot: Plot): string
 end
 
 local function hubCFrame(): CFrame
+	local hx, hz = Config.hubCenter()
 	local angle = math.random() * math.pi * 2
-	return CFrame.new(math.cos(angle) * 8, 5, math.sin(angle) * 8)
+	return CFrame.new(hx + math.cos(angle) * 8, 5, hz + math.sin(angle) * 8)
 end
 
 function PlotService.teleportToPlot(player: Player, plot: Plot)
@@ -113,8 +118,19 @@ local function refreshVisuals(plot: Plot)
 end
 PlotService.refreshVisuals = refreshVisuals
 
+-- Appelé chaque fois qu'un joueur change d'équipe (rejoint, quitte, base libérée).
+function PlotService.onPlayerPlotChanged(callback: (player: Player) -> ())
+	table.insert(plotChangedCallbacks, callback)
+end
+
 local function setPlayerPlot(player: Player, plot: Plot?)
+	local previous = playerPlot[player];
 	(playerPlot :: any)[player] = plot
+	if previous ~= plot then
+		for _, callback in plotChangedCallbacks do
+			task.spawn(callback, player)
+		end
+	end
 	if player.Parent then
 		player:SetAttribute("PlotId", if plot then plot.id else 0)
 	end

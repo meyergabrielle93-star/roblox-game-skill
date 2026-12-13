@@ -4,7 +4,8 @@
 	Lancer depuis le dossier du jeu :
 	    lune run tests/run.luau
 
-	Vérifie : le formatage, l'économie, et la cohérence du plan des bases
+	Vérifie : le formatage, l'économie, le coffre et le pillage, les armes, la carte
+	(bases en arc autour de l'Arène) et la cohérence du plan des bases
 	(boutons et bâtiments qui ne se chevauchent pas, prérequis valides...).
 ]]
 
@@ -43,6 +44,7 @@ local Economy = loadShared("Economy")
 local Items = loadShared("Items")
 local Config = loadShared("Config")
 local Monetization = loadShared("Monetization")
+local Weapons = loadShared("Weapons")
 
 local passed, failed = 0, 0
 local function check(condition: boolean, message: string)
@@ -94,6 +96,12 @@ for index, item in Items.List do
 		check((item.passive or 0) > 0, "bâtiment passif " .. item.id .. " sans revenu")
 	elseif item.kind == "multiplier" then
 		check((item.globalMult or 0) > 1, "bâtiment " .. item.id .. " sans multiplicateur global")
+	elseif item.kind == "tower" then
+		check((item.damage or 0) > 0 and (item.range or 0) > 0, "tour " .. item.id .. " sans dégâts/portée")
+		check((item.interval or 0) > 0 and (item.health or 0) > 0, "tour " .. item.id .. " sans cadence/vie")
+	elseif item.kind == "barrier" then
+		check((item.damage or 0) > 0 and (item.cooldown or 0) > 0, "barrière " .. item.id .. " sans dégâts")
+		check(item.zone ~= nil, "barrière " .. item.id .. " sans zone")
 	end
 end
 local rockets = 0
@@ -121,7 +129,11 @@ local function insidePlot(r: Rect): boolean
 end
 
 -- obstacles fixes et bâtiments
-local structures: { Rect } = {}
+local structures: { Rect } = {
+	rect("Vault", L.Vault.x, L.Vault.z, L.Vault.size, L.Vault.size),
+	rect("portail:gauche", -14, L.Gate.z, 2.5, 2.5),
+	rect("portail:droite", 14, L.Gate.z, 2.5, 2.5),
+}
 local function addLine(index: number)
 	local lz = L.Lines[index].z
 	local belt = L.Belt
@@ -144,6 +156,10 @@ end
 local allowedOverlap = {
 	["rocket|launchpad"] = true,
 	["launchpad|rocket"] = true,
+	["barrier_vault|Vault"] = true, -- la barrière entoure le coffre
+	["Vault|barrier_vault"] = true,
+	["barrier_gate|portail"] = true, -- les émetteurs sont contre les piliers du portail
+	["portail|barrier_gate"] = true,
 }
 local function isAllowed(a: Rect, b: Rect): boolean
 	local an, bn = string.split(a.name, ":")[1], string.split(b.name, ":")[1]
@@ -187,6 +203,32 @@ local claim = rect("cercle d'entrée", L.ClaimPad.x, L.ClaimPad.z, 10, 10)
 for _, pad in padRects do
 	check(not overlaps(claim, pad), "le cercle d'entrée touche " .. pad.name)
 end
+-- murs d'énergie (épaisseur 1, ouverture du portail entre x = -14 et 14)
+local walls = {
+	rect("mur avant gauche", -42, -halfZ, 56, 1),
+	rect("mur avant droit", 42, -halfZ, 56, 1),
+	rect("mur du fond", 0, halfZ, halfX * 2, 1),
+	rect("mur gauche", -halfX, 0, 1, halfZ * 2),
+	rect("mur droit", halfX, 0, 1, halfZ * 2),
+}
+for _, wall in walls do
+	for _, s in structures do
+		check(not overlaps(wall, s), s.name .. " traverse le " .. wall.name)
+	end
+	for _, pad in padRects do
+		check(not overlaps(wall, pad), pad.name .. " touche le " .. wall.name)
+	end
+end
+-- la barrière de l'entrée bouche bien l'ouverture du portail
+local gate = Items.ById.barrier_gate
+check(gate.zone ~= nil and gate.zone.sx >= 26 and math.abs(gate.zone.z - L.Gate.z) <= 2, "barrière de l'entrée alignée sur le portail")
+-- la barrière du coffre l'entoure
+local vaultBarrier = Items.ById.barrier_vault
+check(
+	vaultBarrier.zone ~= nil and vaultBarrier.zone.sx > L.Vault.size + 4 and vaultBarrier.zone.x == L.Vault.x and vaultBarrier.zone.z == L.Vault.z,
+	"barrière du coffre centrée autour du coffre"
+)
+
 for _, spot in L.MeteorSpots do
 	local r = rect("météorite", spot.x, spot.z, 8, 8)
 	check(insidePlot(r), "zone de météorite hors de la base")
@@ -194,6 +236,57 @@ for _, spot in L.MeteorSpots do
 		check(not overlaps(r, s), "zone de météorite (" .. spot.x .. ", " .. spot.z .. ") sur " .. s.name)
 	end
 end
+
+-- Carte : 5 bases en arc autour de l'Arène ------------------------------------------------------------------
+print("Carte")
+local plotRadius = math.sqrt(halfX ^ 2 + halfZ ^ 2) -- cercle qui englobe une base
+local hx, hz = Config.hubCenter()
+local centers = {}
+for index = 1, Config.PlotCount do
+	local x, z = Config.plotCenter(index)
+	table.insert(centers, { x = x, z = z })
+	local distance = math.sqrt(x * x + z * z)
+	check(distance - plotRadius > Config.Arena.radius + 10, "base " .. index .. " trop près de l'Arène")
+	check(distance + plotRadius < Config.GroundRadius, "base " .. index .. " dépasse du sol")
+	local toHub = math.sqrt((x - hx) ^ 2 + (z - hz) ^ 2)
+	check(toHub > plotRadius + Config.HubRadius + 10, "base " .. index .. " trop près de la station")
+end
+for i = 1, #centers do
+	for j = i + 1, #centers do
+		local a, b = centers[i], centers[j]
+		local d = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+		check(d > 2 * plotRadius + 10, "bases " .. i .. " et " .. j .. " trop proches")
+	end
+end
+local hubDistance = math.sqrt(hx * hx + hz * hz)
+check(hubDistance - Config.HubRadius > Config.Arena.radius + 10, "station trop près de l'Arène")
+check(hubDistance + Config.HubRadius < Config.GroundRadius, "station hors du sol")
+-- la station est dans l'ouverture de l'arc : à égale distance (angulaire) des bases 1 et 5
+local function angleDiff(a: number, b: number): number
+	local d = (a - b) % 360
+	return math.min(d, 360 - d)
+end
+eq(angleDiff(Config.plotAngle(1), Config.HubAngleDegrees), angleDiff(Config.plotAngle(Config.PlotCount), Config.HubAngleDegrees), "station au milieu de l'ouverture")
+check(Config.Arena.captureRadius < Config.Arena.radius / 2, "cercle de capture au centre de l'Arène")
+
+-- Armes ---------------------------------------------------------------------------------------------------
+print("Armes")
+local weaponIds = {}
+local previousCost = -1
+for _, weapon in Weapons.List do
+	check(not weaponIds[weapon.id], "arme en double : " .. weapon.id)
+	weaponIds[weapon.id] = true
+	local source = Items.ById[weapon.unlockedBy]
+	check(source ~= nil, weapon.id .. " débloquée par un objet inconnu")
+	if source then
+		check(source.cost > previousCost, weapon.id .. " : les armes se débloquent dans l'ordre de progression")
+		previousCost = source.cost
+	end
+	check(weapon.damage > 0 and weapon.cooldown > 0 and weapon.range > 0, weapon.id .. " : statistiques invalides")
+	check(#weapon.color == 3, weapon.id .. " : couleur invalide")
+end
+eq(#Weapons.unlocked({}), 0, "aucune arme sans construction")
+eq(#Weapons.unlocked({ drill_1 = true }), 1, "première arme avec la première foreuse")
 
 -- Économie ---------------------------------------------------------------------------------------------------
 print("Économie")
@@ -253,6 +346,19 @@ ctx.hasDoubleCredits = true
 eq(Economy.teamMultiplier(ctx), solo * Config.DuoBonus * 2, "pass crédits x2")
 ctx.rebirths = 2
 check(Economy.teamMultiplier(ctx) > solo * Config.DuoBonus * 2, "les sauts augmentent les revenus")
+
+ctx.hasFlag = true
+local withFlag = Economy.teamMultiplier(ctx)
+ctx.hasFlag = false
+check(math.abs(withFlag - Economy.teamMultiplier(ctx) * Config.Arena.bonus) < 1e-9, "bonus du drapeau")
+
+-- Coffre et pillage
+eq(Economy.vaultCapacity(0), Config.Vault.minCapacity, "capacité minimale du coffre")
+eq(Economy.vaultCapacity(100), 100 * Config.Vault.capacitySeconds, "capacité = minutes de revenus")
+eq(Economy.raidAmount(10000, {}), 0, "base débutante protégée du pillage")
+local fiveOwned = { drill_1 = true, drill_2 = true, solar = true, drill_3 = true, scan_1 = true }
+eq(Economy.raidAmount(10000, fiveOwned), math.floor(10000 * Config.Vault.raidPercent), "part pillée")
+eq(Economy.raidAmount(Config.Vault.raidMinimum - 1, fiveOwned), 0, "coffre presque vide : rien à piller")
 
 eq(Economy.meteorValue(0), Config.Meteor.minValue, "valeur minimale des météorites")
 eq(Economy.meteorValue(100), 100 * Config.Meteor.incomeSeconds, "valeur des météorites")

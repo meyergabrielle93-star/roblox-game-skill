@@ -13,6 +13,9 @@
 	  "passive"    bâtiment qui rapporte `passive` crédits par seconde
 	  "multiplier" bâtiment qui multiplie TOUS les revenus de la base (`globalMult`)
 	  "rocket"     fusée finale : débloque le saut hyperespace (renaissance)
+	  "barrier"    barrière laser : blesse les ennemis qui la traversent (`damage` toutes les `cooldown` s)
+	  "tower"      tour de contrôle avec un tireur : tire sur les ennemis à portée (`range`),
+	               `damage` toutes les `interval` s ; peut être détruite (`health`) puis se répare
 
 	`requires` : liste d'objets à posséder avant que le bouton d'achat n'apparaisse.
 ]]
@@ -37,6 +40,11 @@ export type Item = {
 	mult: number?,
 	passive: number?,
 	globalMult: number?,
+	damage: number?,
+	cooldown: number?,
+	range: number?,
+	health: number?,
+	zone: { x: number, z: number, sx: number, sz: number, height: number }?,
 }
 
 local Items = {}
@@ -63,9 +71,10 @@ Items.Layout = {
 		{ x = -45, z = -66 },
 		{ x = 45, z = -66 },
 		{ x = -64, z = 30 },
-		{ x = 64, z = 30 },
 		{ x = 64, z = 64 },
 	},
+	-- Coffre-fort de la base (toujours présent) : reçoit les revenus automatiques.
+	Vault = { x = 58, z = 32, size = 10 },
 }
 
 local L = Items.Layout.Lines
@@ -101,6 +110,19 @@ local list: { any } = {
 		cost = 900, mult = 1.5, requires = { "drill_3" },
 		description = "Cristaux de la ligne 1 : valeur x1,5.",
 	},
+	{
+		id = "barrier_gate", name = "Barrière laser (entrée)", kind = "barrier", tier = 1, x = 0, z = -78,
+		padX = -20, padZ = -68, footprint = { x = 26, z = 4 },
+		zone = { x = 0, z = -77, sx = 26, sz = 6, height = 14 },
+		cost = 700, damage = 20, cooldown = 0.5, requires = { "drill_3" },
+		description = "Blesse les ennemis qui franchissent l'entrée.",
+	},
+	{
+		id = "tower_1", name = "Tour de contrôle Alpha", kind = "tower", tier = 2, x = -60, z = -70,
+		padX = -60, padZ = -60, footprint = { x = 8, z = 8 },
+		cost = 2500, damage = 8, range = 75, interval = 1.2, health = 300, requires = { "barrier_gate" },
+		description = "Un tireur protège l'entrée de la base.",
+	},
 	-- Palier 2 — Colonie --------------------------------------------------------
 	{
 		id = "habitat", name = "Module d'habitation", kind = "passive", tier = 2, x = -22, z = 38,
@@ -118,6 +140,12 @@ local list: { any } = {
 		x = -7, z = -2, padX = 0, padZ = -18, footprint = { x = 106, z = 6 },
 		cost = 7500, requires = { "drill_4" },
 		description = "Un nouveau tapis et une raffinerie.",
+	},
+	{
+		id = "tower_2", name = "Tour de contrôle Bêta", kind = "tower", tier = 2, x = 60, z = -70,
+		padX = 60, padZ = -60, footprint = { x = 8, z = 8 },
+		cost = 9000, damage = 10, range = 80, interval = 1.0, health = 400, requires = { "tower_1", "line_2" },
+		description = "Deuxième tour, de l'autre côté de l'entrée.",
 	},
 	{
 		id = "drill_5", name = "Foreuse quantique", kind = "dropper", tier = 2, line = 2, x = -52,
@@ -142,6 +170,13 @@ local list: { any } = {
 		description = "Chauffe le noyau de l'astéroïde.",
 	},
 	{
+		id = "barrier_vault", name = "Barrière laser du coffre", kind = "barrier", tier = 3, x = 58, z = 32,
+		padX = 44, padZ = 30, footprint = { x = 18, z = 18 },
+		zone = { x = 58, z = 32, sx = 18, sz = 18, height = 10 },
+		cost = 40000, damage = 6, cooldown = 0.5, requires = { "tower_2" },
+		description = "Les pilleurs souffrent autour du coffre.",
+	},
+	{
 		id = "lab", name = "Laboratoire de recherche", kind = "multiplier", tier = 3, x = 34, z = 38,
 		padX = 34, padZ = 26, footprint = { x = 12, z = 12 },
 		cost = 70000, globalMult = 1.25, requires = { "greenhouse" },
@@ -152,6 +187,12 @@ local list: { any } = {
 		padX = 10, padZ = 49, footprint = { x = 10, z = 10 },
 		cost = 110000, passive = 180, requires = { "lab" },
 		description = "Vend vos données à la Terre.",
+	},
+	{
+		id = "tower_3", name = "Tour de contrôle Gamma", kind = "tower", tier = 3, x = -64, z = -18,
+		padX = -54, padZ = -18, footprint = { x = 8, z = 8 },
+		cost = 120000, damage = 14, range = 85, interval = 0.9, health = 600, requires = { "barrier_vault" },
+		description = "Surveille le flanc gauche de la base.",
 	},
 	{
 		id = "drill_7", name = "Foreuse à antimatière", kind = "dropper", tier = 3, line = 1, x = -4,
@@ -180,6 +221,12 @@ local list: { any } = {
 		padX = -14, padZ = 49, footprint = { x = 14, z = 14 },
 		cost = 850000, globalMult = 1.5, requires = { "dome" },
 		description = "+50 % sur TOUS les revenus de la base.",
+	},
+	{
+		id = "tower_4", name = "Tour de contrôle Delta", kind = "tower", tier = 4, x = 64, z = -18,
+		padX = 54, padZ = -18, footprint = { x = 8, z = 8 },
+		cost = 700000, damage = 18, range = 90, interval = 0.8, health = 800, requires = { "tower_3" },
+		description = "La tour la plus puissante, côté coffre.",
 	},
 	{
 		id = "launchpad", name = "Rampe de lancement", kind = "passive", tier = 4, x = 42, z = 64,

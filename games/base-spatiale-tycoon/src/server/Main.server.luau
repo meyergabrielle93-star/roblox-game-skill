@@ -21,6 +21,11 @@ local MeteorService = require(Services.MeteorService)
 local PlayerService = require(Services.PlayerService)
 local MonetizationService = require(Services.MonetizationService)
 local LeaderboardService = require(Services.LeaderboardService)
+local CombatService = require(Services.CombatService)
+local DefenseService = require(Services.DefenseService)
+local WeaponService = require(Services.WeaponService)
+local RaidService = require(Services.RaidService)
+local ArenaService = require(Services.ArenaService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -32,9 +37,13 @@ end
 
 local slots = WorldBuilder.build()
 
+local plots = PlotService.getPlots()
+CombatService.init({ PlotService = PlotService, notify = notify })
+DefenseService.init({ notify = notify })
+WeaponService.init()
 PlotService.init(slots, { BaseService = BaseService, notify = notify })
-BaseService.init(PlotService.getPlots(), { notify = notify })
-ProductionService.init({ addCredits = BaseService.addCredits })
+BaseService.init(plots, { notify = notify })
+ProductionService.init({ addToVault = BaseService.addToVault })
 MeteorService.init({ addCredits = BaseService.addCredits, effect = BaseService.effect })
 PlayerService.init({ PlotService = PlotService })
 MonetizationService.init({
@@ -44,21 +53,32 @@ MonetizationService.init({
 	notify = notify,
 })
 LeaderboardService.init()
+RaidService.init(plots, {
+	BaseService = BaseService,
+	PlotService = PlotService,
+	PlayerService = PlayerService,
+	notify = notify,
+})
+ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
 
 local function onPlayerAdded(player: Player)
 	PlayerService.hookCharacter(player)
+	CombatService.hookCharacter(player)
 	local profile = DataService.loadPlayer(player)
 	if not profile then
 		return
 	end
 	PlayerService.setupPlayer(player, profile)
 	MonetizationService.loadPasses(player)
-	notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer.", "info")
+	notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
 end
 
 local function onPlayerRemoving(player: Player)
 	task.spawn(LeaderboardService.submitValue, player.UserId, LeaderboardService.scoreOf(player))
+	RaidService.clear(player)
 	PlotService.onPlayerRemoving(player)
+	CombatService.clear(player)
+	WeaponService.clear(player)
 	DataService.releasePlayer(player)
 	RateLimiter.clear(player)
 end

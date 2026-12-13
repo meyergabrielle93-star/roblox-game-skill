@@ -1,6 +1,15 @@
 --[[
 	WorldBuilder — génère tout le décor au lancement du serveur :
-	éclairage spatial, sol lunaire, hub central, panneaux, et les 5 bases (vides).
+	éclairage spatial, sol lunaire, Arène centrale avec son drapeau, station d'apparition
+	(zone sûre), panneaux, et les 5 bases (vides) disposées en arc de cercle autour de l'Arène.
+
+	Vue du dessus (l'Arène est au centre, la station dans l'ouverture de l'arc) :
+
+	            Base 3
+	    Base 4          Base 2
+	            ARÈNE
+	    Base 5          Base 1
+	           Station
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -45,7 +54,22 @@ export type PlotSlot = {
 	claimLabel: TextLabel,
 	signLabels: { TextLabel },
 	spawnCFrame: CFrame,
+	vault: ModelLibrary.Vault,
 }
+
+export type ArenaInfo = {
+	model: Model,
+	flag: BasePart,
+	flagLabel: TextLabel,
+	captureRing: BasePart,
+	center: Vector3,
+}
+
+local function hubPosition(): Vector3
+	local x, z = Config.hubCenter()
+	return Vector3.new(x, 0, z)
+end
+WorldBuilder.hubPosition = hubPosition
 
 -- Petits utilitaires d'interface 3D -----------------------------------------------------
 
@@ -139,6 +163,11 @@ local function buildSkyObjects(parent: Instance)
 	})
 end
 
+-- Angle (degrés, 0..360) d'une position autour du centre de l'Arène.
+local function angleOf(position: Vector3): number
+	return math.deg(math.atan2(position.Z, position.X)) % 360
+end
+
 local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	part(parent, {
 		Name = "MoonGround",
@@ -151,11 +180,21 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 
 	-- Cratères et rochers, placés loin du hub et des bases.
 	local rng = Random.new(2026)
+	local hub = hubPosition()
 	local function isFree(position: Vector3, margin: number): boolean
-		if position.Magnitude < Config.HubRadius + margin then
+		if position.Magnitude < Config.Arena.radius + 4 + margin then
 			return false
 		end
 		if position.Magnitude > Config.GroundRadius - margin then
+			return false
+		end
+		if (position - hub).Magnitude < Config.HubRadius + 4 + margin then
+			return false
+		end
+		-- pas sur les allées (une tous les 60° autour de l'Arène)
+		local offset = (angleOf(position) - Config.HubAngleDegrees) % Config.ArcStepDegrees
+		local angularGap = math.min(offset, Config.ArcStepDegrees - offset)
+		if math.rad(angularGap) * position.Magnitude < 9 + margin then
 			return false
 		end
 		for _, center in plotCenters do
@@ -168,7 +207,7 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	local craters, rocks = 0, 0
 	for _ = 1, 400 do
 		local angle = rng:NextNumber(0, math.pi * 2)
-		local radius = rng:NextNumber(Config.HubRadius, Config.GroundRadius)
+		local radius = rng:NextNumber(Config.Arena.radius, Config.GroundRadius)
 		local position = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
 		if craters < 18 then
 			local size = rng:NextNumber(10, 28)
@@ -204,13 +243,13 @@ end
 
 -- Hub central ---------------------------------------------------------------------------
 
-local function boardAt(parent: Instance, angleDeg: number, radius: number, size: Vector2, name: string): (Part, SurfaceGui)
+local function boardAt(parent: Instance, center: Vector3, angleDeg: number, radius: number, size: Vector2, name: string): (Part, SurfaceGui)
 	local angle = math.rad(angleDeg)
-	local position = Vector3.new(math.cos(angle) * radius, 1 + size.Y / 2 + 1, math.sin(angle) * radius)
+	local position = center + Vector3.new(math.cos(angle) * radius, 1 + size.Y / 2 + 1, math.sin(angle) * radius)
 	local board = part(parent, {
 		Name = name,
 		Size = Vector3.new(size.X, size.Y, 0.6),
-		CFrame = CFrame.lookAt(position, Vector3.new(0, position.Y, 0)),
+		CFrame = CFrame.lookAt(position, Vector3.new(center.X, position.Y, center.Z)),
 		Color = Color3.fromRGB(20, 24, 40),
 		Material = Enum.Material.SmoothPlastic,
 	})
@@ -235,16 +274,18 @@ end
 local function buildHub(parent: Instance): Instance
 	local hub = Instance.new("Model")
 	hub.Name = "Hub"
-	vcyl(hub, CFrame.new(0, 0.5, 0), 1, Config.HubRadius * 2, {
+	local c = hubPosition()
+	hub:SetAttribute("SafeZone", true)
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 0.5, 0)), 1, Config.HubRadius * 2, {
 		Name = "Platform",
 		Color = Color3.fromRGB(175, 180, 192),
 		Material = Enum.Material.DiamondPlate,
 	})
-	vcyl(hub, CFrame.new(0, 0.55, 0), 1, Config.HubRadius * 2 + 1.5, {
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 0.55, 0)), 1, Config.HubRadius * 2 + 1.5, {
 		Color = Color3.fromRGB(0, 200, 255),
 		Material = Enum.Material.Neon,
 	})
-	vcyl(hub, CFrame.new(0, 1.05, 0), 0.1, 14, {
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 1.05, 0)), 0.1, 14, {
 		Color = Color3.fromRGB(0, 200, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -254,15 +295,34 @@ local function buildHub(parent: Instance): Instance
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = CFrame.new(0, 1.5, 0)
+	spawn.CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0))
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Parent = hub
 
+	-- Dôme protecteur (décor) : la station est une zone sûre, personne ne peut s'y battre.
+	local dome = ball(hub, CFrame.new(c), Config.HubRadius * 2 + 2, {
+		Name = "SafeDome",
+		Color = Color3.fromRGB(0, 200, 255),
+		Transparency = 0.93,
+		CanCollide = false,
+		CastShadow = false,
+	})
+	dome.Material = Enum.Material.ForceField
+	local safeGui = Instance.new("BillboardGui")
+	safeGui.Size = UDim2.fromOffset(260, 40)
+	safeGui.StudsOffsetWorldSpace = Vector3.new(0, 26, 0)
+	safeGui.MaxDistance = 400
+	safeGui.LightInfluence = 0
+	safeGui.Parent = dome
+	textLabel(safeGui, "STATION — ZONE SÛRE", { TextColor3 = Color3.fromRGB(0, 210, 255), TextStrokeTransparency = 0.3 })
+
+	-- Panneaux tournés vers le centre de la station, dos à l'Arène.
+	local awayDeg = (Config.HubAngleDegrees) % 360 -- direction Arène -> station = "derrière" la station
 	-- Panneau titre + règles
-	local _, titleGui = boardAt(hub, 54, 32, Vector2.new(26, 14), "InfoBoard")
+	local _, titleGui = boardAt(hub, c, awayDeg - 40, 32, Vector2.new(26, 14), "InfoBoard")
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
 	frame.Size = UDim2.fromScale(1, 1)
@@ -279,10 +339,11 @@ local function buildHub(parent: Instance): Instance
 	textLabel(
 		frame,
 		"1. Marche sur le cercle vert d'une base libre pour la revendiquer.\n"
-			.. "2. Marche sur les boutons pour acheter foreuses, scanners et bâtiments.\n"
-			.. "3. Invite un ami (menu Équipe) : argent partagé et +20 % de revenus !\n"
-			.. "4. Récolte les météorites qui tombent sur ta base.\n"
-			.. "5. Construis la fusée pour faire un SAUT HYPERESPACE (bonus permanent).",
+			.. "2. Les revenus vont dans ton COFFRE : va le vider pour acheter (boutons verts).\n"
+			.. "3. Les autres équipes peuvent piller ton coffre ! Achète des barrières laser et des tours.\n"
+			.. "4. Tes constructions débloquent des armes. La station est une zone sûre.\n"
+			.. "5. Tiens le DRAPEAU au centre de l'Arène : +15 % de revenus pour ton équipe.\n"
+			.. "6. Invite un ami (menu Équipe) et construis la fusée pour le SAUT HYPERESPACE.",
 		{
 			Size = UDim2.fromScale(1, 0.74),
 			Position = UDim2.fromScale(0, 0.22),
@@ -294,7 +355,7 @@ local function buildHub(parent: Instance): Instance
 	)
 
 	-- Classement (rempli par LeaderboardService)
-	local leaderboard, boardGui = boardAt(hub, 198, 32, Vector2.new(18, 16), "LeaderboardBoard")
+	local leaderboard, boardGui = boardAt(hub, c, awayDeg + 40, 32, Vector2.new(18, 16), "LeaderboardBoard")
 	leaderboard:SetAttribute("Leaderboard", true)
 	local list = Instance.new("Frame")
 	list.Name = "List"
@@ -364,9 +425,9 @@ local function createPad(parent: Instance, o: CFrame, item: Items.Item): BasePar
 end
 
 local function buildPlot(parent: Instance, index: number): PlotSlot
-	local angle = math.rad(90 + (index - 1) * (360 / Config.PlotCount))
-	local center = Vector3.new(math.cos(angle) * Config.RingRadius, 1, math.sin(angle) * Config.RingRadius)
-	-- L'axe -Z local de la base pointe vers le hub : l'entrée est donc en z = -80.
+	local cx, cz = Config.plotCenter(index)
+	local center = Vector3.new(cx, 1, cz)
+	-- L'axe -Z local de la base pointe vers l'Arène : l'entrée est donc en z = -80.
 	local o = CFrame.lookAt(center, Vector3.new(0, 1, 0))
 	local color = WorldBuilder.PlotColors[index]
 	local half = { x = Config.PlotSize.x / 2, z = Config.PlotSize.z / 2 }
@@ -413,27 +474,36 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		})
 	end
 
-	-- Allée entre le hub et la base
-	-- (LookVector pointe de la base vers le hub)
+	-- Allée entre l'entrée de la base et l'Arène
+	-- (LookVector pointe de la base vers l'Arène)
 	local entrance = center + o.LookVector * half.z
-	local hubEdge = -o.LookVector * Config.HubRadius + Vector3.new(0, 1, 0)
-	local pathLength = (entrance - hubEdge).Magnitude
-	local pathCf = CFrame.lookAt((entrance + hubEdge) / 2, hubEdge)
-	part(static, {
-		Name = "Path",
-		Size = Vector3.new(10, 0.4, pathLength),
-		CFrame = pathCf * CFrame.new(0, -0.3, 0),
-		Color = Color3.fromRGB(150, 155, 165),
-		Material = Enum.Material.DiamondPlate,
-	})
-	for _, side in { -1, 1 } do
-		part(static, {
-			Size = Vector3.new(0.6, 0.45, pathLength),
-			CFrame = pathCf * CFrame.new(side * 5, -0.25, 0),
+	local outward = -Vector3.new(o.LookVector.X, 0, o.LookVector.Z).Unit -- de l'Arène vers la base
+	local arenaEdge = outward * Config.Arena.radius + Vector3.new(0, 1, 0)
+	WorldBuilder.path(static, entrance, arenaEdge, color)
+
+	-- Murs d'énergie : on n'entre dans la base que par le portail.
+	local wallHeight = Config.WallHeight
+	local gateHalf = 14 -- les piliers du portail sont en x = ±14
+	local function wall(name: string, x: number, z: number, sx: number, sz: number)
+		local w = part(static, {
+			Name = name,
+			Size = Vector3.new(sx, wallHeight, sz),
+			CFrame = o * CFrame.new(x, wallHeight / 2, z),
 			Color = color,
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.ForceField,
+			Transparency = 0,
+			CastShadow = false,
 		})
+		-- les tirs traversent le champ d'énergie (les tours défendent aussi l'allée)
+		w.CanQuery = false
+		w.CanTouch = false
 	end
+	local frontLen = half.x - gateHalf
+	wall("WallFrontLeft", -(gateHalf + frontLen / 2), -half.z, frontLen, 1)
+	wall("WallFrontRight", gateHalf + frontLen / 2, -half.z, frontLen, 1)
+	wall("WallBack", 0, half.z, Config.PlotSize.x, 1)
+	wall("WallLeft", -half.x, 0, 1, Config.PlotSize.z)
+	wall("WallRight", half.x, 0, 1, Config.PlotSize.z)
 
 	-- Portail d'entrée avec le nom de l'équipe
 	local gateZ = Items.Layout.Gate.z
@@ -483,6 +553,9 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	-- Ligne de production 1 (toujours présente)
 	ModelLibrary.buildLine(static, o, 1, color)
 
+	-- Coffre-fort : reçoit les revenus automatiques (pillable par les autres équipes)
+	local vault = ModelLibrary.buildVault(static, o, color)
+
 	-- Boutons d'achat
 	local pads = {}
 	for _, item in Items.List do
@@ -507,8 +580,167 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		signLabels = signLabels,
 		-- regard tourné vers l'intérieur de la base (+Z local)
 		spawnCFrame = o * CFrame.new(spawnLocal.x, 4, spawnLocal.z) * CFrame.Angles(0, math.pi, 0),
+		vault = vault,
 	}
 end
+
+-- Arène centrale ------------------------------------------------------------------------
+
+local function buildArena(parent: Instance): ArenaInfo
+	local arena = Instance.new("Model")
+	arena.Name = "Arena"
+	arena:SetAttribute("OwnerPlotId", 0)
+	arena:SetAttribute("CapturePlotId", 0)
+	arena:SetAttribute("CaptureProgress", 0)
+	arena:SetAttribute("Contested", false)
+	local radius = Config.Arena.radius
+	local center = Vector3.new(0, 0, 0)
+
+	local floor = vcyl(arena, CFrame.new(0, 0.3, 0), 0.6, radius * 2, {
+		Name = "Floor",
+		Color = Color3.fromRGB(70, 74, 88),
+		Material = Enum.Material.DiamondPlate,
+	})
+	arena.PrimaryPart = floor
+	vcyl(arena, CFrame.new(0, 0.32, 0), 0.6, radius * 2 + 2, {
+		Color = Color3.fromRGB(255, 200, 60),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	-- grand anneau intérieur décoratif
+	vcyl(arena, CFrame.new(0, 0.62, 0), 0.05, radius * 1.2, {
+		Color = Color3.fromRGB(90, 95, 110),
+		Material = Enum.Material.Slate,
+		CanCollide = false,
+	})
+
+	-- Muret circulaire avec 6 ouvertures (une par allée, tous les 60°)
+	local step = Config.ArcStepDegrees
+	local gap = 9 -- demi-ouverture en degrés
+	local panels = 4
+	for k = 0, 360 / step - 1 do
+		local startDeg = Config.HubAngleDegrees + k * step + gap
+		local span = (step - 2 * gap) / panels
+		for i = 0, panels - 1 do
+			local a = math.rad(startDeg + (i + 0.5) * span)
+			local length = 2 * radius * math.sin(math.rad(span / 2)) + 0.6
+			local position = Vector3.new(math.cos(a) * radius, 2.5, math.sin(a) * radius)
+			part(arena, {
+				Name = "Rampart",
+				Size = Vector3.new(length, 4, 1.6),
+				CFrame = CFrame.lookAt(position, Vector3.new(0, 2.5, 0)),
+				Color = Color3.fromRGB(120, 126, 140),
+				Material = Enum.Material.Metal,
+			})
+		end
+	end
+
+	-- Abris pour se cacher (caisses et piliers), symétriques
+	local rng = Random.new(7)
+	for k = 0, 5 do
+		local base = math.rad(Config.HubAngleDegrees + k * step + step / 2)
+		for _, dist in { 34, 58 } do
+			local position = Vector3.new(math.cos(base) * dist, 0, math.sin(base) * dist)
+			if dist == 34 then
+				local pillar = vcyl(arena, CFrame.new(position + Vector3.new(0, 6, 0)), 12, 5, {
+					Name = "Cover",
+					Color = Color3.fromRGB(150, 155, 170),
+					Material = Enum.Material.Metal,
+				})
+				pillar:SetAttribute("Cover", true)
+				vcyl(arena, CFrame.new(position + Vector3.new(0, 12.2, 0)), 0.4, 5.4, {
+					Color = Color3.fromRGB(255, 200, 60),
+					Material = Enum.Material.Neon,
+				})
+			else
+				local size = rng:NextNumber(5, 7)
+				local look = CFrame.lookAt(position, Vector3.zero)
+				part(arena, {
+					Name = "Cover",
+					Size = Vector3.new(size * 1.6, size, size),
+					CFrame = look + Vector3.new(0, size / 2 + 0.6, 0),
+					Color = Color3.fromRGB(95, 85, 70),
+					Material = Enum.Material.WoodPlanks,
+				})
+				part(arena, {
+					Size = Vector3.new(size * 1.6 + 0.2, 0.4, size + 0.2),
+					CFrame = look + Vector3.new(0, size + 0.6, 0),
+					Color = Color3.fromRGB(255, 200, 60),
+					Material = Enum.Material.Neon,
+				})
+			end
+		end
+	end
+
+	-- Zone de capture et drapeau
+	local captureRing = vcyl(arena, CFrame.new(0, 0.66, 0), 0.1, Config.Arena.captureRadius * 2, {
+		Name = "CaptureRing",
+		Color = Color3.fromRGB(255, 255, 255),
+		Material = Enum.Material.Neon,
+		Transparency = 0.6,
+		CanCollide = false,
+	})
+	vcyl(arena, CFrame.new(0, 1.6, 0), 2, 8, {
+		Name = "Podium",
+		Color = Color3.fromRGB(60, 64, 76),
+		Material = Enum.Material.Metal,
+	})
+	local poleHeight = 30
+	vcyl(arena, CFrame.new(0, 2.6 + poleHeight / 2, 0), poleHeight, 0.8, {
+		Name = "Pole",
+		Color = Color3.fromRGB(210, 215, 225),
+		Material = Enum.Material.Metal,
+	})
+	local top = ball(arena, CFrame.new(0, 2.6 + poleHeight + 0.6, 0), 1.6, {
+		Color = Color3.fromRGB(255, 200, 60),
+		Material = Enum.Material.Neon,
+	})
+	local flag = part(arena, {
+		Name = "Flag",
+		Size = Vector3.new(11, 7, 0.3),
+		CFrame = CFrame.new(5.9, 2.6 + poleHeight - 4, 0),
+		Color = Color3.fromRGB(235, 235, 240),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+	})
+	local flagGui = Instance.new("BillboardGui")
+	flagGui.Name = "FlagGui"
+	flagGui.Size = UDim2.fromOffset(300, 70)
+	flagGui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	flagGui.MaxDistance = 500
+	flagGui.LightInfluence = 0
+	flagGui.Parent = top
+	local flagLabel = textLabel(flagGui, "DRAPEAU LIBRE\nViens le capturer !", {
+		Name = "FlagLabel",
+		TextStrokeTransparency = 0.3,
+	})
+
+	arena.Parent = parent
+	return { model = arena, flag = flag, flagLabel = flagLabel, captureRing = captureRing, center = center }
+end
+
+-- Allée lumineuse entre deux points (sol)
+function WorldBuilder.path(parent: Instance, from: Vector3, to: Vector3, color: Color3)
+	local length = (to - from).Magnitude
+	local cf = CFrame.lookAt((from + to) / 2, to)
+	part(parent, {
+		Name = "Path",
+		Size = Vector3.new(10, 0.4, length),
+		CFrame = cf * CFrame.new(0, -0.3, 0),
+		Color = Color3.fromRGB(150, 155, 165),
+		Material = Enum.Material.DiamondPlate,
+	})
+	for _, side in { -1, 1 } do
+		part(parent, {
+			Size = Vector3.new(0.6, 0.45, length),
+			CFrame = cf * CFrame.new(side * 5, -0.25, 0),
+			Color = color,
+			Material = Enum.Material.Neon,
+		})
+	end
+end
+
+WorldBuilder.arena = nil :: ArenaInfo?
 
 function WorldBuilder.build(): { PlotSlot }
 	setupLighting()
@@ -531,6 +763,11 @@ function WorldBuilder.build(): { PlotSlot }
 
 	buildGround(world, centers)
 	buildHub(world)
+	WorldBuilder.arena = buildArena(world)
+	-- allée station -> Arène
+	local hub = hubPosition()
+	local toArena = -hub.Unit
+	WorldBuilder.path(world, hub + toArena * Config.HubRadius + Vector3.new(0, 1, 0), -toArena * Config.Arena.radius + Vector3.new(0, 1, 0), Color3.fromRGB(0, 200, 255))
 	buildSkyObjects(world)
 
 	-- Le terrain par défaut d'un nouveau place (Baseplate) n'est pas utile ici.
