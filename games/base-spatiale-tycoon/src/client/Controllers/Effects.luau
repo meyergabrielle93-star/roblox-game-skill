@@ -1,0 +1,182 @@
+--[[
+	Effects — sons, musique et effets visuels (uniquement côté client, purement décoratifs).
+]]
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
+local Items = require(Shared.Items)
+local Net = require(Shared.Net)
+local Sounds = require(Shared.Sounds)
+
+local State = require(script.Parent.State)
+
+local player = Players.LocalPlayer
+
+local Effects = {}
+
+local music: Sound? = nil
+
+function Effects.playSound(name: string, volume: number?)
+	local id = (Sounds :: any)[name]
+	if typeof(id) ~= "string" or id == "" or not State.setting("sfx") then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume or 0.5
+	sound.Parent = SoundService
+	sound:Play()
+	Debris:AddItem(sound, 6)
+end
+
+local function anchorAt(position: Vector3): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.new(1, 1, 1)
+	part.Position = position
+	part.Parent = Workspace
+	return part
+end
+
+-- Explosion d'étincelles à une position.
+function Effects.burst(position: Vector3, color: Color3, amount: number?)
+	local anchor = anchorAt(position)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Lifetime = NumberRange.new(0.6, 1.2)
+	emitter.Speed = NumberRange.new(12, 26)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rate = 0
+	emitter.Parent = anchor
+	emitter:Emit(amount or 40)
+	Debris:AddItem(anchor, 2)
+end
+
+-- Texte flottant "+120 CR" qui monte et disparaît.
+function Effects.floatingText(position: Vector3, text: string, color: Color3)
+	local anchor = anchorAt(position)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 50)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Parent = gui
+	local info = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(anchor, info, { Position = position + Vector3.new(0, 8, 0) }):Play()
+	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(anchor, 1.5)
+end
+
+-- Fait "apparaître" un bâtiment fraîchement acheté (fondu).
+local function popBuilding(itemId: string)
+	local plot = State.plot
+	local buildings = plot and plot:FindFirstChild("Buildings")
+	local model = buildings and buildings:WaitForChild(itemId, 3)
+	if not model then
+		return
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local target = descendant.Transparency
+			descendant.Transparency = 1
+			TweenService:Create(descendant, TweenInfo.new(0.5), { Transparency = target }):Play()
+		end
+	end
+end
+
+local function flash(color: Color3)
+	local gui = player:FindFirstChild("PlayerGui")
+	if not gui then
+		return
+	end
+	local screen = Instance.new("ScreenGui")
+	screen.IgnoreGuiInset = true
+	screen.DisplayOrder = 50
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = 0
+	frame.Parent = screen
+	screen.Parent = gui
+	TweenService:Create(frame, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(screen, 1.3)
+end
+
+local function updateMusic()
+	local id = Sounds.Music
+	if id == "" then
+		return
+	end
+	if not music then
+		local sound = Instance.new("Sound")
+		sound.Name = "Music"
+		sound.SoundId = id
+		sound.Looped = true
+		sound.Volume = 0.3
+		sound.Parent = SoundService
+		music = sound
+	end
+	local sound = music :: Sound
+	if State.setting("music") then
+		if not sound.IsPlaying then
+			sound:Play()
+		end
+	else
+		sound:Stop()
+	end
+end
+
+function Effects.init()
+	Net.get("Effect").OnClientEvent:Connect(function(kind, a, b, c)
+		if kind == "purchase" and typeof(a) == "string" and typeof(b) == "Vector3" then
+			local item = Items.ById[a]
+			Effects.playSound("Purchase", 0.6)
+			Effects.burst(b + Vector3.new(0, 4, 0), Color3.fromRGB(90, 255, 140), 50)
+			if item then
+				Effects.floatingText(b + Vector3.new(0, 8, 0), item.name, Color3.fromRGB(255, 255, 255))
+			end
+			task.spawn(popBuilding, a)
+		elseif kind == "meteor" and typeof(a) == "Vector3" and typeof(b) == "number" then
+			Effects.playSound("Meteor")
+			Effects.burst(a, Color3.fromRGB(255, 140, 40), 35)
+			local who = if typeof(c) == "string" then " (" .. c .. ")" else ""
+			Effects.floatingText(a + Vector3.new(0, 3, 0), "+" .. Format.credits(b) .. who, Color3.fromRGB(255, 200, 60))
+		elseif kind == "meteorLanded" and typeof(a) == "Vector3" then
+			Effects.burst(a, Color3.fromRGB(255, 110, 30), 25)
+		elseif kind == "launch" then
+			Effects.playSound("Rebirth", 0.8)
+		elseif kind == "rebirth" then
+			flash(Color3.fromRGB(255, 255, 255))
+		end
+	end)
+
+	updateMusic()
+	State.Changed:Connect(function(name)
+		if name == "Setting_music" then
+			updateMusic()
+		end
+	end)
+end
+
+return Effects

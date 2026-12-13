@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="896">
+<rect width="100%" height="100%" fill="#0b1020"/>
+<rect x="20.0" y="20.0" width="700.0" height="800.0" fill="#3e424c" stroke="#00c8ff" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="70.0" y="580.0" width="530.0" height="30.0" fill="#1e2026" stroke="#00c8ff" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<text x="335.0" y="599.0" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif">tapis 1</text>
+<rect x="600.0" y="560.0" width="80.0" height="70.0" fill="#cdd2dc" stroke="#00c8ff" stroke-width="1.5" fill-opacity="0.9" rx="3"/>
+<text x="640.0" y="599.0" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif"></text>
+<text x="640.0" y="599.0" font-size="10" text-anchor="middle" fill="#0b1020" font-family="sans-serif">raffinerie</text>
+<rect x="70.0" y="415.0" width="530.0" height="30.0" fill="#1e2026" stroke="#00c8ff" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<text x="335.0" y="434.0" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif">tapis 2 (à acheter)</text>
+<rect x="600.0" y="395.0" width="80.0" height="70.0" fill="#cdd2dc" stroke="#00c8ff" stroke-width="1.5" fill-opacity="0.9" rx="3"/>
+<text x="640.0" y="434.0" font-size="11" text-anchor="middle" fill="#fff" font-family="sans-serif"></text>
+<text x="640.0" y="434.0" font-size="10" text-anchor="middle" fill="#0b1020" font-family="sans-serif">raffinerie</text>
+<rect x="102.5" y="590.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="95.0" y="630.0" width="30.0" height="30.0" fill="#d2d7e1" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="110.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="110.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">1</text>
+<rect x="162.5" y="590.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="155.0" y="630.0" width="30.0" height="30.0" fill="#d2d7e1" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="170.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="170.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">2</text>
+<rect x="85.0" y="200.0" width="70.0" height="60.0" fill="#d2d7e1" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="120.0" cy="290.0" r="12.5" fill="#3cff78"/>
+<text x="120.0" y="293.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">3</text>
+<rect x="222.5" y="590.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="215.0" y="630.0" width="30.0" height="30.0" fill="#d2d7e1" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="230.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="230.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">4</text>
+<rect x="422.5" y="567.5" width="15.0" height="55.0" fill="#d2d7e1" stroke="#000" stroke-width="1.5" fill-opacity="0.85" rx="3"/>
+<circle cx="430.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="430.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">5</text>
+<rect x="220.0" y="210.0" width="80.0" height="40.0" fill="#00beff" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="260.0" cy="290.0" r="12.5" fill="#3cff78"/>
+<text x="260.0" y="293.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">6</text>
+<rect x="282.5" y="590.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="275.0" y="630.0" width="30.0" height="30.0" fill="#00beff" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="290.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="290.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">7</text>
+<circle cx="370.0" cy="510.0" r="12.5" fill="#3cff78"/>
+<text x="370.0" y="513.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">8</text>
+<rect x="102.5" y="375.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="95.0" y="365.0" width="30.0" height="30.0" fill="#00beff" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="110.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="110.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">9</text>
+<rect x="365.0" y="200.0" width="70.0" height="60.0" fill="#00beff" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="400.0" cy="290.0" r="12.5" fill="#3cff78"/>
+<text x="400.0" y="293.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">10</text>
+<rect x="422.5" y="402.5" width="15.0" height="55.0" fill="#00beff" stroke="#000" stroke-width="1.5" fill-opacity="0.85" rx="3"/>
+<circle cx="430.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="430.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">11</text>
+<rect x="162.5" y="375.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="155.0" y="365.0" width="30.0" height="30.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="170.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="170.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">12</text>
+<rect x="510.0" y="200.0" width="60.0" height="60.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="540.0" cy="290.0" r="12.5" fill="#3cff78"/>
+<text x="540.0" y="293.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">13</text>
+<rect x="395.0" y="75.0" width="50.0" height="50.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="420.0" cy="175.0" r="12.5" fill="#3cff78"/>
+<text x="420.0" y="178.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">14</text>
+<rect x="342.5" y="590.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="335.0" y="630.0" width="30.0" height="30.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="350.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="350.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">15</text>
+<rect x="95.0" y="45.0" width="110.0" height="110.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="150.0" cy="175.0" r="12.5" fill="#3cff78"/>
+<text x="150.0" y="178.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">16</text>
+<rect x="492.5" y="567.5" width="15.0" height="55.0" fill="#af5fff" stroke="#000" stroke-width="1.5" fill-opacity="0.85" rx="3"/>
+<circle cx="500.0" cy="695.0" r="12.5" fill="#3cff78"/>
+<text x="500.0" y="698.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">17</text>
+<rect x="222.5" y="375.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="215.0" y="365.0" width="30.0" height="30.0" fill="#ffc328" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="230.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="230.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">18</text>
+<rect x="265.0" y="65.0" width="70.0" height="70.0" fill="#ffc328" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="300.0" cy="175.0" r="12.5" fill="#3cff78"/>
+<text x="300.0" y="178.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">19</text>
+<rect x="525.0" y="45.0" width="110.0" height="110.0" fill="#ffc328" stroke="#000" stroke-width="1.5" fill-opacity="0.75" rx="3"/>
+<circle cx="550.0" cy="175.0" r="12.5" fill="#3cff78"/>
+<text x="550.0" y="178.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">20</text>
+<rect x="282.5" y="375.0" width="15.0" height="60.0" fill="#6e7480" stroke="none" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<rect x="275.0" y="365.0" width="30.0" height="30.0" fill="#ffc328" stroke="#000" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<circle cx="290.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="290.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">21</text>
+<rect x="492.5" y="402.5" width="15.0" height="55.0" fill="#ffc328" stroke="#000" stroke-width="1.5" fill-opacity="0.85" rx="3"/>
+<circle cx="500.0" cy="330.0" r="12.5" fill="#3cff78"/>
+<text x="500.0" y="333.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">22</text>
+<circle cx="580.0" cy="100.0" r="15.0" fill="#ff4040"/>
+<circle cx="620.0" cy="175.0" r="12.5" fill="#3cff78"/>
+<text x="620.0" y="178.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">23</text>
+<circle cx="370.0" cy="760.0" r="25.0" fill="#3cff78"/>
+<text x="370.0" y="763.0" font-size="9" text-anchor="middle" fill="#0b1020" font-family="sans-serif">ENTRÉE</text>
+<circle cx="145.0" cy="510.0" r="7.5" fill="#ff8c28"/>
+<circle cx="270.0" cy="510.0" r="7.5" fill="#ff8c28"/>
+<circle cx="480.0" cy="510.0" r="7.5" fill="#ff8c28"/>
+<circle cx="595.0" cy="510.0" r="7.5" fill="#ff8c28"/>
+<circle cx="145.0" cy="750.0" r="7.5" fill="#ff8c28"/>
+<circle cx="595.0" cy="750.0" r="7.5" fill="#ff8c28"/>
+<circle cx="50.0" cy="270.0" r="7.5" fill="#ff8c28"/>
+<circle cx="690.0" cy="270.0" r="7.5" fill="#ff8c28"/>
+<circle cx="690.0" cy="100.0" r="7.5" fill="#ff8c28"/>
+<rect x="292.5" y="805.0" width="155.0" height="10.0" fill="#14182a" stroke="#00c8ff" stroke-width="1.5" fill-opacity="1" rx="3"/>
+<text x="20" y="852" font-size="10" fill="#a0afd2" font-family="sans-serif">Cercles verts : boutons d'achat (ordre). Orange : météorites. Entrée (côté hub) en bas.</text>
+<text x="20" y="866" font-size="9" fill="#a0afd2" font-family="sans-serif">1=Foreuse lunaire · 2=Foreuse lunaire II · 3=Panneaux solaires · 4=Foreuse à plasma · 5=Scanner de pureté · 6=Module d'habitation · 7=Foreuse cristalline · 8=Seconde ligne d'extraction</text>
+<text x="20" y="878" font-size="9" fill="#a0afd2" font-family="sans-serif">9=Foreuse quantique · 10=Serre hydroponique · 11=Laser de raffinage · 12=Foreuse à fusion · 13=Laboratoire de recherche · 14=Antenne de communication · 15=Foreuse à antimatière · 16=Dôme biosphère</text>
+<text x="20" y="890" font-size="9" fill="#a0afd2" font-family="sans-serif">17=Accélérateur de particules · 18=Extracteur stellaire · 19=Réacteur à fusion · 20=Rampe de lancement · 21=Foreuse à matière noire · 22=Prisme stellaire · 23=Fusée interstellaire</text>
+</svg>

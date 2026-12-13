@@ -1,0 +1,26 @@
+--[[
+	Base Spatiale Tycoon — point d'entrée du client.
+]]
+
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local Controllers = script.Parent:WaitForChild("Controllers")
+local State = require(Controllers.State)
+local Hud = require(Controllers.Hud)
+local Panels = require(Controllers.Panels)
+local Effects = require(Controllers.Effects)
+local Notifications = require(Controllers.Notifications)
+local Pads = require(Controllers.Pads)
+local Guide = require(Controllers.Guide)
+local ChatTags = require(Controllers.ChatTags)
+
+State.init()
+Hud.init()
+Panels.init()
+Effects.init()
+Notifications.init()
+Pads.init()
+Guide.init()
+ChatTags.init()

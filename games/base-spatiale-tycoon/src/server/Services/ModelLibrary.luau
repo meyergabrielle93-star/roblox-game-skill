@@ -1,0 +1,614 @@
+--[[
+	ModelLibrary — fabrique les modèles 3D de chaque objet à partir de pièces simples.
+
+	Aucun modèle à importer : tout est construit par code. Pour remplacer un bâtiment
+	par ton propre modèle, place un Model portant le même nom que l'objet (ex. "dome")
+	dans ServerStorage > CustomModels. Son pivot sera placé au centre de l'emprise de
+	l'objet, au niveau du sol (voir README).
+]]
+
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Items = require(Shared.Items)
+
+local ModelLibrary = {}
+
+local Layout = Items.Layout
+
+ModelLibrary.TierColors = {
+	Color3.fromRGB(210, 215, 225),
+	Color3.fromRGB(0, 190, 255),
+	Color3.fromRGB(175, 95, 255),
+	Color3.fromRGB(255, 195, 40),
+}
+
+local DARK = Color3.fromRGB(45, 50, 60)
+local MID = Color3.fromRGB(110, 116, 128)
+local LIGHT = Color3.fromRGB(205, 210, 220)
+local GLASS = Color3.fromRGB(150, 210, 255)
+
+-- Outils de construction --------------------------------------------------------
+
+type PartProps = {
+	Name: string?,
+	Size: Vector3,
+	CFrame: CFrame,
+	Color: Color3?,
+	Material: Enum.Material?,
+	Shape: Enum.PartType?,
+	Transparency: number?,
+	Reflectance: number?,
+	CanCollide: boolean?,
+	CastShadow: boolean?,
+}
+
+local function part(parent: Instance, props: PartProps): Part
+	local p = Instance.new("Part")
+	p.Name = props.Name or "Part"
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if props.Shape then
+		p.Shape = props.Shape
+	end
+	p.Size = props.Size
+	p.CFrame = props.CFrame
+	p.Color = props.Color or MID
+	p.Material = props.Material or Enum.Material.SmoothPlastic
+	p.Transparency = props.Transparency or 0
+	p.Reflectance = props.Reflectance or 0
+	if props.CanCollide ~= nil then
+		p.CanCollide = props.CanCollide
+	end
+	if props.CastShadow ~= nil then
+		p.CastShadow = props.CastShadow
+	end
+	if props.CanCollide == false then
+		p.CanQuery = false
+		p.CanTouch = false
+	end
+	p.Parent = parent
+	return p
+end
+ModelLibrary.part = part
+
+-- Cylindre vertical (les cylindres Roblox sont couchés sur l'axe X par défaut).
+local function vcyl(parent: Instance, cf: CFrame, height: number, diameter: number, props: { [string]: any }?): Part
+	local merged: { [string]: any } = {}
+	local source: { [string]: any } = props or {}
+	for k, v in source do
+		merged[k] = v
+	end
+	merged.Shape = Enum.PartType.Cylinder
+	merged.Size = Vector3.new(height, diameter, diameter)
+	merged.CFrame = cf * CFrame.Angles(0, 0, math.rad(90))
+	return part(parent, merged :: any)
+end
+ModelLibrary.vcyl = vcyl
+
+local function ball(parent: Instance, cf: CFrame, diameter: number, props: { [string]: any }?): Part
+	local merged: { [string]: any } = {}
+	local source: { [string]: any } = props or {}
+	for k, v in source do
+		merged[k] = v
+	end
+	merged.Shape = Enum.PartType.Ball
+	merged.Size = Vector3.new(diameter, diameter, diameter)
+	merged.CFrame = cf
+	return part(parent, merged :: any)
+end
+ModelLibrary.ball = ball
+
+local function light(parent: Instance, color: Color3, range: number, brightness: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Parent = parent
+end
+
+local function newModel(name: string): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	return model
+end
+
+-- Recettes ------------------------------------------------------------------------
+-- Chaque recette reçoit le repère de la base (o), l'objet et la couleur de la base.
+
+type Recipe = (model: Model, o: CFrame, item: Items.Item, plotColor: Color3) -> ()
+
+local recipes: { [string]: Recipe } = {}
+
+-- Foreuse : une tour à côté du tapis, avec un bras et une buse au-dessus du tapis.
+function recipes.dropper(model, o, item, _plotColor)
+	local tierColor = ModelLibrary.TierColors[item.tier]
+	local x, dz = item.x, item.z
+	local lz = Layout.Lines[item.line :: number].z
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(6, 1.5, 6),
+		CFrame = o * CFrame.new(x, 0.75, dz),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	model.PrimaryPart = base
+	part(model, {
+		Size = Vector3.new(4, 10, 4),
+		CFrame = o * CFrame.new(x, 6.5, dz),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(4.4, 0.6, 4.4),
+		CFrame = o * CFrame.new(x, 9, dz),
+		Color = tierColor,
+		Material = Enum.Material.Neon,
+	})
+	part(model, {
+		Size = Vector3.new(4.4, 0.6, 4.4),
+		CFrame = o * CFrame.new(x, 4, dz),
+		Color = tierColor,
+		Material = Enum.Material.Neon,
+	})
+	local armLength = math.abs(lz - dz) + 2
+	part(model, {
+		Size = Vector3.new(3, 1.6, armLength),
+		CFrame = o * CFrame.new(x, 11, (dz + lz) / 2),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+	vcyl(model, o * CFrame.new(x, 9.4, lz), 2.4, 3, { Color = DARK, Material = Enum.Material.Metal })
+	vcyl(model, o * CFrame.new(x, 8.15, lz), 0.4, 2, { Color = tierColor, Material = Enum.Material.Neon })
+	-- foret décoratif
+	vcyl(model, o * CFrame.new(x, 12.5, dz), 1.5, 2.4, { Color = tierColor, Material = Enum.Material.Neon })
+	vcyl(model, o * CFrame.new(x, 14, dz), 1.5, 1.2, { Color = LIGHT, Material = Enum.Material.Metal })
+end
+
+-- Scanner : une arche au-dessus du tapis avec un rideau laser.
+function recipes.upgrader(model, o, item, _plotColor)
+	local tierColor = ModelLibrary.TierColors[item.tier]
+	local x, lz = item.x, item.z
+	local legA = part(model, {
+		Name = "Base",
+		Size = Vector3.new(1.5, 9, 1.5),
+		CFrame = o * CFrame.new(x, 4.5, lz - 4.6),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+	model.PrimaryPart = legA
+	part(model, {
+		Size = Vector3.new(1.5, 9, 1.5),
+		CFrame = o * CFrame.new(x, 4.5, lz + 4.6),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(3, 1.5, 11),
+		CFrame = o * CFrame.new(x, 9.75, lz),
+		Color = DARK,
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(2, 0.6, 7),
+		CFrame = o * CFrame.new(x, 8.7, lz),
+		Color = tierColor,
+		Material = Enum.Material.Neon,
+	})
+	part(model, {
+		Name = "Laser",
+		Size = Vector3.new(0.4, 4, 6),
+		CFrame = o * CFrame.new(x, 6.3, lz),
+		Color = tierColor,
+		Material = Enum.Material.Neon,
+		Transparency = 0.55,
+		CanCollide = false,
+		CastShadow = false,
+	})
+end
+
+-- Ligne de production : tapis roulant + raffinerie.
+function ModelLibrary.buildLine(parent: Instance, o: CFrame, lineIndex: number, plotColor: Color3): Model
+	local model = newModel("Line" .. lineIndex)
+	local lz = Layout.Lines[lineIndex].z
+	local belt = Layout.Belt
+	local length = belt.xMax - belt.xMin
+	local centerX = (belt.xMin + belt.xMax) / 2
+
+	local beltPart = part(model, {
+		Name = "Belt",
+		Size = Vector3.new(length, 1, belt.width),
+		CFrame = o * CFrame.new(centerX, belt.topY - 0.5, lz),
+		Color = Color3.fromRGB(30, 32, 38),
+		Material = Enum.Material.Fabric,
+	})
+	-- Astuce Roblox : une pièce ancrée avec une vitesse fait avancer ce qui est posé dessus.
+	beltPart.AssemblyLinearVelocity = o.RightVector * Config.BeltSpeed
+	model.PrimaryPart = beltPart
+
+	for _, side in { -1, 1 } do
+		part(model, {
+			Name = "Rail",
+			Size = Vector3.new(length, 1.2, 0.5),
+			CFrame = o * CFrame.new(centerX, belt.topY + 0.4, lz + side * (belt.width / 2 + 0.25)),
+			Color = plotColor,
+			Material = Enum.Material.Neon,
+		})
+	end
+	local sx = belt.xMin + 4
+	while sx < belt.xMax - 2 do
+		part(model, {
+			Size = Vector3.new(2, belt.topY - 1, belt.width - 1),
+			CFrame = o * CFrame.new(sx, (belt.topY - 1) / 2, lz),
+			Color = DARK,
+			Material = Enum.Material.Metal,
+		})
+		sx += 12
+	end
+
+	-- Raffinerie
+	local r = Layout.Refinery
+	part(model, {
+		Name = "Refinery",
+		Size = Vector3.new(r.sizeX, 10, r.sizeZ),
+		CFrame = o * CFrame.new(r.x, 5, lz),
+		Color = LIGHT,
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(r.sizeX + 0.2, 0.8, r.sizeZ + 0.2),
+		CFrame = o * CFrame.new(r.x, 10, lz),
+		Color = plotColor,
+		Material = Enum.Material.Neon,
+	})
+	part(model, {
+		Name = "Intake",
+		Size = Vector3.new(0.4, 3.5, belt.width + 0.5),
+		CFrame = o * CFrame.new(r.x - r.sizeX / 2 - 0.1, belt.topY + 1.5, lz),
+		Color = Color3.fromRGB(255, 120, 30),
+		Material = Enum.Material.Neon,
+	})
+	local chimney = vcyl(model, o * CFrame.new(r.x + 3, 14, lz + 3), 8, 3, { Color = DARK, Material = Enum.Material.Metal })
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(200, 200, 210)
+	smoke.Opacity = 0.15
+	smoke.RiseVelocity = 4
+	smoke.Size = 2
+	smoke.Parent = chimney
+
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromOffset(160, 40)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
+	sign.MaxDistance = 120
+	sign.Parent = model:FindFirstChild("Refinery")
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "RAFFINERIE " .. lineIndex
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.4
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = sign
+
+	model.Parent = parent
+	return model
+end
+
+function recipes.line(model, o, item, plotColor)
+	local line = ModelLibrary.buildLine(model, o, item.line :: number, plotColor)
+	model.PrimaryPart = line.PrimaryPart
+end
+
+function recipes.solar(model, o, item, _plotColor)
+	local x, z = item.x, item.z
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(14, 0.4, 12),
+		CFrame = o * CFrame.new(x, 0.2, z),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	model.PrimaryPart = base
+	for _, ox in { -4.6, 0, 4.6 } do
+		for _, oz in { -3, 3 } do
+			vcyl(model, o * CFrame.new(x + ox, 1.4, z + oz), 2.4, 0.5, { Color = MID })
+			part(model, {
+				Size = Vector3.new(4.2, 0.3, 5),
+				CFrame = o * CFrame.new(x + ox, 2.8, z + oz) * CFrame.Angles(math.rad(-25), 0, 0),
+				Color = Color3.fromRGB(25, 40, 95),
+				Material = Enum.Material.Glass,
+				Reflectance = 0.25,
+			})
+		end
+	end
+end
+
+function recipes.habitat(model, o, item, _plotColor)
+	local tierColor = ModelLibrary.TierColors[item.tier]
+	local x, z = item.x, item.z
+	local body = part(model, {
+		Name = "Base",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(12, 7, 7),
+		CFrame = o * CFrame.new(x, 4.5, z),
+		Color = LIGHT,
+		Material = Enum.Material.SmoothPlastic,
+	})
+	model.PrimaryPart = body
+	for _, ox in { -6, 6 } do
+		ball(model, o * CFrame.new(x + ox, 4.5, z), 7, { Color = LIGHT })
+		part(model, {
+			Size = Vector3.new(2, 1.5, 6),
+			CFrame = o * CFrame.new(x + ox * 0.7, 0.75, z),
+			Color = DARK,
+			Material = Enum.Material.Metal,
+		})
+	end
+	for _, ox in { -3, 3 } do
+		part(model, {
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.6, 7.3, 7.3),
+			CFrame = o * CFrame.new(x + ox, 4.5, z),
+			Color = tierColor,
+			Material = Enum.Material.Neon,
+		})
+	end
+	for ox = -4.5, 4.5, 3 do
+		ball(model, o * CFrame.new(x + ox, 5, z - 3.3), 1.2, { Color = Color3.fromRGB(255, 230, 150), Material = Enum.Material.Neon })
+	end
+end
+
+function recipes.greenhouse(model, o, item, _plotColor)
+	local x, z = item.x, item.z
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(14, 0.6, 12),
+		CFrame = o * CFrame.new(x, 0.3, z),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+	model.PrimaryPart = base
+	part(model, {
+		Size = Vector3.new(13, 7, 11),
+		CFrame = o * CFrame.new(x, 4.1, z),
+		Color = GLASS,
+		Material = Enum.Material.Glass,
+		Transparency = 0.6,
+	})
+	for _, oz in { -3, 0, 3 } do
+		part(model, {
+			Size = Vector3.new(11, 0.8, 1.6),
+			CFrame = o * CFrame.new(x, 1, z + oz),
+			Color = Color3.fromRGB(80, 55, 35),
+			Material = Enum.Material.Ground,
+		})
+		for ox = -4, 4, 2 do
+			ball(model, o * CFrame.new(x + ox, 2.1, z + oz), 1.8, {
+				Color = Color3.fromRGB(60, 190, 80),
+				Material = Enum.Material.Grass,
+			})
+		end
+	end
+	part(model, {
+		Size = Vector3.new(11, 0.3, 0.6),
+		CFrame = o * CFrame.new(x, 7.3, z),
+		Color = Color3.fromRGB(220, 90, 255),
+		Material = Enum.Material.Neon,
+	})
+end
+
+function recipes.lab(model, o, item, _plotColor)
+	local tierColor = ModelLibrary.TierColors[item.tier]
+	local x, z = item.x, item.z
+	local body = part(model, {
+		Name = "Base",
+		Size = Vector3.new(12, 6, 12),
+		CFrame = o * CFrame.new(x, 3, z),
+		Color = LIGHT,
+		Material = Enum.Material.SmoothPlastic,
+	})
+	model.PrimaryPart = body
+	ball(model, o * CFrame.new(x, 6, z), 9, { Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.35 })
+	part(model, {
+		Size = Vector3.new(12.2, 0.6, 12.2),
+		CFrame = o * CFrame.new(x, 5.4, z),
+		Color = tierColor,
+		Material = Enum.Material.Neon,
+	})
+	part(model, {
+		Size = Vector3.new(3, 4, 0.3),
+		CFrame = o * CFrame.new(x, 2, z - 6.05),
+		Color = DARK,
+	})
+	vcyl(model, o * CFrame.new(x + 4.5, 8, z + 4.5), 4, 0.4, { Color = MID })
+	ball(model, o * CFrame.new(x + 4.5, 10.2, z + 4.5), 0.8, { Color = tierColor, Material = Enum.Material.Neon })
+end
+
+function recipes.antenna(model, o, item, _plotColor)
+	local x, z = item.x, item.z
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(6, 1, 6),
+		CFrame = o * CFrame.new(x, 0.5, z),
+		Color = DARK,
+		Material = Enum.Material.DiamondPlate,
+	})
+	model.PrimaryPart = base
+	vcyl(model, o * CFrame.new(x, 13, z), 24, 1.2, { Color = MID, Material = Enum.Material.Metal })
+	for h = 5, 21, 8 do
+		part(model, {
+			Size = Vector3.new(5, 0.4, 0.4),
+			CFrame = o * CFrame.new(x, h, z),
+			Color = MID,
+			Material = Enum.Material.Metal,
+		})
+		part(model, {
+			Size = Vector3.new(0.4, 0.4, 5),
+			CFrame = o * CFrame.new(x, h, z),
+			Color = MID,
+			Material = Enum.Material.Metal,
+		})
+	end
+	-- parabole tournée vers le ciel et vers l'entrée de la base
+	local dishCf = o * CFrame.new(x, 21, z) * CFrame.Angles(math.rad(-45), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+	part(model, {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.8, 9, 9),
+		CFrame = dishCf,
+		Color = LIGHT,
+	})
+	local beacon = ball(model, o * CFrame.new(x, 25.6, z), 1.4, { Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon })
+	light(beacon, Color3.fromRGB(255, 50, 50), 16, 2)
+end
+
+function recipes.dome(model, o, item, _plotColor)
+	local x, z = item.x, item.z
+	local ring = vcyl(model, o * CFrame.new(x, 0.5, z), 1, 23, { Name = "Base", Color = MID, Material = Enum.Material.Metal })
+	model.PrimaryPart = ring
+	ball(model, o * CFrame.new(x, 0, z), 22, { Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6 })
+	local treeSpots = { { -4, -3 }, { 3, -4 }, { 5, 3 }, { -3, 4 }, { 0, 0 } }
+	for _, spot in treeSpots do
+		local tx, tz = x + spot[1], z + spot[2]
+		part(model, {
+			Size = Vector3.new(0.8, 4, 0.8),
+			CFrame = o * CFrame.new(tx, 2, tz),
+			Color = Color3.fromRGB(100, 70, 45),
+			Material = Enum.Material.Wood,
+		})
+		ball(model, o * CFrame.new(tx, 5, tz), 3.6, { Color = Color3.fromRGB(50, 170, 70), Material = Enum.Material.Grass })
+	end
+end
+
+function recipes.reactor(model, o, item, _plotColor)
+	local tierColor = ModelLibrary.TierColors[item.tier]
+	local x, z = item.x, item.z
+	local base = vcyl(model, o * CFrame.new(x, 0.75, z), 1.5, 14, { Name = "Base", Color = DARK, Material = Enum.Material.Metal })
+	model.PrimaryPart = base
+	local core = vcyl(model, o * CFrame.new(x, 6.5, z), 10, 5, {
+		Color = Color3.fromRGB(80, 230, 255),
+		Material = Enum.Material.Neon,
+	})
+	light(core, Color3.fromRGB(80, 230, 255), 28, 2)
+	for _, offset in { { 4, 4 }, { -4, 4 }, { 4, -4 }, { -4, -4 } } do
+		part(model, {
+			Size = Vector3.new(1, 11, 1),
+			CFrame = o * CFrame.new(x + offset[1], 7, z + offset[2]),
+			Color = MID,
+			Material = Enum.Material.Metal,
+		})
+	end
+	for _, h in { 3.5, 7, 10.5 } do
+		vcyl(model, o * CFrame.new(x, h, z), 0.5, 10, {
+			Color = tierColor,
+			Material = Enum.Material.Neon,
+			Transparency = 0.4,
+			CanCollide = false,
+		})
+	end
+	vcyl(model, o * CFrame.new(x, 12.5, z), 1, 9, { Color = DARK, Material = Enum.Material.Metal })
+end
+
+function recipes.launchpad(model, o, item, plotColor)
+	local x, z = item.x, item.z
+	local base = part(model, {
+		Name = "Base",
+		Size = Vector3.new(22, 1.5, 22),
+		CFrame = o * CFrame.new(x, 0.75, z),
+		Color = Color3.fromRGB(120, 120, 126),
+		Material = Enum.Material.Concrete,
+	})
+	model.PrimaryPart = base
+	vcyl(model, o * CFrame.new(x, 1.55, z), 0.1, 11, { Color = plotColor, Material = Enum.Material.Neon })
+	for _, offset in { { 10, 10 }, { -10, 10 }, { 10, -10 }, { -10, -10 } } do
+		local lamp = ball(model, o * CFrame.new(x + offset[1], 2, z + offset[2]), 1.2, {
+			Color = Color3.fromRGB(255, 210, 60),
+			Material = Enum.Material.Neon,
+		})
+		light(lamp, Color3.fromRGB(255, 210, 60), 12, 1)
+	end
+	part(model, {
+		Size = Vector3.new(2, 22, 2),
+		CFrame = o * CFrame.new(x + 9, 12.5, z + 9),
+		Color = Color3.fromRGB(200, 60, 50),
+		Material = Enum.Material.Metal,
+	})
+	part(model, {
+		Size = Vector3.new(1, 1, 7),
+		CFrame = o * CFrame.new(x + 9, 18, z + 5),
+		Color = MID,
+		Material = Enum.Material.Metal,
+	})
+end
+
+function recipes.rocket(model, o, item, plotColor)
+	local x, z = item.x, item.z
+	local y0 = 1.5 -- dessus de la rampe
+	local body = vcyl(model, o * CFrame.new(x, y0 + 11, z), 18, 6, { Name = "Base", Color = Color3.fromRGB(240, 240, 245) })
+	model.PrimaryPart = body
+	vcyl(model, o * CFrame.new(x, y0 + 1, z), 2, 4, { Name = "Engine", Color = DARK, Material = Enum.Material.Metal })
+	vcyl(model, o * CFrame.new(x, y0 + 15, z), 1, 6.2, { Color = plotColor, Material = Enum.Material.Neon })
+	local noseY = y0 + 21
+	for i, dia in { 5, 4, 2.8 } do
+		vcyl(model, o * CFrame.new(x, noseY + (i - 1) * 2, z), 2, dia, { Color = Color3.fromRGB(220, 50, 50) })
+	end
+	ball(model, o * CFrame.new(x, noseY + 5.6, z), 2, { Color = Color3.fromRGB(220, 50, 50) })
+	ball(model, o * CFrame.new(x, y0 + 17, z - 3), 1.6, { Color = GLASS, Material = Enum.Material.Neon })
+	for _, dir in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		local size = if dir.X ~= 0 then Vector3.new(3, 6, 0.6) else Vector3.new(0.6, 6, 3)
+		part(model, {
+			Size = size,
+			CFrame = o * CFrame.new(x + dir.X * 3.8, y0 + 4, z + dir.Z * 3.8),
+			Color = Color3.fromRGB(220, 50, 50),
+		})
+	end
+end
+
+-- Construction d'un objet acheté ---------------------------------------------------------
+
+local function customTemplate(itemId: string): Model?
+	local folder = ServerStorage:FindFirstChild("CustomModels")
+	local template = folder and folder:FindFirstChild(itemId)
+	if template and template:IsA("Model") then
+		return template
+	end
+	return nil
+end
+
+function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, plotColor: Color3): Model
+	local template = if item.kind ~= "line" then customTemplate(item.id) else nil
+	local model: Model
+	if template then
+		model = template:Clone()
+		model.Name = item.id
+		model:PivotTo(o * CFrame.new(item.x, 0, item.z))
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Anchored = true
+			end
+		end
+	else
+		model = newModel(item.id)
+		local recipe = recipes[item.id] or recipes[item.kind]
+		if recipe then
+			recipe(model, o, item, plotColor)
+		else
+			warn("[ModelLibrary] Pas de recette pour " .. item.id)
+			part(model, {
+				Size = Vector3.new(item.footprint.x, 4, item.footprint.z),
+				CFrame = o * CFrame.new(item.x, 2, item.z),
+				Color = plotColor,
+			})
+		end
+	end
+	model:SetAttribute("ItemId", item.id)
+	model.Parent = parent
+	return model
+end
+
+return ModelLibrary

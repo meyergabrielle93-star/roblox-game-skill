@@ -1,0 +1,387 @@
+--[[
+	Tests de fumée avec les vraies classes Roblox fournies par Lune (@lune/roblox) :
+	  1. génère le monde (hub + 5 bases) et construit les 23 bâtiments ;
+	  2. construit toute l'interface (HUD, fenêtres, notifications, invitation),
+	     sans base puis avec une base, en simulant le joueur local.
+	Chaque propriété écrite est validée par la base de données des classes Roblox.
+	La physique, le réseau et les événements ne sont pas simulés.
+	    lune run tests/smoke.luau
+]]
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local process = require("@lune/process")
+
+local RealInstance = roblox.Instance
+local dataModel = RealInstance.new("DataModel")
+local Workspace = dataModel:GetService("Workspace")
+local terrain = RealInstance.new("Folder")
+terrain.Name = "Terrain"
+terrain.Parent = Workspace
+
+-- Signaux simulés -------------------------------------------------------------------------
+local function newSignal()
+	local handlers = {}
+	local signal = {}
+	function signal:Connect(fn)
+		table.insert(handlers, fn)
+		return { Disconnect = function() end }
+	end
+	signal.Once = signal.Connect
+	function signal:Wait() end
+	local function fire(...)
+		for _, fn in handlers do
+			fn(...)
+		end
+	end
+	return signal, fire
+end
+local stubSignal = (newSignal())
+
+-- Proxy autour des vraies instances : écritures validées, événements simulés ---------------------
+local proxies = setmetatable({}, { __mode = "k" })
+local unwrap
+local wrap
+
+function unwrap(value: any): any
+	if type(value) == "table" and rawget(value, "__real") then
+		return rawget(value, "__real")
+	end
+	return value
+end
+
+function wrap(real: any): any
+	if typeof(real) ~= "Instance" then
+		return real
+	end
+	if proxies[real] then
+		return proxies[real]
+	end
+	local proxy = setmetatable({ __real = real }, {
+		__index = function(_, key)
+			if key == "WaitForChild" or key == "FindFirstChild" then
+				return function(_, name)
+					return wrap(real:FindFirstChild(name))
+				end
+			elseif key == "Play" or key == "Stop" or key == "Emit" then
+				return function() end -- méthodes moteur absentes de Lune
+			elseif key == "GetPropertyChangedSignal" or key == "GetAttributeChangedSignal" then
+				return function()
+					return stubSignal
+				end
+			end
+			local ok, value = pcall(function()
+				return real[key]
+			end)
+			if not ok then
+				return stubSignal -- événement (Activated, Touched...) : non simulé
+			end
+			if type(value) == "function" then
+				return function(_, ...)
+					local args = { ... }
+					for i, arg in args do
+						args[i] = unwrap(arg)
+					end
+					local results = { value(real, table.unpack(args)) }
+					for i, result in results do
+						if type(result) == "table" then
+							for j, item in result do
+								result[j] = wrap(item)
+							end
+						else
+							results[i] = wrap(result)
+						end
+					end
+					return table.unpack(results)
+				end
+			end
+			return wrap(value)
+		end,
+		__newindex = function(_, key, value)
+			real[key] = unwrap(value) -- erreur si la propriété n'existe pas ou a le mauvais type
+		end,
+		__eq = function(a, b)
+			return unwrap(a) == unwrap(b)
+		end,
+	})
+	proxies[real] = proxy
+	return proxy
+end
+
+local FakeInstance = {
+	new = function(className: string)
+		if className == "BindableEvent" then
+			local event, fire = newSignal()
+			return { Event = event, Fire = function(_, ...) fire(...) end }
+		end
+		return wrap(RealInstance.new(className))
+	end,
+}
+
+-- Chargeur de modules ---------------------------------------------------------------------------
+local function moduleProxy(path: string): any
+	return setmetatable({ __path = path }, {
+		__index = function(_, key)
+			if key == "WaitForChild" or key == "FindFirstChild" then
+				return function(_, child)
+					return moduleProxy(path .. "/" .. child)
+				end
+			elseif key == "Parent" then
+				return moduleProxy(string.match(path, "^(.*)/[^/]+$") or "")
+			end
+			return moduleProxy(path .. "/" .. key)
+		end,
+	})
+end
+
+local function makeLoader(services: { [string]: any }, globals: { [string]: any })
+	local cache = {}
+	local fakeGame = {
+		GetService = function(_, name)
+			return services[name] or error("service non simulé : " .. name)
+		end,
+		IsLoaded = function()
+			return true
+		end,
+	}
+	local function load(path: string): any
+		if cache[path] then
+			return cache[path]
+		end
+		local folder = string.match(path, "^(.*)/[^/]+$") or ""
+		local env = {
+			game = fakeGame,
+			script = { Parent = moduleProxy(folder) },
+			require = function(target)
+				return load(target.__path)
+			end,
+			CFrame = roblox.CFrame,
+			Vector3 = roblox.Vector3,
+			Vector2 = roblox.Vector2,
+			Color3 = roblox.Color3,
+			ColorSequence = roblox.ColorSequence,
+			NumberSequence = roblox.NumberSequence,
+			NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+			NumberRange = roblox.NumberRange,
+			UDim = roblox.UDim,
+			UDim2 = roblox.UDim2,
+			Enum = roblox.Enum,
+			PhysicalProperties = roblox.PhysicalProperties,
+			TweenInfo = { new = function() return {} end },
+			warn = function(...)
+				print("warn:", ...)
+			end,
+		}
+		for key, value in globals do
+			env[key] = value
+		end
+		local chunk = luau.load(fs.readFile("src/" .. path .. ".luau"), { debugName = path, environment = env })
+		cache[path] = chunk()
+		return cache[path]
+	end
+	return load
+end
+
+local failures = 0
+local function step(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		print("OK    " .. name)
+	else
+		failures += 1
+		print("ÉCHEC " .. name .. "\n      " .. tostring(err))
+	end
+end
+
+-- 1. Serveur : monde et bâtiments -----------------------------------------------------------------
+local serverLoad = makeLoader({
+	Workspace = Workspace,
+	Lighting = dataModel:GetService("Lighting"),
+	ServerStorage = dataModel:GetService("ServerStorage"),
+	ReplicatedStorage = { WaitForChild = function() return moduleProxy("shared") end },
+}, {
+	Instance = RealInstance,
+	Random = {
+		new = function(seed)
+			math.randomseed(seed)
+			return { NextNumber = function(_, a, b) return a + math.random() * (b - a) end }
+		end,
+	},
+})
+
+step("monde : hub + 5 bases + 23 bâtiments", function()
+	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
+	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
+	local Items = serverLoad("shared/Items")
+	local slots = WorldBuilder.build()
+	assert(#slots == 5, "5 bases attendues")
+	for _, item in Items.List do
+		local model = ModelLibrary.buildItem(slots[1].buildings, slots[1].origin, item, slots[1].color)
+		assert(model.PrimaryPart ~= nil, "pas de PrimaryPart pour " .. item.id)
+	end
+	local parts = 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	print(string.format("      %d pièces générées", parts))
+end)
+
+-- 2. Client : interface ---------------------------------------------------------------------------
+local attributes: { [string]: any } = { Loaded = true, PlotId = 0, Setting_music = true, Setting_sfx = true, Setting_guide = true }
+local attributeSignal, fireAttribute = newSignal()
+local playerGui = RealInstance.new("Folder")
+playerGui.Name = "PlayerGui"
+local localPlayer = {
+	UserId = 1,
+	Name = "Testeur",
+	DisplayName = "Testeur",
+	Character = nil,
+	AttributeChanged = attributeSignal,
+	GetAttribute = function(_, name)
+		return attributes[name]
+	end,
+	WaitForChild = function(_, name)
+		assert(name == "PlayerGui")
+		return wrap(playerGui)
+	end,
+	FindFirstChild = function(_, name)
+		return if name == "PlayerGui" then wrap(playerGui) else nil
+	end,
+}
+local friend = {
+	UserId = 2,
+	DisplayName = "Ami",
+	GetAttribute = function(_, name)
+		return if name == "PlotId" then 0 else nil
+	end,
+}
+local fakeRemote = { OnClientEvent = stubSignal, FireServer = function() end }
+local tweenStub = { Play = function() end, Completed = stubSignal }
+
+local clientLoad = makeLoader({
+	Players = {
+		LocalPlayer = localPlayer,
+		GetPlayers = function()
+			return { localPlayer, friend }
+		end,
+		GetPlayerByUserId = function(_, id)
+			return if id == 1 then localPlayer elseif id == 2 then friend else nil
+		end,
+		PlayerAdded = stubSignal,
+		PlayerRemoving = stubSignal,
+	},
+	ReplicatedStorage = {
+		WaitForChild = function(_, name)
+			if name == "Remotes" then
+				return { WaitForChild = function() return fakeRemote end }
+			end
+			return moduleProxy("shared")
+		end,
+	},
+	RunService = { IsServer = function() return false end },
+	Workspace = setmetatable({
+		GetServerTimeNow = function() return os.time() end,
+	}, {
+		__index = function(_, key)
+			if key == "CurrentCamera" then
+				return nil -- pas de caméra hors Roblox : échelle d'interface = 1
+			end
+			return wrap(Workspace)[key]
+		end,
+	}),
+	TweenService = { Create = function() return tweenStub end },
+	MarketplaceService = {
+		PromptGamePassPurchaseFinished = stubSignal,
+		PromptGamePassPurchase = function() end,
+		PromptProductPurchase = function() end,
+		GetProductInfo = function() return { PriceInRobux = 99 } end,
+	},
+	SoundService = wrap(dataModel:GetService("SoundService")),
+	Debris = { AddItem = function() end },
+	TextChatService = {},
+}, {
+	Instance = FakeInstance,
+	task = {
+		spawn = function() end, -- les boucles de fond ne sont pas lancées
+		delay = function() end,
+		defer = function() end,
+		wait = function() end,
+	},
+})
+
+local Hud, Panels, Notifications
+step("client : initialisation de tous les contrôleurs", function()
+	local State = clientLoad("client/Controllers/State")
+	Hud = clientLoad("client/Controllers/Hud")
+	Panels = clientLoad("client/Controllers/Panels")
+	Notifications = clientLoad("client/Controllers/Notifications")
+	State.init()
+	Hud.init()
+	Panels.init()
+	clientLoad("client/Controllers/Effects").init()
+	Notifications.init()
+	clientLoad("client/Controllers/Pads").init()
+	clientLoad("client/Controllers/Guide").init()
+	clientLoad("client/Controllers/ChatTags").init()
+end)
+
+local function openAll(label: string)
+	for _, name in { "Team", "Shop", "Rebirth", "Settings" } do
+		step(label .. " : fenêtre " .. name, function()
+			Hud.open(name)
+		end)
+	end
+	step(label .. " : notification", function()
+		Notifications.show("Test de notification", "success")
+		Notifications.show("Erreur", "error")
+	end)
+	step(label .. " : bulle d'aide", function()
+		Hud.setHint("Prochain achat : Foreuse lunaire")
+		Hud.refresh()
+	end)
+end
+
+openAll("sans base")
+
+-- simule une base active en duo, avec la fusée prête et une surcharge en cours
+local plot = Workspace:FindFirstChild("Plots"):FindFirstChild("Plot1")
+for key, value in {
+	Status = "active", HostUserId = 1, PartnerUserId = 2, TeamName = "Testeur & Ami",
+	Credits = 123456, IncomePerSec = 789, Multiplier = 1.8, Rebirths = 2,
+	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true,
+} do
+	plot:SetAttribute(key, value)
+end
+attributes.PlotId = 1
+attributes.Pass_DoubleCredits = true
+fireAttribute("PlotId")
+openAll("base duo")
+
+-- la boutique avec de faux identifiants de produits
+step("boutique avec articles configurés", function()
+	local Monetization = clientLoad("shared/Monetization")
+	for i, pass in Monetization.Passes do
+		pass.id = 1000 + i
+	end
+	for i, product in Monetization.Products do
+		product.id = 2000 + i
+	end
+	Hud.open("Shop")
+end)
+
+local guis = 0
+for _, d in playerGui:GetDescendants() do
+	if d:IsA("GuiObject") then
+		guis += 1
+	end
+end
+print(string.format("      %d éléments d'interface créés", guis))
+
+if failures > 0 then
+	print(string.format("\n%d échec(s)", failures))
+	process.exit(1)
+end
+print("\nTous les tests de fumée sont passés.")

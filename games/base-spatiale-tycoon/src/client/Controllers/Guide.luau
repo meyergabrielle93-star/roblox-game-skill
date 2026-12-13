@@ -1,0 +1,148 @@
+--[[
+	Guide — une flèche lumineuse et une bulle d'aide indiquent quoi faire ensuite :
+	  - sans base : le cercle vert de la base libre la plus proche ;
+	  - avec base : le prochain bouton d'achat (le moins cher disponible).
+	Désactivable dans les Réglages.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
+local Items = require(Shared.Items)
+
+local Hud = require(script.Parent.Hud)
+local State = require(script.Parent.State)
+
+local player = Players.LocalPlayer
+
+local Guide = {}
+
+local beam: Beam
+local target: Attachment
+local source: Attachment? = nil
+
+local function rootPart(): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function nearestFreeClaimPad(from: Vector3): BasePart?
+	local best, bestDistance = nil, math.huge
+	for _, plot in State.allPlots() do
+		if plot:GetAttribute("Status") == "free" then
+			local static = plot:FindFirstChild("Static")
+			local pad = static and static:FindFirstChild("ClaimPad")
+			if pad and pad:IsA("BasePart") then
+				local distance = (pad.Position - from).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = pad, distance
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function nextPad(): (BasePart?, number)
+	local plot = State.plot
+	local pads = plot and plot:FindFirstChild("Pads")
+	if not pads then
+		return nil, 0
+	end
+	local best, bestCost = nil, math.huge
+	for _, pad in pads:GetChildren() do
+		if pad:IsA("BasePart") and pad:GetAttribute("State") == "available" then
+			local cost = pad:GetAttribute("Cost")
+			if typeof(cost) == "number" and cost < bestCost then
+				best, bestCost = pad, cost
+			end
+		end
+	end
+	return best, bestCost
+end
+
+local function update()
+	local root = rootPart()
+	local targetPart: BasePart? = nil
+	local hint: string? = nil
+
+	if not State.plot then
+		if root then
+			targetPart = nearestFreeClaimPad(root.Position)
+		end
+		hint = if targetPart
+			then "Suis la flèche jusqu'au cercle vert pour revendiquer une base !"
+			else "Toutes les bases sont prises : demande à un joueur seul de t'inviter (menu Équipe)."
+	elseif State.get("Status") == "loading" then
+		hint = "Chargement de la base duo..."
+	else
+		local pad, cost = nextPad()
+		if pad then
+			targetPart = pad
+			local item = Items.ById[pad.Name]
+			local name = if item then item.name else pad.Name
+			local missing = cost - State.number("Credits")
+			hint = if missing > 0
+				then "Prochain achat : " .. name .. " — encore " .. Format.credits(missing)
+				else "Prochain achat : " .. name .. " (" .. Format.cost(cost) .. ") — marche sur le bouton vert !"
+		elseif State.get("CanRebirth") == true then
+			hint = "🚀 Ta fusée est prête : ouvre HYPERESPACE pour faire le saut !"
+		end
+	end
+
+	local guideOn = State.setting("guide")
+	Hud.setHint(if guideOn or not State.plot then hint else nil)
+
+	if root and targetPart and guideOn then
+		if not source or source.Parent ~= root then
+			if source then
+				source:Destroy()
+			end
+			local attachment = Instance.new("Attachment")
+			attachment.Name = "GuideSource"
+			attachment.Parent = root
+			source = attachment
+		end
+		target.WorldPosition = targetPart.Position + Vector3.new(0, 1.5, 0)
+		beam.Attachment0 = source
+		local distance = (targetPart.Position - root.Position).Magnitude
+		beam.Enabled = distance > 10
+	else
+		beam.Enabled = false
+	end
+end
+
+function Guide.init()
+	target = Instance.new("Attachment")
+	target.Name = "GuideTarget"
+	target.Parent = Workspace.Terrain
+
+	beam = Instance.new("Beam")
+	beam.Name = "GuideBeam"
+	beam.Attachment1 = target
+	beam.Color = ColorSequence.new(Color3.fromRGB(0, 220, 255), Color3.fromRGB(90, 255, 140))
+	beam.Transparency = NumberSequence.new(0.35)
+	beam.LightEmission = 1
+	beam.FaceCamera = true
+	beam.Width0 = 0.5
+	beam.Width1 = 0.5
+	beam.Segments = 1
+	beam.Enabled = false
+	beam.Parent = Workspace.Terrain
+
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(update)
+			if not ok then
+				warn("[Guide] " .. tostring(err))
+			end
+			task.wait(0.3)
+		end
+	end)
+end
+
+return Guide

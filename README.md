@@ -117,3 +117,7 @@ Already installed at `~/.claude/skills/roblox-game/`. The skill is detected auto
 ## Design Documents
 
 See `docs/plans/` for the full design document and 32-task implementation plan.
+
+## Jeux d'exemple
+
+- [`games/base-spatiale-tycoon`](games/base-spatiale-tycoon/) — tycoon de base spatiale, 5 bases par serveur, jouable en solo ou en duo (projet Rojo + place `.rbxl` prêt à ouvrir dans Studio).

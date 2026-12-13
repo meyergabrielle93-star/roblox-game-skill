@@ -1,0 +1,237 @@
+--[[
+	Items — catalogue de tout ce qui s'achète dans une base, et plan de la base.
+
+	Coordonnées LOCALES à la base (en studs) :
+	  x : gauche/droite, de -70 à 70
+	  z : de -80 (entrée, côté hub) à 80 (fond de la base)
+	  y = 0 : le sol de la base
+
+	Types d'objets (kind) :
+	  "dropper"    foreuse : fait tomber un cristal de valeur `value` toutes les `interval` s sur un tapis
+	  "upgrader"   scanner placé au-dessus d'un tapis : multiplie la valeur des cristaux qui passent (`mult`)
+	  "line"       nouvelle ligne de production (tapis + raffinerie)
+	  "passive"    bâtiment qui rapporte `passive` crédits par seconde
+	  "multiplier" bâtiment qui multiplie TOUS les revenus de la base (`globalMult`)
+	  "rocket"     fusée finale : débloque le saut hyperespace (renaissance)
+
+	`requires` : liste d'objets à posséder avant que le bouton d'achat n'apparaisse.
+]]
+
+export type Item = {
+	id: string,
+	order: number,
+	name: string,
+	description: string,
+	kind: string,
+	cost: number,
+	requires: { string },
+	tier: number,
+	line: number?,
+	x: number,
+	z: number,
+	padX: number,
+	padZ: number,
+	footprint: { x: number, z: number },
+	value: number?,
+	interval: number?,
+	mult: number?,
+	passive: number?,
+	globalMult: number?,
+}
+
+local Items = {}
+
+-- Plan de la base -------------------------------------------------------------
+
+Items.Layout = {
+	Lines = {
+		[1] = { z = -35, dropperZ = -45, padZ = -55 },
+		[2] = { z = -2, dropperZ = 8, padZ = 18 },
+	},
+	Belt = { xMin = -60, xMax = 46, topY = 4, width = 6 },
+	Refinery = { x = 54, sizeX = 16, sizeZ = 14 },
+	Collector = { x = 43, sizeX = 6 }, -- zone où les cristaux sont convertis en crédits
+	DropY = 7, -- hauteur d'apparition des cristaux
+	ClaimPad = { x = 0, z = -68 },
+	Spawn = { x = 0, z = -62 },
+	Gate = { z = -78 },
+	MeteorSpots = {
+		{ x = -45, z = -18 },
+		{ x = -20, z = -18 },
+		{ x = 22, z = -18 },
+		{ x = 45, z = -18 },
+		{ x = -45, z = -66 },
+		{ x = 45, z = -66 },
+		{ x = -64, z = 30 },
+		{ x = 64, z = 30 },
+		{ x = 64, z = 64 },
+	},
+}
+
+local L = Items.Layout.Lines
+
+-- Catalogue ---------------------------------------------------------------------
+-- L'ordre de la liste = l'ordre "logique" de progression (utilisé par le guide).
+
+local list: { any } = {
+	-- Palier 1 — Avant-poste --------------------------------------------------
+	{
+		id = "drill_1", name = "Foreuse lunaire", kind = "dropper", tier = 1, line = 1, x = -52,
+		cost = 0, value = 4, interval = 2.5, requires = {},
+		description = "Extrait des cristaux de régolithe.",
+	},
+	{
+		id = "drill_2", name = "Foreuse lunaire II", kind = "dropper", tier = 1, line = 1, x = -40,
+		cost = 50, value = 6, interval = 2.5, requires = { "drill_1" },
+		description = "Une deuxième foreuse sur la ligne 1.",
+	},
+	{
+		id = "solar", name = "Panneaux solaires", kind = "passive", tier = 1, x = -50, z = 38,
+		padX = -50, padZ = 26, footprint = { x = 14, z = 12 },
+		cost = 180, passive = 3, requires = { "drill_1" },
+		description = "Énergie gratuite, même sans tapis.",
+	},
+	{
+		id = "drill_3", name = "Foreuse à plasma", kind = "dropper", tier = 1, line = 1, x = -28,
+		cost = 400, value = 14, interval = 2.5, requires = { "drill_2" },
+		description = "Fond la roche pour en extraire plus.",
+	},
+	{
+		id = "scan_1", name = "Scanner de pureté", kind = "upgrader", tier = 1, line = 1, x = 12,
+		cost = 900, mult = 1.5, requires = { "drill_3" },
+		description = "Cristaux de la ligne 1 : valeur x1,5.",
+	},
+	-- Palier 2 — Colonie --------------------------------------------------------
+	{
+		id = "habitat", name = "Module d'habitation", kind = "passive", tier = 2, x = -22, z = 38,
+		padX = -22, padZ = 26, footprint = { x = 16, z = 8 },
+		cost = 1800, passive = 12, requires = { "solar", "scan_1" },
+		description = "Des colons s'installent et travaillent.",
+	},
+	{
+		id = "drill_4", name = "Foreuse cristalline", kind = "dropper", tier = 2, line = 1, x = -16,
+		cost = 3500, value = 40, interval = 2.5, requires = { "scan_1" },
+		description = "Extrait des cristaux purs.",
+	},
+	{
+		id = "line_2", name = "Seconde ligne d'extraction", kind = "line", tier = 2, line = 2,
+		x = -7, z = -2, padX = 0, padZ = -18, footprint = { x = 106, z = 6 },
+		cost = 7500, requires = { "drill_4" },
+		description = "Un nouveau tapis et une raffinerie.",
+	},
+	{
+		id = "drill_5", name = "Foreuse quantique", kind = "dropper", tier = 2, line = 2, x = -52,
+		cost = 11000, value = 90, interval = 2.5, requires = { "line_2" },
+		description = "Première foreuse de la ligne 2.",
+	},
+	{
+		id = "greenhouse", name = "Serre hydroponique", kind = "passive", tier = 2, x = 6, z = 38,
+		padX = 6, padZ = 26, footprint = { x = 14, z = 12 },
+		cost = 18000, passive = 55, requires = { "habitat", "line_2" },
+		description = "Nourriture pour toute la colonie.",
+	},
+	{
+		id = "laser_2", name = "Laser de raffinage", kind = "upgrader", tier = 2, line = 2, x = 12,
+		cost = 28000, mult = 2, requires = { "drill_5" },
+		description = "Cristaux de la ligne 2 : valeur x2.",
+	},
+	-- Palier 3 — Station ---------------------------------------------------------
+	{
+		id = "drill_6", name = "Foreuse à fusion", kind = "dropper", tier = 3, line = 2, x = -40,
+		cost = 45000, value = 200, interval = 2.5, requires = { "laser_2" },
+		description = "Chauffe le noyau de l'astéroïde.",
+	},
+	{
+		id = "lab", name = "Laboratoire de recherche", kind = "multiplier", tier = 3, x = 34, z = 38,
+		padX = 34, padZ = 26, footprint = { x = 12, z = 12 },
+		cost = 70000, globalMult = 1.25, requires = { "greenhouse" },
+		description = "+25 % sur TOUS les revenus de la base.",
+	},
+	{
+		id = "antenna", name = "Antenne de communication", kind = "passive", tier = 3, x = 10, z = 64,
+		padX = 10, padZ = 49, footprint = { x = 10, z = 10 },
+		cost = 110000, passive = 180, requires = { "lab" },
+		description = "Vend vos données à la Terre.",
+	},
+	{
+		id = "drill_7", name = "Foreuse à antimatière", kind = "dropper", tier = 3, line = 1, x = -4,
+		cost = 170000, value = 500, interval = 2.5, requires = { "drill_6" },
+		description = "Instable... mais très rentable.",
+	},
+	{
+		id = "dome", name = "Dôme biosphère", kind = "passive", tier = 3, x = -44, z = 64,
+		padX = -44, padZ = 49, footprint = { x = 22, z = 22 },
+		cost = 260000, passive = 420, requires = { "antenna" },
+		description = "Une forêt entière sous verre.",
+	},
+	{
+		id = "accel_1", name = "Accélérateur de particules", kind = "upgrader", tier = 3, line = 1, x = 26,
+		cost = 380000, mult = 2.5, requires = { "drill_7" },
+		description = "Cristaux de la ligne 1 : valeur x2,5.",
+	},
+	-- Palier 4 — Métropole -------------------------------------------------------
+	{
+		id = "drill_8", name = "Extracteur stellaire", kind = "dropper", tier = 4, line = 2, x = -28,
+		cost = 560000, value = 1200, interval = 2.5, requires = { "accel_1" },
+		description = "Aspire la poussière d'étoile.",
+	},
+	{
+		id = "reactor", name = "Réacteur à fusion", kind = "multiplier", tier = 4, x = -14, z = 64,
+		padX = -14, padZ = 49, footprint = { x = 14, z = 14 },
+		cost = 850000, globalMult = 1.5, requires = { "dome" },
+		description = "+50 % sur TOUS les revenus de la base.",
+	},
+	{
+		id = "launchpad", name = "Rampe de lancement", kind = "passive", tier = 4, x = 42, z = 64,
+		padX = 36, padZ = 49, footprint = { x = 22, z = 22 },
+		cost = 1300000, passive = 1500, requires = { "reactor" },
+		description = "Le port spatial de la base.",
+	},
+	{
+		id = "drill_9", name = "Foreuse à matière noire", kind = "dropper", tier = 4, line = 2, x = -16,
+		cost = 2000000, value = 3000, interval = 2.5, requires = { "drill_8" },
+		description = "La foreuse ultime.",
+	},
+	{
+		id = "prism_2", name = "Prisme stellaire", kind = "upgrader", tier = 4, line = 2, x = 26,
+		cost = 3000000, mult = 2, requires = { "drill_9" },
+		description = "Cristaux de la ligne 2 : valeur x2 de plus.",
+	},
+	{
+		id = "rocket", name = "Fusée interstellaire", kind = "rocket", tier = 4, x = 42, z = 64,
+		padX = 50, padZ = 49, footprint = { x = 8, z = 8 },
+		cost = 6000000, requires = { "launchpad", "prism_2" },
+		description = "Débloque le SAUT HYPERESPACE !",
+	},
+}
+
+-- Normalisation : positions et emprises calculées pour les objets placés sur un tapis.
+for index, item in list do
+	item.order = index
+	if item.kind == "dropper" then
+		local line = L[item.line]
+		item.z = line.dropperZ
+		item.padX = item.x
+		item.padZ = line.padZ
+		item.footprint = { x = 6, z = 6 }
+	elseif item.kind == "upgrader" then
+		local line = L[item.line]
+		item.z = line.z
+		item.padX = item.x
+		item.padZ = line.padZ
+		item.footprint = { x = 3, z = 11 }
+	end
+end
+
+Items.List = list :: { Item }
+Items.ById = {} :: { [string]: Item }
+for _, item in Items.List do
+	assert(Items.ById[item.id] == nil, "Objet en double : " .. item.id)
+	Items.ById[item.id] = item
+end
+
+function Items.get(id: string): Item?
+	return Items.ById[id]
+end
+
+return Items

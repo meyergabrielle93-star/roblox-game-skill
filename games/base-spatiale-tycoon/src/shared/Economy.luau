@@ -1,0 +1,167 @@
+--[[
+	Economy — calculs purs (aucun service Roblox) : multiplicateurs, revenus, déblocages.
+
+	Partagé serveur/client et couvert par les tests (tests/run.luau).
+	Le serveur est la seule autorité : le client n'utilise ces fonctions que pour l'affichage.
+]]
+
+local Config = require(script.Parent.Config)
+local Items = require(script.Parent.Items)
+
+local Economy = {}
+
+export type Owned = { [string]: boolean }
+
+export type TeamContext = {
+	owned: Owned,
+	rebirths: number,
+	memberCount: number,
+	hasDoubleCredits: boolean,
+	hasVip: boolean,
+	boostActive: boolean,
+}
+
+Economy.VipBonus = 1.1
+Economy.DoubleCreditsBonus = 2
+
+-- Un objet est "disponible" quand tous ses prérequis sont possédés.
+function Economy.isUnlocked(itemId: string, owned: Owned): boolean
+	local item = Items.ById[itemId]
+	if not item then
+		return false
+	end
+	for _, requirement in item.requires do
+		if not owned[requirement] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Prix d'un objet, qui augmente après chaque saut hyperespace.
+function Economy.itemCost(item: Items.Item, rebirths: number): number
+	return math.floor(item.cost * Config.RebirthCostScale ^ rebirths)
+end
+
+function Economy.canBuy(itemId: string, owned: Owned, credits: number, rebirths: number): (boolean, string?)
+	local item = Items.ById[itemId]
+	if not item then
+		return false, "unknown"
+	end
+	if owned[itemId] then
+		return false, "owned"
+	end
+	if not Economy.isUnlocked(itemId, owned) then
+		return false, "locked"
+	end
+	if credits < Economy.itemCost(item, rebirths) then
+		return false, "credits"
+	end
+	return true, nil
+end
+
+-- Multiplicateur appliqué aux cristaux d'une ligne par ses scanners.
+function Economy.lineMultiplier(owned: Owned, line: number): number
+	local mult = 1
+	for _, item in Items.List do
+		if item.kind == "upgrader" and item.line == line and owned[item.id] then
+			mult *= item.mult :: number
+		end
+	end
+	return mult
+end
+
+-- Multiplicateur global de la base (renaissances, bâtiments, duo, passes, boost).
+function Economy.teamMultiplier(ctx: TeamContext): number
+	local mult = 1 + Config.RebirthBonus * ctx.rebirths
+	for _, item in Items.List do
+		if item.kind == "multiplier" and ctx.owned[item.id] then
+			mult *= item.globalMult :: number
+		end
+	end
+	if ctx.memberCount >= Config.TeamSize then
+		mult *= Config.DuoBonus
+	end
+	if ctx.hasDoubleCredits then
+		mult *= Economy.DoubleCreditsBonus
+	end
+	if ctx.hasVip then
+		mult *= Economy.VipBonus
+	end
+	if ctx.boostActive then
+		mult *= Config.BoostMultiplier
+	end
+	return mult
+end
+
+local function hasLine(owned: Owned, line: number): boolean
+	if line == 1 then
+		return true -- la ligne 1 fait partie de la base
+	end
+	for _, item in Items.List do
+		if item.kind == "line" and item.line == line and owned[item.id] then
+			return true
+		end
+	end
+	return false
+end
+Economy.hasLine = hasLine
+
+-- Revenus par seconde AVANT multiplicateur global.
+function Economy.baseIncomePerSecond(owned: Owned): number
+	local total = 0
+	for _, item in Items.List do
+		if not owned[item.id] then
+			continue
+		end
+		if item.kind == "dropper" and hasLine(owned, item.line :: number) then
+			total += (item.value :: number) / (item.interval :: number) * Economy.lineMultiplier(owned, item.line :: number)
+		elseif item.kind == "passive" then
+			total += item.passive :: number
+		end
+	end
+	return total
+end
+
+function Economy.incomePerSecond(ctx: TeamContext): number
+	return Economy.baseIncomePerSecond(ctx.owned) * Economy.teamMultiplier(ctx)
+end
+
+function Economy.canRebirth(owned: Owned): boolean
+	for _, item in Items.List do
+		if item.kind == "rocket" and not owned[item.id] then
+			return false
+		end
+	end
+	return true
+end
+
+function Economy.meteorValue(incomePerSecond: number): number
+	return math.max(Config.Meteor.minValue, math.floor(incomePerSecond * Config.Meteor.incomeSeconds))
+end
+
+-- Prochain achat conseillé : l'objet disponible le moins cher (utilisé par le guide).
+-- (L'augmentation de prix est la même pour tous les objets : inutile de l'appliquer ici.)
+function Economy.nextSuggestion(owned: Owned): Items.Item?
+	local best: Items.Item? = nil
+	for _, item in Items.List do
+		if not owned[item.id] and Economy.isUnlocked(item.id, owned) then
+			if best == nil or item.cost < best.cost then
+				best = item
+			end
+		end
+	end
+	return best
+end
+
+function Economy.ownedCount(owned: Owned): number
+	local count = 0
+	for _, item in Items.List do
+		if owned[item.id] then
+			count += 1
+		end
+	end
+	return count
+end
+
+return Economy
