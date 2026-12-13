@@ -688,6 +688,32 @@ step("ciel animé : vaisseaux et étoiles filantes", function()
 	assert(trails >= 7, "traînées des réacteurs absentes")
 end)
 
+step("écran de chargement", function()
+	local LoadingScreen = clientLoad("first/LoadingScreen")
+	-- étapes : monde, 5 bases et interface sont prêts ; le personnage simulé n'existe pas
+	local done = LoadingScreen.completedStages()
+	assert(done == 4, "4 étapes terminées attendues, obtenu " .. done)
+	local screen = LoadingScreen.create(wrap(playerGui))
+	local gui = playerGui:FindFirstChild("LoadingScreen")
+	assert(gui and gui.IgnoreGuiInset and gui.DisplayOrder >= 1000, "écran de chargement absent ou mal placé")
+	screen:setProgress(0.5)
+	local fill = gui:FindFirstChild("Center"):FindFirstChild("Bar"):FindFirstChild("Fill")
+	assert(math.abs(fill.Size.X.Scale - 0.5) < 1e-6, "barre de progression")
+	assert(gui:FindFirstChild("Center"):FindFirstChild("Percent").Text == "50 %", "pourcentage")
+	screen:setProgress(2)
+	assert(fill.Size.X.Scale == 1, "barre bornée à 100 %")
+	screen:setStatus("Construction de la planète…")
+	for i = 1, #LoadingScreen.Tips + 1 do
+		screen:showTip(i)
+	end
+	assert(string.find(gui:FindFirstChild("Tip").Text, LoadingScreen.Tips[1], 1, true), "les astuces tournent en boucle")
+	screen:showSkip(function() end)
+	assert(gui:FindFirstChild("Skip").Visible, "bouton Passer")
+	screen:close()
+	assert(screen.closed, "fermeture")
+	gui:Destroy()
+end)
+
 local guis = 0
 for _, d in playerGui:GetDescendants() do
 	if d:IsA("GuiObject") then

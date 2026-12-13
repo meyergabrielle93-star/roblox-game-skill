@@ -177,6 +177,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
 | Changer les couleurs du sol de la planète, la lumière, l'horizon | `WorldBuilder.luau` (tableau `Planet` et `setupLighting`) |
+| Changer l'écran de chargement (astuces, durée minimale, bouton Passer) | `src/first/LoadingScreen.luau` (en haut du fichier) |
 | Plus ou moins de néon sur les bâtiments | `ModelLibrary.luau` (`NEON_MAX_FACE` : taille maximale d'une pièce néon) et le halo dans `setupLighting` (`BloomEffect`) |
 | Régler les vaisseaux du ciel et les étoiles filantes (nombre, vitesse, fréquence) | `src/client/Controllers/SkyController.luau` (en haut du fichier) |
 | Changer la forme des vaisseaux | `src/shared/Spaceships.luau` |
@@ -184,6 +185,12 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de progression :
 
 ![Plan d'une base](docs/plan-base.svg)
+
+### Écran de chargement
+
+Il remplace celui de Roblox dès les premières secondes : fond étoilé, planète rouge, titre, barre qui suit
+les vraies étapes (connexion, planète, 5 bases, interface, personnage) et une astuce de jeu qui change toutes
+les 4,5 s. Il reste affiché au moins 2,5 s, propose « Passer » après 6 s et se ferme seul au bout de 30 s.
 
 ### Style graphique
 
@@ -200,6 +207,7 @@ Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de
 
 ```
 src/
+├── first/                   → ReplicatedFirst : écran de chargement (lancé avant tout le reste)
 ├── shared/                  → ReplicatedStorage.Shared (serveur + client)
 │   ├── Config.luau          réglages généraux
 │   ├── Items.luau           catalogue des 29 constructions (dont défenses) + plan de la base
