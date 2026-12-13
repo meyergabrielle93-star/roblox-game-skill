@@ -176,6 +176,9 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
+| Changer les couleurs du sol de la planète, la lumière, l'horizon | `WorldBuilder.luau` (tableau `Planet` et `setupLighting`) |
+| Régler les vaisseaux du ciel et les étoiles filantes (nombre, vitesse, fréquence) | `src/client/Controllers/SkyController.luau` (en haut du fichier) |
+| Changer la forme des vaisseaux | `src/shared/Spaceships.luau` |
 
 Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de progression :
 
@@ -195,12 +198,13 @@ src/
 │   ├── Monetization.luau    game passes et produits
 │   ├── Format.luau          affichage des nombres (1.25K, 3.4M…)
 │   ├── Net.luau             RemoteEvents
+│   ├── Spaceships.luau      vaisseaux générés par code (posés au sol et dans le ciel)
 │   └── Sounds.luau
 ├── server/                  → ServerScriptService.Server
 │   ├── Main.server.luau     démarrage
 │   ├── Packages/ProfileStore.luau   sauvegarde (MadStudio, licence Apache 2.0)
 │   └── Services/
-│       ├── WorldBuilder     décor, Arène, station, 5 bases en arc, murs, coffres
+│       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
@@ -222,7 +226,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, ChatTags, Weapons
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, ChatTags, Weapons, SkyController (ciel animé)
     └── UI/                  Theme, Widgets
 ```
 

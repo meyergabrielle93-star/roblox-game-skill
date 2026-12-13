@@ -16,6 +16,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local RealInstance = roblox.Instance
+local Vector3 = roblox.Vector3
 local dataModel = RealInstance.new("DataModel")
 local Workspace = dataModel:GetService("Workspace")
 local terrain = RealInstance.new("Folder")
@@ -68,6 +69,25 @@ function wrap(real: any): any
 				end
 			elseif key == "Play" or key == "Stop" or key == "Emit" then
 				return function() end -- méthodes moteur absentes de Lune
+			elseif key == "GetPivot" then
+				-- méthodes de pivot (absentes de Lune) : émulées comme dans Roblox
+				return function()
+					return if real:IsA("Model") then real.WorldPivot else real.CFrame
+				end
+			elseif key == "PivotTo" then
+				return function(_, cf)
+					if not real:IsA("Model") then
+						real.CFrame = cf
+						return
+					end
+					local pivot = real.WorldPivot
+					for _, d in real:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.CFrame = cf * pivot:ToObjectSpace(d.CFrame)
+						end
+					end
+					real.WorldPivot = cf
+				end
 			elseif key == "GetPropertyChangedSignal" or key == "GetAttributeChangedSignal" then
 				return function()
 					return stubSignal
@@ -198,6 +218,21 @@ local function step(name: string, fn: () -> ())
 end
 
 -- 1. Serveur : monde et bâtiments -----------------------------------------------------------------
+-- Random simulé (même interface que Random de Roblox)
+local FakeRandom = {
+	new = function(seed)
+		math.randomseed(seed or 7)
+		return {
+			NextNumber = function(_, a, b)
+				return (a or 0) + math.random() * ((b or 1) - (a or 0))
+			end,
+			NextInteger = function(_, a, b)
+				return math.random(a, b)
+			end,
+		}
+	end,
+}
+
 local serverLoad = makeLoader({
 	Workspace = Workspace,
 	Lighting = dataModel:GetService("Lighting"),
@@ -206,12 +241,7 @@ local serverLoad = makeLoader({
 	RunService = { IsServer = function() return true end },
 }, {
 	Instance = RealInstance,
-	Random = {
-		new = function(seed)
-			math.randomseed(seed)
-			return { NextNumber = function(_, a, b) return a + math.random() * (b - a) end }
-		end,
-	},
+	Random = FakeRandom,
 })
 
 step("monde : Arène + station + 5 bases + tous les bâtiments", function()
@@ -301,6 +331,60 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		end
 	end
 	print(string.format("      %d pièces générées", parts))
+
+	-- le décor de la planète ne déborde sur aucune zone de jeu
+	local Config = serverLoad("shared/Config")
+	local world = Workspace:FindFirstChild("World")
+	local sx, sz = Config.shopCenter()
+	local zones = {
+		{ center = Vector3.new(0, 0, 0), radius = Config.Arena.radius + 2, name = "Arène" },
+		{ center = Vector3.new(hx, 0, hz), radius = Config.HubRadius + 2, name = "station" },
+		{ center = Vector3.new(sx, 0, sz), radius = Config.Shop.radius + 2, name = "boutique" },
+	}
+	local halfDiagonal = math.sqrt((Config.PlotSize.x / 2) ^ 2 + (Config.PlotSize.z / 2) ^ 2)
+	for index = 1, Config.PlotCount do
+		local px, pz = Config.plotCenter(index)
+		table.insert(zones, { center = Vector3.new(px, 0, pz), radius = halfDiagonal + 2, name = "base " .. index })
+	end
+	local decorNames = { Dune = true, Rock = true, Spire = true, SpireTop = true, Crystal = true, CraterRim = true, Patch = false }
+	local checked, pads = 0, 0
+	local function checkFootprint(position: Vector3, radius: number, what: string)
+		local flat = Vector3.new(position.X, 0, position.Z)
+		for _, zone in zones do
+			assert((flat - zone.center).Magnitude > zone.radius + radius, what .. " déborde sur " .. zone.name)
+		end
+		-- allées : une tous les 60° depuis l'Arène
+		local angle = math.deg(math.atan2(flat.Z, flat.X)) % 360
+		local offset = (angle - Config.HubAngleDegrees) % Config.ArcStepDegrees
+		local gap = math.rad(math.min(offset, Config.ArcStepDegrees - offset)) * flat.Magnitude
+		assert(gap > 5 + radius * 0.9, what .. " sur une allée (angle " .. math.floor(angle) .. "°)")
+		assert(flat.Magnitude + radius < Config.GroundRadius + 2, what .. " hors du sol jouable")
+		checked += 1
+	end
+	for _, d in world:GetDescendants() do
+		if d:IsA("BasePart") and decorNames[d.Name] then
+			local size = d.Size
+			local radius = math.max(size.X, size.Z) / 2
+			if d.Name == "Dune" then
+				radius = size.X * 0.3 -- boule enterrée aux 4/10 : cercle au niveau du sol
+			end
+			checkFootprint(d.CFrame.Position, radius, d.Name)
+		elseif d:IsA("Model") and d.Name == "LandingPad" then
+			pads += 1
+			local pad = d:FindFirstChildWhichIsA("BasePart")
+			checkFootprint(pad.CFrame.Position, 18, "aire d'atterrissage")
+		end
+	end
+	assert(checked > 100, "décor trop pauvre : " .. checked)
+	assert(pads == 2, "2 vaisseaux posés attendus, obtenu " .. pads)
+	local mountains = world:FindFirstChild("Mountains")
+	assert(mountains and #mountains:GetChildren() >= 60, "ceinture de montagnes absente")
+	for _, m in mountains:GetChildren() do
+		local p = m.CFrame.Position
+		local inner = Vector3.new(p.X, 0, p.Z).Magnitude - math.max(m.Size.X, m.Size.Z) * 0.6
+		assert(inner > Config.GroundRadius - 40, "montagne trop proche des bases")
+	end
+	print(string.format("      %d éléments de décor vérifiés, %d vaisseaux posés", checked, pads))
 end)
 
 -- 2. Client : interface ---------------------------------------------------------------------------
@@ -364,7 +448,7 @@ local clientLoad = makeLoader({
 			return moduleProxy("shared")
 		end,
 	},
-	RunService = { IsServer = function() return false end },
+	RunService = { IsServer = function() return false end, Heartbeat = stubSignal },
 	Workspace = setmetatable({
 		__real = Workspace, -- `part.Parent = Workspace` vise le vrai Workspace
 		GetServerTimeNow = function() return os.time() end,
@@ -393,6 +477,7 @@ local clientLoad = makeLoader({
 	},
 }, {
 	Instance = FakeInstance,
+	Random = FakeRandom,
 	task = {
 		spawn = function() end, -- les boucles de fond ne sont pas lancées
 		delay = function() end,
@@ -416,6 +501,7 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Guide").init()
 	clientLoad("client/Controllers/ChatTags").init()
 	clientLoad("client/Controllers/Weapons").init()
+	clientLoad("client/Controllers/SkyController").init()
 end)
 
 local function openAll(label: string)
@@ -535,6 +621,39 @@ step("vengeance : bouton et éclair", function()
 	end
 	local Effects = clientLoad("client/Controllers/Effects")
 	Effects.revenge(roblox.Vector3.new(20, 3, 20), "Alice", "Bob")
+end)
+
+step("ciel animé : vaisseaux et étoiles filantes", function()
+	local Sky = clientLoad("client/Controllers/SkyController")
+	local folder = Workspace:FindFirstChild("SkyAnimations")
+	assert(folder, "dossier des animations du ciel absent")
+	local ships, _ = Sky.counts()
+	assert(ships == 7, "7 vaisseaux attendus, obtenu " .. ships)
+	local first = wrap(folder:GetChildren()[1])
+	local before = first:GetPivot().Position
+	for _ = 1, 600 do -- 60 s d'animation
+		Sky.step(0.1)
+	end
+	local after = first:GetPivot().Position
+	assert((after - before).Magnitude > 20, "les vaisseaux ne bougent pas")
+	assert(after.Y > 60, "vaisseau trop bas : " .. after.Y)
+	local _, stars = Sky.counts()
+	assert(stars <= 12, "les étoiles filantes ne disparaissent pas (" .. stars .. ")")
+	Sky.spawnShootingStar()
+	local _, more = Sky.counts()
+	assert(more == stars + 1, "étoile filante non créée")
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			assert(not d.CanCollide and not d.CanQuery, "pièce du ciel tangible : " .. d:GetFullName())
+		end
+	end
+	local trails = 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("Trail") then
+			trails += 1
+		end
+	end
+	assert(trails >= 7, "traînées des réacteurs absentes")
 end)
 
 local guis = 0

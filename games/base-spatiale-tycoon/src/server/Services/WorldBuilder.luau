@@ -23,6 +23,7 @@ local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local Format = require(Shared.Format)
 local Research = require(Shared.Research)
+local Spaceships = require(Shared.Spaceships)
 
 local ModelLibrary = require(script.Parent.ModelLibrary)
 
@@ -112,13 +113,28 @@ end
 
 -- Ambiance -------------------------------------------------------------------------------
 
+-- Couleurs du sol de la planète (sable rouille, roches, cristaux).
+local Planet = {
+	sand = Color3.fromRGB(190, 104, 66),
+	sandLight = Color3.fromRGB(214, 142, 92),
+	sandDark = Color3.fromRGB(150, 76, 50),
+	rock = Color3.fromRGB(128, 66, 46),
+	rockDark = Color3.fromRGB(96, 50, 40),
+	mountain = Color3.fromRGB(140, 72, 52),
+	crystals = { Color3.fromRGB(80, 225, 255), Color3.fromRGB(185, 110, 255), Color3.fromRGB(110, 255, 170) },
+}
+WorldBuilder.Planet = Planet
+
 local function setupLighting()
 	Workspace.Gravity = Config.Gravity
+	-- Nuit étoilée, mais un sol bien éclairé : forte lumière ambiante et horizon orangé.
 	Lighting.ClockTime = 0
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(70, 70, 95)
-	Lighting.OutdoorAmbient = Color3.fromRGB(95, 95, 125)
-	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.GeographicLatitude = 20
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(125, 112, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(185, 165, 175)
+	Lighting.ExposureCompensation = 0.35
+	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.GlobalShadows = true
 	Lighting.FogEnd = 100000
@@ -133,15 +149,27 @@ local function setupLighting()
 	sky.MoonAngularSize = 14
 	sky.Parent = Lighting
 
+	-- Atmosphère de la planète : lueur orange à l'horizon, ciel noir et étoilé au-dessus.
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.3
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(255, 165, 120)
+	atmosphere.Decay = Color3.fromRGB(130, 70, 110)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.7
-	bloom.Size = 28
+	bloom.Intensity = 0.8
+	bloom.Size = 30
 	bloom.Threshold = 0.85
 	bloom.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
-	color.Saturation = 0.15
-	color.Contrast = 0.08
+	color.Brightness = 0.05
+	color.Saturation = 0.2
+	color.Contrast = 0.1
+	color.TintColor = Color3.fromRGB(255, 246, 240)
 	color.Parent = Lighting
 end
 
@@ -178,17 +206,66 @@ local function angleOf(position: Vector3): number
 	return math.deg(math.atan2(position.Z, position.X)) % 360
 end
 
+-- Vaisseau posé sur une aire d'atterrissage (décor solide).
+local function buildLandingPad(parent: Instance, position: Vector3, facing: number, style: Spaceships.Style, color: Color3)
+	local pad = Instance.new("Model")
+	pad.Name = "LandingPad"
+	pad.Parent = parent
+	vcyl(pad, CFrame.new(position + Vector3.new(0, 0.3, 0)), 0.6, 34, {
+		Color = Color3.fromRGB(70, 74, 86),
+		Material = Enum.Material.DiamondPlate,
+	})
+	vcyl(pad, CFrame.new(position + Vector3.new(0, 0.35, 0)), 0.6, 36, {
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	vcyl(pad, CFrame.new(position + Vector3.new(0, 0.4, 0)), 0.6, 33, {
+		Color = Color3.fromRGB(70, 74, 86),
+		Material = Enum.Material.DiamondPlate,
+		CanCollide = false,
+	})
+	for i = 0, 3 do
+		local angle = math.rad(45 + i * 90)
+		local spot = position + Vector3.new(math.cos(angle) * 15, 1.2, math.sin(angle) * 15)
+		ball(pad, CFrame.new(spot), 1.2, { Color = color, Material = Enum.Material.Neon, CanCollide = false })
+	end
+	local height = if style == "saucer" then 5 elseif style == "cargo" then 6.5 else 4
+	local scale = if style == "cargo" then 1 else 1.5
+	local ship = Spaceships.build(style, CFrame.new(position + Vector3.new(0, height, 0)) * CFrame.Angles(0, facing, 0), {
+		color = color,
+		scale = scale,
+		solid = true,
+	})
+	ship.Parent = pad
+	-- trains d'atterrissage
+	for _, offset in { Vector3.new(-3, 0, -4), Vector3.new(3, 0, -4), Vector3.new(0, 0, 6) } do
+		local foot = CFrame.new(position) * CFrame.Angles(0, facing, 0) * CFrame.new(offset)
+		vcyl(pad, foot * CFrame.new(0, height / 2 + 0.3, 0), height - 0.6, 0.8, { Color = Color3.fromRGB(60, 64, 78), Material = Enum.Material.Metal })
+	end
+end
+
+-- Sol de planète : sable rouille, plaques de terrain, dunes, cratères, rochers, aiguilles
+-- de roche, cristaux lumineux, vaisseaux posés et une ceinture de montagnes à l'horizon.
 local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	part(parent, {
-		Name = "MoonGround",
+		Name = "PlanetGround",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(4, Config.GroundRadius * 2, Config.GroundRadius * 2),
 		CFrame = CFrame.new(0, -2, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(118, 118, 124),
-		Material = Enum.Material.Slate,
+		Color = Planet.sand,
+		Material = Enum.Material.Sand,
+	})
+	-- au-delà des montagnes : le sol continue jusqu'à l'horizon (plus de vide)
+	part(parent, {
+		Name = "PlanetHorizon",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(4, (Config.GroundRadius + 450) * 2, (Config.GroundRadius + 450) * 2),
+		CFrame = CFrame.new(0, -2.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Planet.sandDark,
+		Material = Enum.Material.Sand,
 	})
 
-	-- Cratères et rochers, placés loin du hub et des bases.
 	local rng = Random.new(2026)
 	local hub = hubPosition()
 	local function isFree(position: Vector3, margin: number): boolean
@@ -217,40 +294,175 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 		return true
 	end
-	local craters, rocks = 0, 0
-	for _ = 1, 400 do
+	local function randomSpot(): Vector3
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local radius = rng:NextNumber(Config.Arena.radius, Config.GroundRadius)
-		local position = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-		if craters < 18 then
-			local size = rng:NextNumber(10, 28)
-			if isFree(position, size / 2) then
-				craters += 1
-				vcyl(parent, CFrame.new(position + Vector3.new(0, 0.05, 0)), 0.1, size + 3, {
-					Color = Color3.fromRGB(140, 140, 146),
-					Material = Enum.Material.Slate,
-					CanCollide = false,
-				})
-				vcyl(parent, CFrame.new(position + Vector3.new(0, 0.1, 0)), 0.1, size, {
-					Color = Color3.fromRGB(85, 85, 92),
-					Material = Enum.Material.Slate,
-					CanCollide = false,
-				})
+		return Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+	end
+	-- essaie `tries` positions et appelle build(position, taille) sur les places libres
+	local function scatter(count: number, minSize: number, maxSize: number, marginFactor: number, build: (Vector3, number) -> ())
+		local placed = 0
+		for _ = 1, count * 25 do
+			if placed >= count then
+				break
 			end
-		elseif rocks < 45 then
-			local size = rng:NextNumber(2, 7)
-			if isFree(position, size) then
-				rocks += 1
-				part(parent, {
-					Name = "Rock",
-					Size = Vector3.new(size, size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.7, 1.2)),
-					CFrame = CFrame.new(position + Vector3.new(0, size * 0.25, 0))
-						* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)),
-					Color = Color3.fromRGB(100, 100, 106),
-					Material = Enum.Material.Basalt,
-				})
+			local position = randomSpot()
+			local size = rng:NextNumber(minSize, maxSize)
+			if isFree(position, size * marginFactor) then
+				placed += 1
+				build(position, size)
 			end
 		end
+	end
+
+	-- plaques de terrain plus claires ou plus sombres (à plat, sous tout le reste)
+	scatter(40, 18, 55, 0.5, function(position, size)
+		local light = rng:NextNumber() < 0.5
+		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.02 + rng:NextNumber(0, 0.03), 0)), 0.1, size, {
+			Name = "Patch",
+			Color = if light then Planet.sandLight else Planet.sandDark,
+			Material = if light then Enum.Material.Sandstone else Enum.Material.Ground,
+			CanCollide = false,
+			CastShadow = false,
+		})
+	end)
+
+	-- dunes : grandes bosses de sable à moitié enterrées
+	scatter(14, 36, 70, 0.45, function(position, size)
+		ball(parent, CFrame.new(position - Vector3.new(0, size * 0.4, 0)), size, {
+			Name = "Dune",
+			Color = Planet.sandLight,
+			Material = Enum.Material.Sand,
+		})
+	end)
+
+	-- cratères avec un rebord clair
+	scatter(18, 10, 28, 0.5, function(position, size)
+		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.12, 0)), 0.5, size + 4, {
+			Name = "CraterRim",
+			Color = Planet.sandLight,
+			Material = Enum.Material.Sandstone,
+			CanCollide = false,
+		})
+		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.2, 0)), 0.5, size, {
+			Name = "Crater",
+			Color = Planet.rockDark,
+			Material = Enum.Material.Ground,
+			CanCollide = false,
+		})
+	end)
+
+	-- rochers
+	scatter(60, 2, 8, 1, function(position, size)
+		part(parent, {
+			Name = "Rock",
+			Size = Vector3.new(size, size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.7, 1.2)),
+			CFrame = CFrame.new(position + Vector3.new(0, size * 0.25, 0))
+				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)),
+			Color = if rng:NextNumber() < 0.5 then Planet.rock else Planet.rockDark,
+			Material = Enum.Material.Rock,
+		})
+	end)
+
+	-- aiguilles de roche (formations hautes et penchées)
+	scatter(12, 8, 14, 1, function(position, size)
+		local height = size * rng:NextNumber(2, 3.5)
+		local tilt = CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(0, 6.28), rng:NextNumber(-0.12, 0.12))
+		part(parent, {
+			Name = "Spire",
+			Size = Vector3.new(size, height, size * 0.8),
+			CFrame = CFrame.new(position + Vector3.new(0, height / 2 - 1, 0)) * tilt,
+			Color = Planet.rock,
+			Material = Enum.Material.Rock,
+		})
+		part(parent, {
+			Name = "SpireTop",
+			Size = Vector3.new(size * 0.6, height * 0.35, size * 0.5),
+			CFrame = CFrame.new(position + Vector3.new(0, height - 1, 0)) * tilt * CFrame.new(size * 0.15, height * 0.12, 0),
+			Color = Planet.mountain,
+			Material = Enum.Material.Rock,
+		})
+	end)
+
+	-- cristaux lumineux
+	scatter(18, 5, 9, 1, function(position, size)
+		local color = Planet.crystals[rng:NextInteger(1, #Planet.crystals)]
+		local cluster = Instance.new("Model")
+		cluster.Name = "Crystals"
+		cluster.Parent = parent
+		local first: Part? = nil
+		for i = 1, rng:NextInteger(3, 5) do
+			local height = size * rng:NextNumber(0.6, 1.4)
+			local offset = Vector3.new(rng:NextNumber(-1.5, 1.5), height / 2 - 0.5, rng:NextNumber(-1.5, 1.5))
+			local crystal = part(cluster, {
+				Name = "Crystal",
+				Size = Vector3.new(height * 0.28, height, height * 0.28),
+				CFrame = CFrame.new(position + offset) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
+				Color = color,
+				Material = if i % 2 == 0 then Enum.Material.Glass else Enum.Material.Neon,
+				Transparency = if i % 2 == 0 then 0.25 else 0,
+				CastShadow = false,
+			})
+			first = first or crystal
+		end
+		if first then
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 20
+			light.Brightness = 1.6
+			light.Parent = first
+		end
+	end)
+
+	-- deux vaisseaux posés près de la station
+	local hubAngle = math.rad(Config.HubAngleDegrees)
+	local placedShips = 0
+	for _, side in { -1, 1 } do
+		for step = 0, 12 do
+			local angle = hubAngle + side * math.rad(18 + step * 2)
+			local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (Config.HubDistance + 20)
+			if isFree(position, 20) then
+				local style: Spaceships.Style = if side < 0 then "fighter" else "cargo"
+				local color = if side < 0 then Color3.fromRGB(0, 200, 255) else Color3.fromRGB(255, 170, 60)
+				buildLandingPad(parent, position, angle + math.rad(90), style, color)
+				placedShips += 1
+				break
+			end
+		end
+	end
+	if placedShips == 0 then
+		warn("[WorldBuilder] aucune place pour les vaisseaux posés")
+	end
+
+	-- ceinture de montagnes à l'horizon (elle ferme aussi la carte)
+	local mountains = Instance.new("Folder")
+	mountains.Name = "Mountains"
+	mountains.Parent = parent
+	local count = 40
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.04, 0.04)
+		local radius = Config.GroundRadius + 75 + rng:NextNumber(0, 40)
+		local base = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		local width = rng:NextNumber(95, 140)
+		local height = rng:NextNumber(55, 130)
+		local yaw = CFrame.Angles(0, -angle + rng:NextNumber(-0.3, 0.3), 0)
+		part(mountains, {
+			Name = "Mountain",
+			Size = Vector3.new(width * 0.7, height, width),
+			CFrame = CFrame.new(base + Vector3.new(0, height * 0.3, 0)) * yaw * CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, rng:NextNumber(-0.12, 0.12)),
+			Color = if i % 3 == 0 then Planet.rockDark else Planet.mountain,
+			Material = Enum.Material.Rock,
+		})
+		local peak = height * rng:NextNumber(0.4, 0.7)
+		part(mountains, {
+			Name = "Peak",
+			Size = Vector3.new(width * 0.4, peak, width * 0.5),
+			CFrame = CFrame.new(base + Vector3.new(rng:NextNumber(-15, 15), height * 0.8, rng:NextNumber(-15, 15)))
+				* yaw
+				* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6.28), rng:NextNumber(-0.35, 0.35)),
+			Color = Planet.rock,
+			Material = Enum.Material.Rock,
+		})
 	end
 end
 

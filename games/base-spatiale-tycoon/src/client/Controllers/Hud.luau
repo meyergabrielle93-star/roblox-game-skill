@@ -28,7 +28,7 @@ local player = Players.LocalPlayer
 
 local TOP_HEIGHT = 156 -- hauteur du panneau des crédits
 local FLAG_HEIGHT = 30 -- barre du drapeau, sous le panneau des crédits
-local TRAVEL_HEIGHT = 44 -- boutons de téléportation, sous la barre du drapeau
+local TRAVEL_HEIGHT = 30 -- boutons de téléportation (compacts), sous la barre du drapeau
 local REVENGE_HEIGHT = 46 -- bouton de Vengeance, sous les boutons de téléportation
 
 local Hud = {}
@@ -418,14 +418,14 @@ function Hud.init()
 	travelFrame = new("Frame", {
 		Name = "Travel",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(400, TRAVEL_HEIGHT),
+		Size = UDim2.fromOffset(260, TRAVEL_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, {
 		new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 10),
+			Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
@@ -433,11 +433,23 @@ function Hud.init()
 	for index, entry in { { key = "base", color = Theme.Accent }, { key = "shop", color = Color3.fromRGB(200, 80, 180) } } do
 		local button = Widgets.button(TRAVEL_TEXT[entry.key], entry.color, {
 			Name = "Travel_" .. entry.key,
-			Size = UDim2.new(0, 180, 1, 0),
+			Size = UDim2.new(0, 124, 1, 0),
 			LayoutOrder = index,
 			Parent = travelFrame,
 		})
-		Widgets.stroke(Theme.Text, 1.5, 0.6).Parent = button
+		Widgets.stroke(Theme.Text, 1, 0.6).Parent = button
+		-- texte plus petit et marges fines : boutons compacts
+		local constraint = button:FindFirstChildOfClass("UITextSizeConstraint")
+		if constraint then
+			constraint.MaxTextSize = 15
+		end
+		local padding = button:FindFirstChildOfClass("UIPadding")
+		if padding then
+			padding.PaddingTop = UDim.new(0, 5)
+			padding.PaddingBottom = UDim.new(0, 5)
+			padding.PaddingLeft = UDim.new(0, 6)
+			padding.PaddingRight = UDim.new(0, 6)
+		end
 		Widgets.onClick(button, function()
 			Net.get("Travel"):FireServer(entry.key)
 		end)
