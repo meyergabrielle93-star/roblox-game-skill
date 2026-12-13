@@ -90,6 +90,41 @@ local function cheapestPack(): number
 	return Research.packCost(Research.Packs[1], State.number("Rebirths"))
 end
 
+-- Niveau de la tour (-1 sous-sol, 0 rez-de-chaussée, 1-2 étages, 3 toit) d'une hauteur du monde.
+local function levelAt(plot: Model, y: number): number
+	local floor = plot.PrimaryPart
+	if not floor then
+		return 0
+	end
+	local relative = y - (floor.Position.Y + floor.Size.Y / 2)
+	if relative < -4 then
+		return -1
+	end
+	return math.clamp(math.floor((relative + 2) / Items.Layout.Tower.levelHeight), 0, Items.Layout.Tower.roofLevel)
+end
+
+-- Cible sur un autre niveau : la flèche montre d'abord le panneau de l'ascenseur de mon niveau.
+local function viaElevator(plot: Model?, root: BasePart?, targetPart: BasePart?): (BasePart?, boolean)
+	if not plot or not root or not targetPart or not targetPart:IsDescendantOf(plot) then
+		return targetPart, false
+	end
+	local here = levelAt(plot, root.Position.Y)
+	local there = levelAt(plot, targetPart.Position.Y)
+	if here == there then
+		return targetPart, false
+	end
+	local wanted = if there > here then "ElevatorUp" else "ElevatorDown"
+	for _, descendant in plot:GetDescendants() do
+		if descendant.Name == wanted and descendant:IsA("ProximityPrompt") and descendant:GetAttribute("Level") == here then
+			local panel = descendant.Parent
+			if panel and panel:IsA("BasePart") then
+				return panel, true
+			end
+		end
+	end
+	return targetPart, false
+end
+
 local function update()
 	local root = rootPart()
 	local targetPart: BasePart? = nil
@@ -142,6 +177,12 @@ local function update()
 		elseif State.get("CanRebirth") == true then
 			hint = "🚀 Ta fusée est prête : ouvre HYPERESPACE pour faire le saut !"
 		end
+	end
+
+	local viaLift
+	targetPart, viaLift = viaElevator(State.plot, root, targetPart)
+	if viaLift and hint then
+		hint ..= "  (prends l'ascenseur au fond de la base)"
 	end
 
 	local guideOn = State.setting("guide")

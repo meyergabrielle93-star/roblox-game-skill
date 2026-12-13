@@ -614,7 +614,19 @@ local function renderResearch()
 
 	local scientists = State.scientists()
 	local rate = State.number("ResearchRate")
-	section(researchContent, "Mon labo (" .. #scientists .. "/" .. Research.maxScientists .. ")  ·  " .. Research.speedText(rate) .. " PR/s", nextOrder())
+	local slots = math.max(Research.baseSlots, State.number("ResearchSlots"))
+	local mult = State.number("ResearchMult")
+	local working = math.min(#scientists, slots)
+	section(researchContent, "Mon labo · " .. working .. "/" .. slots .. " postes  ·  " .. Research.speedText(rate) .. " PR/s", nextOrder())
+	paragraph(
+		researchContent,
+		"Les scientifiques travaillent au sous-sol de la tour (ascenseur au fond de la base). "
+			.. "Seuls les " .. slots .. " plus rapides ont un poste : achète des postes de recherche pour faire travailler les autres."
+			.. (if mult > 1.001 then " Bonus des machines du sous-sol : ×" .. string.format("%.2f", mult) .. "." else "")
+			.. " Les avancées et les scientifiques sont conservés après un saut hyperespace.",
+		nextOrder(),
+		Theme.TextDim
+	)
 	if #scientists == 0 then
 		paragraph(
 			researchContent,
@@ -625,7 +637,7 @@ local function renderResearch()
 			Theme.Text
 		)
 	end
-	for _, scientist in scientists do
+	for index, scientist in scientists do
 		local kind = Research.ScientistById[scientist.kind]
 		if not kind then
 			continue
@@ -633,7 +645,7 @@ local function renderResearch()
 		local rarity = Research.RarityById[kind.rarity]
 		local line = row(researchContent, nextOrder(), 34)
 		Widgets.label({
-			Text = "👩‍🔬 " .. kind.name .. "  —  " .. rarity.name,
+			Text = (if index <= slots then "👩‍🔬 " else "💤 ") .. kind.name .. "  —  " .. rarity.name .. (if index <= slots then "" else " (sans poste)"),
 			Size = UDim2.new(0.7, 0, 1, -8),
 			Position = UDim2.fromOffset(10, 4),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -642,7 +654,7 @@ local function renderResearch()
 			Parent = line,
 		})
 		Widgets.label({
-			Text = Research.speedText(kind.speed) .. " PR/s",
+			Text = if index <= slots then Research.speedText(kind.speed) .. " PR/s" else "en attente",
 			Size = UDim2.new(0.26, 0, 1, -8),
 			Position = UDim2.new(0.72, 0, 0, 4),
 			TextXAlignment = Enum.TextXAlignment.Right,

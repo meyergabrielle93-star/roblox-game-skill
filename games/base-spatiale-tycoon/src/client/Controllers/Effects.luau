@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 local Sounds = require(Shared.Sounds)
 
+local PackOpening = require(script.Parent.PackOpening)
 local State = require(script.Parent.State)
 
 local player = Players.LocalPlayer
@@ -342,7 +343,7 @@ local function updateMusic()
 end
 
 function Effects.init()
-	Net.get("Effect").OnClientEvent:Connect(function(kind, a, b, c)
+	Net.get("Effect").OnClientEvent:Connect(function(kind, a, b, c, d)
 		if kind == "purchase" and typeof(a) == "string" and typeof(b) == "Vector3" then
 			local item = Items.ById[a]
 			Effects.playSound("Purchase", 0.6)
@@ -380,7 +381,12 @@ function Effects.init()
 		elseif kind == "flag" then
 			Effects.playSound("Flag", 0.7)
 		elseif kind == "scientist" and typeof(a) == "string" then
-			Effects.revealScientist(a, if typeof(b) == "string" then b else "", c == true)
+			if d == player.UserId then
+				-- j'ai ouvert le paquet : grande animation selon la rareté
+				PackOpening.play(a, c == true, Effects.playSound)
+			else
+				Effects.revealScientist(a, if typeof(b) == "string" then b else "", c == true)
+			end
 		elseif kind == "airdrop" and typeof(a) == "string" and typeof(b) == "number" then
 			Effects.airdrop(a, b, if typeof(c) == "Vector3" then c else nil)
 		elseif kind == "teleport" then

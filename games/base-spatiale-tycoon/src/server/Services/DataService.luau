@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local Items = require(ReplicatedStorage:WaitForChild("Shared").Items)
 local Research = require(ReplicatedStorage:WaitForChild("Shared").Research)
 local Themes = require(ReplicatedStorage:WaitForChild("Shared").Themes)
 local ProfileStore = require(ServerScriptService:WaitForChild("Server").Packages.ProfileStore)
@@ -91,6 +92,25 @@ function DataService.sanitizeBase(base: BaseData)
 	if type(base.owned) ~= "table" then
 		base.owned = {}
 	end
+	-- Anciennes sauvegardes : un objet acheté avant l'arrivée de nouveaux prérequis (ex. la fusée,
+	-- désormais sur le toit de la tour) apporte ces prérequis avec lui ; les objets disparus sont retirés.
+	local owned = {}
+	local function grant(id: string)
+		local item = Items.get(id)
+		if not item or owned[id] then
+			return
+		end
+		owned[id] = true
+		for _, required in item.requires do
+			grant(required)
+		end
+	end
+	for id, value in base.owned do
+		if value == true and type(id) == "string" then
+			grant(id)
+		end
+	end
+	base.owned = owned
 	if type(base.rebirths) ~= "number" then
 		base.rebirths = 0
 	end

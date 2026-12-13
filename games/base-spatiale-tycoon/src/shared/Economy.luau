@@ -193,6 +193,46 @@ function Economy.ownedCount(owned: Owned): number
 	return count
 end
 
+-- Postes de travail du labo : ceux offerts au départ + ceux achetés au sous-sol.
+function Economy.labSlots(owned: Owned): number
+	local slots = Research.baseSlots
+	for _, item in Items.List do
+		if item.kind == "labslot" and owned[item.id] then
+			slots += 1
+		end
+	end
+	return math.min(slots, Research.maxScientists)
+end
+
+-- Multiplicateur de la vitesse de recherche (machines du sous-sol).
+function Economy.researchMultiplier(owned: Owned): number
+	local mult = 1
+	for _, item in Items.List do
+		if item.kind == "research" and owned[item.id] then
+			mult *= item.researchMult or 1
+		end
+	end
+	return mult
+end
+
+-- Points de recherche par seconde d'une base.
+function Economy.researchRate(owned: Owned, scientists: { Research.Scientist }): number
+	return Research.rate(scientists, Economy.labSlots(owned), Economy.researchMultiplier(owned))
+end
+
+-- Le niveau `level` de la tour est-il construit ? (sous-sol et rez-de-chaussée : toujours)
+function Economy.levelBuilt(owned: Owned, level: number): boolean
+	if level <= 0 then
+		return true
+	end
+	for _, item in Items.List do
+		if item.kind == "floor" and item.level == level then
+			return owned[item.id] == true
+		end
+	end
+	return false
+end
+
 -- Nombre total de constructions, décorations non comprises.
 function Economy.buildingTotal(): number
 	local count = 0

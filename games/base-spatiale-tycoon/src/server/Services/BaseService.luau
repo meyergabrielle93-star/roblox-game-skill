@@ -28,6 +28,7 @@ local DefenseService = require(script.Parent.DefenseService)
 local WeaponService = require(script.Parent.WeaponService)
 local ResearchService = require(script.Parent.ResearchService)
 local ThemeService = require(script.Parent.ThemeService)
+local ElevatorService = require(script.Parent.ElevatorService)
 local Weapons = require(Shared.Weapons)
 local RateLimiter = require(script.Parent.RateLimiter)
 
@@ -262,6 +263,7 @@ function BaseService.mount(plot: any)
 	MeteorService.attach(plot)
 	DefenseService.attach(plot)
 	WeaponService.syncPlot(plot)
+	ElevatorService.refresh(plot)
 	ResearchService.publish(plot)
 end
 
@@ -276,6 +278,7 @@ function BaseService.unmount(plot: any)
 	plot.base = nil
 	BaseService.refreshPads(plot)
 	BaseService.refreshStats(plot)
+	ElevatorService.refresh(plot)
 	ResearchService.publish(plot)
 	ThemeService.apply(plot) -- terrain libre : thème Standard
 	plot.base = base
@@ -315,6 +318,10 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	ProductionService.refresh(plot)
 	DefenseService.refresh(plot)
 	WeaponService.syncPlot(plot)
+	ElevatorService.refresh(plot)
+	if item.kind == "labslot" or item.kind == "research" then
+		ResearchService.publish(plot) -- nouveau poste ou recherche plus rapide
+	end
 
 	effect(plot, "purchase", itemId, model:GetPivot().Position)
 	for _, weapon in Weapons.List do
@@ -402,7 +409,7 @@ function BaseService.rebirth(plot: any, player: Player)
 	base.credits = Config.StartingCredits
 	base.vault = 0
 	base.owned = {}
-	ResearchService.resetProgress(plot) -- les avancées sont à refaire, les scientifiques restent
+	-- les avancées et les scientifiques sont conservés : la recherche continue d'une partie à l'autre
 	for _, member in plot.members do
 		local profile = DataService.getProfile(member)
 		if profile then

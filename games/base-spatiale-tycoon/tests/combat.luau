@@ -304,6 +304,7 @@ local services = {
 		end,
 	},
 	RunService = { IsServer = function() return true end, Heartbeat = { Wait = function() return 0.1 end } },
+	ProximityPromptService = { PromptTriggered = (newSignal()) },
 	MarketplaceService = {
 		PromptGamePassPurchaseFinished = (newSignal()),
 		UserOwnsGamePassAsync = function()
@@ -394,6 +395,9 @@ local function check(condition: boolean, message: string)
 		print("  ÉCHEC : " .. message)
 	end
 end
+local function eq(actual, expected, message)
+	check(actual == expected, message .. " (obtenu " .. tostring(actual) .. ", attendu " .. tostring(expected) .. ")")
+end
 local function section(name: string)
 	print(name)
 end
@@ -412,6 +416,7 @@ local RaidService = load("server/Services/RaidService")
 local ArenaService = load("server/Services/ArenaService")
 local ResearchService = load("server/Services/ResearchService")
 local TravelService = load("server/Services/TravelService")
+local ElevatorService = load("server/Services/ElevatorService")
 local ThemeService = load("server/Services/ThemeService")
 local MonetizationService = load("server/Services/MonetizationService")
 local Monetization = load("shared/Monetization")
@@ -519,6 +524,7 @@ RaidService.init(plots, { BaseService = BaseService, PlotService = FakePlotServi
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
 ResearchService.init(plots, { BaseService = BaseService, WeaponService = WeaponService, PlotService = FakePlotService, notify = notify })
 TravelService.init({ PlotService = FakePlotService, notify = notify })
+ElevatorService.init(plots)
 ThemeService.init({ PlotService = FakePlotService, notify = notify })
 MonetizationService.init({
 	PlotService = FakePlotService,
@@ -885,6 +891,7 @@ for i = sentBefore + 1, #sent do
 	end
 end
 check(reveal ~= nil and reveal[3] == first.kind and reveal[5] == true, "carte de révélation « nouveau dans la collection »")
+check(reveal ~= nil and reveal[6] == bob.UserId, "l'animation d'ouverture est jouée chez celui qui a ouvert le paquet")
 check(plotB.base.research.current == "automation", "le labo choisit la première recherche")
 check(type(plotB.slot.model:GetAttribute("Scientists")) == "string", "liste des scientifiques répliquée")
 check(#plotB.slot.lab.scientists:GetChildren() == 1, "le scientifique apparaît dans le labo")
@@ -900,7 +907,30 @@ for _ = 1, 10 do
 	rollRemote(bob, "nobel")
 end
 check(#plotB.base.research.scientists == Research.maxScientists, "labo plafonné à " .. Research.maxScientists)
-check(#plotB.slot.lab.scientists:GetChildren() == Research.maxScientists, "6 scientifiques affichés")
+check(#plotB.slot.lab.scientists:GetChildren() == Research.maxScientists, Research.maxScientists .. " scientifiques affichés au sous-sol")
+eq(Economy.labSlots(plotB.base.owned), Research.baseSlots, "3 postes de recherche au départ")
+local working = 0
+for _, figure in plotB.slot.lab.scientists:GetChildren() do
+	local body = if figure:IsA("BasePart") then figure else figure:FindFirstChildWhichIsA("BasePart", true)
+	local here = plotB.slot.origin:PointToObjectSpace(body.CFrame.Position)
+	check(here.Y < 0, "les scientifiques travaillent au sous-sol")
+	for _, slot in Items.Layout.Lab.slots do
+		if math.abs(here.X - slot.x) < 2.5 and math.abs(here.Z - slot.z) < 3 then
+			working += 1
+			break
+		end
+	end
+end
+eq(working, Research.baseSlots, "seuls 3 scientifiques sont à un poste, les autres attendent")
+local rateBefore = Economy.researchRate(plotB.base.owned, plotB.base.research.scientists)
+plotB.base.owned.labslot_4 = true
+plotB.base.owned.supercomputer = true
+ResearchService.publish(plotB)
+check(Economy.researchRate(plotB.base.owned, plotB.base.research.scientists) > rateBefore * 1.5, "un poste de plus et le supercalculateur accélèrent la recherche")
+check((plotB.slot.model:GetAttribute("ResearchSlots") or 0) == 4, "nombre de postes répliqué")
+plotB.base.owned.labslot_4 = nil
+plotB.base.owned.supercomputer = nil
+ResearchService.publish(plotB)
 for _, scientist in plotB.base.research.scientists do
 	check(Research.speed(scientist) >= Research.ScientistById.victor.speed, "les Prix Nobel ont remplacé le Stagiaire")
 end
@@ -926,7 +956,7 @@ for _, child in bob.backpack:GetChildren() do
 	child:Destroy()
 end
 local remaining = Research.TechById.optics.cost - (plotB.base.research.progress.optics or 0)
-local seconds = math.ceil(remaining / Research.rate(plotB.base.research.scientists)) + 1
+local seconds = math.ceil(remaining / Economy.researchRate(plotB.base.owned, plotB.base.research.scientists)) + 1
 advance(seconds, 1)
 check(plotB.base.research.done.optics == true, "Optique laser terminée")
 local hasPistol = false
@@ -1070,9 +1100,6 @@ check(plotB.base.theme == "default", "thème invalide ignoré")
 
 -- 10. Pack de départ et largage ------------------------------------------------------------------------
 section("Pack de départ et largage")
-local function eq(actual, expected, message)
-	check(actual == expected, message .. " (obtenu " .. tostring(actual) .. ", attendu " .. tostring(expected) .. ")")
-end
 bob.profile.Data.cosmetics = { trail = false }
 bob.profile.Data.starterPackBought = false
 plotB.base.research = Research.newState()
@@ -1237,6 +1264,66 @@ CombatService.damage(bob, 500, { player = alice, label = "Matraque" })
 check(alice:GetAttribute("RevengeTarget") == nil, "Alice s'est vengée elle-même : plus de bouton")
 check(bob:GetAttribute("RevengeTarget") == "Alice", "Bob peut se venger à son tour")
 fresh(bob, bobPos)
+
+-- 11. Tour du QG : ascenseur et conservation des avancées ------------------------------------------
+section("Tour du QG")
+local function elevatorPrompt(plot, name: string, level: number)
+	for _, descendant in plot.slot.model:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") and descendant.Name == name and descendant:GetAttribute("Level") == level then
+			return descendant
+		end
+	end
+	return nil
+end
+local function localY(player): number
+	return plotB.slot.origin:PointToObjectSpace(player.Character.root.Position).Y
+end
+plotB.base.owned.floor_1 = nil
+ElevatorService.refresh(plotB)
+local upBasement = elevatorPrompt(plotB, "ElevatorUp", -1)
+local upGround = elevatorPrompt(plotB, "ElevatorUp", 0)
+local downGround = elevatorPrompt(plotB, "ElevatorDown", 0)
+check(upBasement ~= nil and upGround ~= nil and downGround ~= nil, "ascenseur au sous-sol et au rez-de-chaussée")
+check(elevatorPrompt(plotB, "ElevatorDown", -1) == nil, "pas de bouton « Descendre » au sous-sol")
+check(upBasement.Enabled and not upGround.Enabled, "« Monter » grisé tant que le 1er étage n'est pas construit")
+bob.Character = makeCharacter(local2world(plotB, 50, 100))
+clock += 1
+ElevatorService.use(bob, downGround)
+check(localY(bob) < -10, "« Descendre » emmène au sous-sol")
+clock += 1
+ElevatorService.use(bob, upGround)
+check(localY(bob) < -10, "pas de montée sans étage construit")
+clock += 1
+ElevatorService.use(bob, upBasement)
+check(math.abs(localY(bob) - 3.5) < 0.5, "« Monter » ramène au rez-de-chaussée")
+ElevatorService.use(bob, downGround)
+check(math.abs(localY(bob) - 3.5) < 0.5, "ascenseur limité : pas deux trajets dans la même seconde")
+plotB.base.owned.floor_1 = true
+ElevatorService.refresh(plotB)
+check(upGround.Enabled, "1er étage construit : « Monter » disponible")
+clock += 1
+ElevatorService.use(bob, upGround)
+check(math.abs(localY(bob) - (Items.Layout.Tower.levelHeight + 3.5)) < 0.5, "« Monter » emmène au 1er étage")
+check(ElevatorService.destination(plotB.base.owned, 1, true) == nil, "pas de 2e étage sans l'acheter")
+plotB.base.owned.floor_1 = nil
+ElevatorService.refresh(plotB)
+check(Items.ById.rocket.level == Items.Layout.Tower.roofLevel, "la fusée se construit sur le toit terrasse")
+check(Items.ById.lab == nil or Items.ById.lab.level == 0, "le labo reste au rez-de-chaussée")
+
+-- le saut hyperespace garde les avancées et les scientifiques
+plotB.base.research.done.optics = true
+plotB.base.research.progress.automation = 42
+local scientistsBefore = #plotB.base.research.scientists
+for _, item in Items.List do
+	plotB.base.owned[item.id] = true
+end
+plotB.busy = false
+BaseService.rebirth(plotB, bob)
+advance(15, 1)
+check(plotB.base.rebirths >= 1 and next(plotB.base.owned) == nil, "saut hyperespace : la base repart de zéro")
+check(plotB.base.research.done.optics == true, "saut hyperespace : les avancées sont conservées")
+check(plotB.base.research.progress.automation == 42, "saut hyperespace : la recherche en cours est conservée")
+eq(#plotB.base.research.scientists, scientistsBefore, "saut hyperespace : les scientifiques restent")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

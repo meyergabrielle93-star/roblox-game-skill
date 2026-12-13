@@ -9,7 +9,10 @@
 	    et plus le scientifique est rare, plus il est rapide.
 	  - Les PR font avancer la recherche en cours. Une avancée terminée débloque des armes,
 	    des défenses ou un bonus de revenus.
-	  - Le labo accueille au plus `maxScientists` scientifiques : on garde toujours les plus rapides.
+	  - Le labo (au sous-sol de la tour) accueille au plus `maxScientists` scientifiques : on garde
+	    toujours les plus rapides. Seuls ceux qui ont un poste de travail cherchent : `baseSlots` postes
+	    au départ, les autres s'achètent (objets "labslot" dans Items.luau).
+	  - Les avancées terminées sont CONSERVÉES après un saut hyperespace (comme les scientifiques).
 	  - Un pilleur vole une partie de la recherche en cours de la base pillée, qui s'ajoute
 	    à la recherche que SON équipe mène au moment du braquage.
 ]]
@@ -20,7 +23,8 @@ local Research = {}
 
 -- Réglages --------------------------------------------------------------------------------
 
-Research.maxScientists = 6
+Research.maxScientists = 8
+Research.baseSlots = 3 -- postes de travail au départ (les autres s'achètent au sous-sol)
 Research.dismissRefund = 0.25 -- un scientifique renvoyé (labo plein de meilleurs) rembourse 25 % du paquet
 Research.raidPercent = 0.25 -- part de la recherche en cours volée lors d'un pillage
 Research.raidMinimum = 20 -- en dessous de 20 PR, rien à voler
@@ -256,6 +260,12 @@ Research.Techs = {
 	},
 } :: { Tech }
 
+-- Les coûts ci-dessus sont multipliés par `costScale` (pour régler la durée de toute la recherche).
+Research.costScale = 12
+for _, tech in Research.Techs do
+	tech.cost = math.floor(tech.cost * Research.costScale)
+end
+
 Research.TechById = {} :: { [string]: Tech }
 for _, tech in Research.Techs do
 	Research.TechById[tech.id] = tech
@@ -403,13 +413,19 @@ function Research.rollAtLeast(pack: Pack, minRarity: string, roll: number): Scie
 	return odds[#odds].scientist
 end
 
--- Points de recherche produits par seconde par tout le labo.
-function Research.rate(scientists: { Scientist }): number
+-- Points de recherche produits par seconde par le labo : les `slots` scientifiques les plus rapides
+-- (ceux qui ont un poste de travail), multipliés par `multiplier` (supercalculateurs...).
+-- La liste est toujours triée du plus rapide au plus lent (voir addScientist).
+function Research.rate(scientists: { Scientist }, slots: number?, multiplier: number?): number
+	local limit = slots or Research.maxScientists
 	local total = 0
-	for _, scientist in scientists do
+	for index, scientist in scientists do
+		if index > limit then
+			break
+		end
 		total += Research.speed(scientist)
 	end
-	return total
+	return total * (multiplier or 1)
 end
 
 -- Vitesse en texte : "1,5" ou "16".

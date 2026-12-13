@@ -147,24 +147,48 @@ print("Plan des bases")
 local L = Items.Layout
 local halfX, halfZ = Config.PlotSize.x / 2, Config.PlotSize.z / 2
 
-type Rect = { name: string, x1: number, z1: number, x2: number, z2: number }
-local function rect(name: string, cx: number, cz: number, sx: number, sz: number): Rect
-	return { name = name, x1 = cx - sx / 2, z1 = cz - sz / 2, x2 = cx + sx / 2, z2 = cz + sz / 2 }
+-- `level` : -1 sous-sol, 0 sol (base + rez-de-chaussée de la tour), 1-2 étages, 3 toit
+type Rect = { name: string, x1: number, z1: number, x2: number, z2: number, level: number }
+local function rect(name: string, cx: number, cz: number, sx: number, sz: number, level: number?): Rect
+	return { name = name, x1 = cx - sx / 2, z1 = cz - sz / 2, x2 = cx + sx / 2, z2 = cz + sz / 2, level = level or 0 }
 end
 local function overlaps(a: Rect, b: Rect): boolean
-	return a.x1 < b.x2 and b.x1 < a.x2 and a.z1 < b.z2 and b.z1 < a.z2
+	return a.level == b.level and a.x1 < b.x2 and b.x1 < a.x2 and a.z1 < b.z2 and b.z1 < a.z2
+end
+local T = L.Tower
+local function insideTower(r: Rect): boolean
+	return r.x1 >= T.x1 + T.wall and r.x2 <= T.x2 - T.wall and r.z1 >= T.z1 + T.wall and r.z2 <= T.z2 - T.wall
 end
 local function insidePlot(r: Rect): boolean
-	return r.x1 >= -halfX and r.x2 <= halfX and r.z1 >= -halfZ and r.z2 <= halfZ
+	if r.level == 0 and r.x1 >= -halfX and r.x2 <= halfX and r.z1 >= -halfZ and r.z2 <= halfZ then
+		return true
+	end
+	return insideTower(r) -- dans la tour (tous les niveaux)
 end
 
 -- obstacles fixes et bâtiments
+local lab = L.Lab
 local structures: { Rect } = {
 	rect("Vault", L.Vault.x, L.Vault.z, L.Vault.size, L.Vault.size),
 	rect("portail:gauche", -14, L.Gate.z, 2.5, 2.5),
 	rect("portail:droite", 14, L.Gate.z, 2.5, 2.5),
-	rect("Labo", L.Lab.x, L.Lab.z, L.Lab.sx, L.Lab.sz),
+	rect("Labo:terminal", lab.terminal.x, lab.terminal.z, 3, 7, -1),
+	rect("Labo:banc", 26.6, 109, 1.6, 8.4, -1),
+	-- l'allée qui mène à la porte de la tour reste libre
+	rect("allée de la tour", T.door.x, 63, T.door.width, 34),
 }
+for index = 1, Research.baseSlots do
+	local pos = lab.slots[index]
+	table.insert(structures, rect("Labo:poste" .. index, pos.x, pos.z + 0.6, 3.2, 3.6, -1))
+end
+for _, pos in lab.waiting do
+	table.insert(structures, rect("Labo:attente", pos.x, pos.z, 1.6, 1.6, -1))
+end
+-- la cage d'ascenseur et son palier restent libres à tous les niveaux
+for level = -1, T.roofLevel do
+	table.insert(structures, rect("ascenseur", T.elevator.x, T.elevator.z, T.elevator.sx, T.elevator.sz, level))
+	table.insert(structures, rect("palier", T.landing.x, T.landing.z, T.landing.sx, T.landing.sz, level))
+end
 local function addLine(index: number)
 	local lz = L.Lines[index].z
 	local belt = L.Belt
@@ -174,15 +198,15 @@ end
 addLine(1)
 addLine(2)
 for _, item in Items.List do
-	if item.kind == "line" then
-		continue
+	if item.kind == "line" or item.kind == "floor" then
+		continue -- (un niveau de la tour, c'est le bâtiment lui-même)
 	end
 	if item.areas then
 		for index, area in item.areas do
 			table.insert(structures, rect(item.id .. ":" .. index, area.x, area.z, area.sx, area.sz))
 		end
 	else
-		table.insert(structures, rect(item.id, item.x, item.z, item.footprint.x, item.footprint.z))
+		table.insert(structures, rect(item.id, item.x, item.z, item.footprint.x, item.footprint.z, item.level))
 	end
 	if item.kind == "dropper" then
 		local lz = L.Lines[item.line].z
@@ -197,6 +221,8 @@ local allowedOverlap = {
 	["Vault|barrier_vault"] = true,
 	["barrier_gate|portail"] = true, -- les émetteurs sont contre les piliers du portail
 	["portail|barrier_gate"] = true,
+	["ascenseur|ascenseur"] = true,
+	["palier|palier"] = true,
 }
 local function isAllowed(a: Rect, b: Rect): boolean
 	local an, bn = string.split(a.name, ":")[1], string.split(b.name, ":")[1]
@@ -241,14 +267,14 @@ local function dependsOn(itemId: string, otherId: string): boolean
 end
 local padRects: { Rect } = {}
 for _, item in Items.List do
-	local pad = rect("bouton " .. item.id, item.padX, item.padZ, 5, 5)
+	local pad = rect("bouton " .. item.id, item.padX, item.padZ, 5, 5, item.padLevel)
 	check(insidePlot(pad), pad.name .. " hors de la base")
 	for _, s in structures do
 		check(not overlaps(pad, s), pad.name .. " est sous " .. s.name)
 	end
 	for _, other in padRects do
 		local otherId = string.sub(other.name, #"bouton " + 1)
-		if overlaps(rect("", item.padX, item.padZ, 5.5, 5.5), other) and not dependsOn(item.id, otherId) then
+		if overlaps(rect("", item.padX, item.padZ, 5.5, 5.5, item.padLevel), other) and not dependsOn(item.id, otherId) then
 			check(false, pad.name .. " touche " .. other.name)
 		end
 	end
@@ -262,7 +288,8 @@ end
 local walls = {
 	rect("mur avant gauche", -42, -halfZ, 56, 1),
 	rect("mur avant droit", 42, -halfZ, 56, 1),
-	rect("mur du fond", 0, halfZ, halfX * 2, 1),
+	rect("mur du fond", (-halfX + T.door.x - T.door.width / 2) / 2, halfZ, T.door.x - T.door.width / 2 + halfX, 1),
+	rect("mur du fond (droite)", (T.door.x + T.door.width / 2 + halfX) / 2, halfZ, halfX - T.door.x - T.door.width / 2, 1),
 	rect("mur gauche", -halfX, 0, 1, halfZ * 2),
 	rect("mur droit", halfX, 0, 1, halfZ * 2),
 }
@@ -294,7 +321,11 @@ end
 
 -- Carte : 5 bases en arc autour de l'Arène ------------------------------------------------------------------
 print("Carte")
-local plotRadius = math.sqrt(halfX ^ 2 + halfZ ^ 2) -- cercle qui englobe une base
+-- cercle qui englobe une base, tour du QG comprise (elle dépasse à l'arrière)
+local plotRadius = math.sqrt(halfX ^ 2 + halfZ ^ 2)
+for _, corner in { { T.x1, T.z2 }, { T.x2, T.z2 } } do
+	plotRadius = math.max(plotRadius, math.sqrt(corner[1] ^ 2 + corner[2] ^ 2))
+end
 local hx, hz = Config.hubCenter()
 local centers = {}
 for index = 1, Config.PlotCount do
@@ -306,11 +337,52 @@ for index = 1, Config.PlotCount do
 	local toHub = math.sqrt((x - hx) ^ 2 + (z - hz) ^ 2)
 	check(toHub > plotRadius + Config.HubRadius + 10, "base " .. index .. " trop près de la station")
 end
+-- emprise réelle d'une base (terrain + tour du QG) : rectangles orientés vers l'Arène
+local function footprint(center): { { { number } } }
+	local length = math.sqrt(center.x ^ 2 + center.z ^ 2)
+	local lx, lz = -center.x / length, -center.z / length -- regard : vers l'Arène (z local négatif)
+	local rx, rz = -lz, lx -- droite = regard × haut
+	local function corner(x: number, z: number): { number }
+		return { center.x + x * rx - z * lx, center.z + x * rz - z * lz }
+	end
+	local function box(x1: number, z1: number, x2: number, z2: number): { { number } }
+		return { corner(x1, z1), corner(x2, z1), corner(x2, z2), corner(x1, z2) }
+	end
+	return { box(-halfX, -halfZ, halfX, halfZ), box(T.x1, T.z1, T.x2, T.z2) }
+end
+-- distance minimale entre deux rectangles convexes (0 s'ils se touchent) : test des axes séparateurs
+local function gap(a: { { number } }, b: { { number } }): number
+	local best = 0
+	for _, poly in { a, b } do
+		for k = 1, 4 do
+			local p, q = poly[k], poly[k % 4 + 1]
+			local nx, nz = q[2] - p[2], p[1] - q[1]
+			local n = math.sqrt(nx * nx + nz * nz)
+			nx, nz = nx / n, nz / n
+			local function span(poly2)
+				local lo, hi = math.huge, -math.huge
+				for _, v in poly2 do
+					local d = v[1] * nx + v[2] * nz
+					lo, hi = math.min(lo, d), math.max(hi, d)
+				end
+				return lo, hi
+			end
+			local alo, ahi = span(a)
+			local blo, bhi = span(b)
+			best = math.max(best, blo - ahi, alo - bhi)
+		end
+	end
+	return best
+end
 for i = 1, #centers do
 	for j = i + 1, #centers do
-		local a, b = centers[i], centers[j]
-		local d = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
-		check(d > 2 * plotRadius + 10, "bases " .. i .. " et " .. j .. " trop proches")
+		local closest = math.huge
+		for _, ra in footprint(centers[i]) do
+			for _, rb in footprint(centers[j]) do
+				closest = math.min(closest, gap(ra, rb))
+			end
+		end
+		check(closest > 10, string.format("bases %d et %d trop proches (%.1f studs)", i, j, closest))
 	end
 end
 local hubDistance = math.sqrt(hx * hx + hz * hz)
@@ -522,7 +594,12 @@ while true do
 	end
 	credits -= nextItem.cost
 	owned[nextItem.id] = true
-	table.insert(timeline, { time = elapsed, income = Economy.incomePerSecond(ctx) })
+	table.insert(timeline, {
+		time = elapsed,
+		income = Economy.incomePerSecond(ctx),
+		slots = Economy.labSlots(owned),
+		researchMult = Economy.researchMultiplier(owned),
+	})
 	if steps > 100 then
 		check(false, "boucle infinie dans la simulation")
 		break
@@ -558,7 +635,7 @@ for _, tech in Research.Techs do
 end
 local points, t, k, researchDone = 0, 0, 1, nil
 local packTimes = {}
-while t < elapsed * 2 do
+while t < elapsed * 6 do
 	while k < #timeline and timeline[k + 1].time <= t do
 		k += 1
 	end
@@ -570,7 +647,7 @@ while t < elapsed * 2 do
 			packTimes[pack.id] = packTimes[pack.id] or t
 		end
 	end
-	points += Research.maxScientists * Research.expectedSpeed(best) * 10
+	points += timeline[k].slots * Research.expectedSpeed(best) * timeline[k].researchMult * 10
 	t += 10
 	if points >= totalPoints then
 		researchDone = t
@@ -584,7 +661,8 @@ for _, pack in Research.Packs do
 	print(string.format("    %s intéressant à partir de %.0f min", pack.name, (packTimes[pack.id] or -60) / 60))
 	check(packTimes[pack.id] ~= nil and packTimes[pack.id] < elapsed, pack.id .. " devient utile avant la fin de la base")
 end
-check(researchMinutes > minutes * 0.5 and researchMinutes < minutes * 1.2, "la recherche s'étale sur la partie")
+-- la recherche est conservée après un saut : elle dure environ deux à trois premières parties
+check(researchMinutes > minutes * 1.8 and researchMinutes < minutes * 3.5, "la recherche s'étale sur plusieurs parties")
 
 local solo = Economy.teamMultiplier(ctx)
 ctx.memberCount = 2

@@ -248,9 +248,11 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
 	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
 	local Items = serverLoad("shared/Items")
+	local Research = serverLoad("shared/Research")
 	local slots = WorldBuilder.build()
 	assert(#slots == 5, "5 bases attendues")
 	local decorParts = 0
+	local towerItems = 0
 	for _, item in Items.List do
 		local model = ModelLibrary.buildItem(slots[1].buildings, slots[1].origin, item, slots[1].color)
 		assert(model.PrimaryPart ~= nil, "pas de PrimaryPart pour " .. item.id)
@@ -260,7 +262,23 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			assert(model:FindFirstChild("HealthGui"), "tour sans barre de vie : " .. item.id)
 		elseif item.kind == "barrier" then
 			assert(model:FindFirstChild("Laser"), "barrière sans laser : " .. item.id)
-		elseif item.kind == "decor" then
+		end
+		-- les pièces de la tour restent entre leur plancher et le plafond de leur niveau
+		local T = Items.Layout.Tower
+		if item.level ~= 0 or item.z > T.z1 then
+			local floorY = Items.levelY(item.level)
+			local ceiling = if item.level == T.roofLevel then 80 elseif item.level < 0 then -T.basementY - 6 else T.levelHeight
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					local p = slots[1].origin:PointToObjectSpace(d.CFrame.Position)
+					local y = p.Y - floorY
+					assert(y > -0.6 and y < ceiling, string.format("%s : %s hors de son niveau (y=%.1f)", item.id, d.Name, y))
+					assert(p.X > T.x1 - 0.8 and p.X < T.x2 + 0.8 and p.Z > T.z1 - 0.8 and p.Z < T.z2 + 0.8, string.format("%s : %s hors de la tour (%.1f, %.1f)", item.id, d.Name, p.X, p.Z))
+				end
+			end
+			towerItems += 1
+		end
+		if item.kind == "decor" then
 			-- la décoration reste dans son emprise, et les tirs la traversent
 			local areas = item.areas or { { x = item.x, z = item.z, sx = item.footprint.x, sz = item.footprint.z } }
 			local count = 0
@@ -295,6 +313,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local platform = shop.model:FindFirstChild("Platform")
 	assert(math.abs(platform.CFrame.Position.X - sx) < 0.01 and math.abs(platform.CFrame.Position.Z - sz) < 0.01, "boutique mal placée")
 	print("      " .. decorParts .. " pièces de décoration vérifiées (emprise, tirs)")
+	print("      " .. towerItems .. " pièces de la tour vérifiées (niveau, emprise)")
 	local arena = WorldBuilder.arena
 	assert(arena and arena.model.Parent and arena.flag and arena.captureRing, "Arène incomplète")
 	assert(arena.model:GetAttribute("OwnerPlotId") == 0, "drapeau libre au départ")
@@ -305,7 +324,24 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			local wall = static:FindFirstChild(name)
 			assert(wall and wall.CanQuery == false, "mur manquant : " .. name)
 		end
-		assert(#slot.lab.slots == 6 and slot.lab.prompt.Parent and slot.lab.screen, "centre de recherche incomplet")
+		assert(#slot.lab.slots == Research.maxScientists and slot.lab.prompt.Parent and slot.lab.screen, "centre de recherche incomplet")
+		assert(#slot.lab.waiting >= Research.maxScientists - Research.baseSlots, "pas assez de places d'attente au sous-sol")
+		local labY = slot.origin:PointToObjectSpace(slot.lab.slots[1].Position).Y
+		assert(labY < -10, "les postes de recherche doivent être au sous-sol")
+		assert(static:FindFirstChild("WallBackRight"), "mur arrière droit manquant")
+		local tower = static:FindFirstChild("Tower")
+		assert(tower and tower:FindFirstChild("TowerFloor") and tower:FindFirstChild("BasementFloor"), "tour du QG incomplète")
+		local elevator = { up = 0, down = 0 }
+		for _, d in tower:GetDescendants() do
+			if d:IsA("ProximityPrompt") then
+				if d.Name == "ElevatorUp" then
+					elevator.up += 1
+				elseif d.Name == "ElevatorDown" then
+					elevator.down += 1
+				end
+			end
+		end
+		assert(elevator.up == 2 and elevator.down == 1, "ascenseur du sous-sol et du rez-de-chaussée")
 		-- l'entrée de chaque base regarde vers l'Arène
 		local toCenter = (-slot.origin.Position).Unit
 		assert(slot.origin.LookVector:Dot(toCenter) > 0.99, "base " .. slot.id .. " mal orientée")
@@ -637,6 +673,61 @@ step("carte de recrutement d'un scientifique", function()
 	Effects.revealScientist("axel", "Testeur", false)
 	Effects.revealScientist("omega", "", true)
 	Effects.revealScientist("inconnu", "Testeur", true)
+end)
+
+step("animation d'ouverture des paquets (une par rareté)", function()
+	local PackOpening = clientLoad("client/Controllers/PackOpening")
+	local Research = clientLoad("shared/Research")
+	local sounds = {}
+	local function play(name)
+		table.insert(sounds, name)
+	end
+	for _, rarity in Research.Rarities do
+		local style = PackOpening.Styles[rarity.id]
+		assert(style, "pas de mise en scène pour la rareté " .. rarity.id)
+		local kind
+		for _, scientist in Research.Scientists do
+			if scientist.rarity == rarity.id then
+				kind = scientist
+				break
+			end
+		end
+		-- animation complète
+		table.clear(sounds)
+		local scene = PackOpening.build(wrap(playerGui), kind.id, true, play)
+		assert(scene, "scène non construite : " .. kind.id)
+		local gui = playerGui:FindFirstChild("PackOpening")
+		assert(gui and gui.DisplayOrder >= 50, "écran d'ouverture absent")
+		assert(#scene.rays:GetChildren() == style.rays, rarity.id .. " : nombre de rayons")
+		PackOpening.run(scene)
+		assert(scene.revealed and scene.cardFace.Visible and not scene.cardBack.Visible, rarity.id .. " : carte retournée")
+		assert(scene.newBadge and scene.newBadge.Visible, rarity.id .. " : badge « nouveau »")
+		assert(scene.banner.TextTransparency == (if style.banner then 0 else 1), rarity.id .. " : bannière de rareté")
+		assert(scene.raysSpinning == (style.rays > 0), rarity.id .. " : rayons")
+		assert((scene.shine ~= nil) == style.shimmer, rarity.id .. " : reflet sur la carte")
+		assert(table.find(sounds, "PackOpen"), rarity.id .. " : son de déchirure")
+		local effects = #scene.effects:GetChildren()
+		assert(effects >= style.sparkles + style.confetti + style.stars, rarity.id .. " : effets manquants")
+		assert(scene.closed, rarity.id .. " : fermeture automatique")
+		gui:Destroy()
+		-- animation passée d'un clic
+		scene = PackOpening.build(wrap(playerGui), kind.id, false, play)
+		scene.skipped = true
+		PackOpening.run(scene)
+		assert(scene.revealed and scene.cardFace.Visible and scene.newBadge == nil, rarity.id .. " : passer l'animation montre la carte")
+		assert(#scene.effects:GetChildren() == 0, rarity.id .. " : effets retirés après avoir passé")
+		playerGui:FindFirstChild("PackOpening"):Destroy()
+	end
+	-- les styles montent en intensité avec la rareté
+	local previous
+	for _, rarity in Research.Rarities do
+		local style = PackOpening.Styles[rarity.id]
+		if previous then
+			assert(style.shake > previous.shake and style.hold > previous.hold and style.sparkles >= previous.sparkles, rarity.id .. " : moins spectaculaire que la rareté d'avant")
+		end
+		previous = style
+	end
+	assert(PackOpening.build(wrap(playerGui), "inconnu", false) == nil, "scientifique inconnu ignoré")
 end)
 
 -- la boutique avec de faux identifiants de produits

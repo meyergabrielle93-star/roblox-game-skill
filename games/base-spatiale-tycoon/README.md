@@ -12,17 +12,18 @@ sur un sol lunaire en gravité réduite.
 | | |
 |---|---|
 | **Boucle** | Les foreuses font tomber des cristaux sur un tapis roulant → les scanners multiplient leur valeur → la raffinerie les transforme en crédits → les crédits s'accumulent dans le **coffre-fort** → on va le vider (`E`) pour acheter de nouvelles constructions. |
-| **Contenu** | 29 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 6 bâtiments à revenus passifs, 2 bâtiments multiplicateurs, **2 barrières laser, 4 tours de contrôle**, et la fusée. |
+| **Contenu** | 52 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 17 bâtiments à revenus passifs, 4 bâtiments multiplicateurs, **2 barrières laser, 4 tours de contrôle**, les étages de la tour, les postes et machines du labo, et la fusée. |
+| **Tour du QG** | Au fond de chaque base, une tour à **5 niveaux** reliés par un **ascenseur** (`E` monter, `F` descendre) : **sous-sol** où travaillent les scientifiques, **rez-de-chaussée**, **1er et 2e étages** à acheter (4 salles chacun : bureaux, dortoirs, banque spatiale…), et un **toit terrasse** où se construisent la **fusée de la renaissance** et un radar. La flèche guide passe par l'ascenseur quand le prochain achat est à un autre niveau. |
 | **Décorations** | **31 décorations** pas chères (environ 11 % du prix total des bâtiments), réparties en **8 chantiers** qui se construisent étape par étape sur un seul bouton : poste de garde (dalle → murs → fenêtres → toit → enseigne), navette, **remparts avec baies vitrées** tout autour de la base, jardin avec fontaine, statue, observatoire, hangar à drones, phare et hologramme. Elles ne rapportent rien et ne changent pas le combat (les tirs les traversent) : elles donnent quelque chose à acheter entre deux gros bâtiments. |
 | **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition** et la **boutique de scientifiques** sont des **zones sûres**. |
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
-| **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **Centre de recherche** de la base (touche `R` ou menu 🔬 *Recherche*). Les **avancées scientifiques** débloquent les armes, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
+| **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
-| **Durée** | ~1 h 45 pour finir une première base en solo, décorations comprises (~1 h 30 sans), ~1 h 25 en duo (sans game pass ni drapeau). Toutes les avancées : ~1 h 30 aussi, en suivant les paquets. |
+| **Durée** | ~1 h 40 pour finir une première base en solo (tour et décorations comprises), sans game pass ni drapeau ; plus rapide en duo. Toutes les avancées : ~3 h 25 (elles sont **conservées** après un saut hyperespace). |
 
 ### Scientifiques et avancées
 
@@ -49,10 +50,15 @@ Les nombres sont des **points de recherche par seconde** (PR/s).
   Les scientifiques pas encore obtenus apparaissent en « ??? ».
 - Rythme d'une première partie : Stagiaire dès le début, Laboratoire vers 6 min, Ingénieur vers 30 min,
   Prix Nobel vers 1 h, Galactique vers 1 h 20.
-- Le labo de la base accueille **6 scientifiques** : un nouveau prend la place du plus lent. S'il est plus lent que tous les autres,
+- Le labo garde **8 scientifiques** : un nouveau prend la place du plus lent. S'il est plus lent que tous les autres,
   il repart et 25 % du paquet sont remboursés. La collection, elle, garde tous ceux qu'on a obtenus.
+- **Seuls ceux qui ont un poste travaillent** : 3 postes au départ, 5 autres à acheter au sous-sol (« Poste de recherche n°4 » à n°8).
+  Les autres attendent près du terminal. Le **Supercalculateur** (×1,25) et l'**Ordinateur quantique** (×1,5) accélèrent toute la recherche.
+- Animation d'ouverture, par rareté : **Commun** court et sobre ; **Rare** onde bleue et étincelles ; **Épique** rayons violets
+  tournants et bannière ; **Légendaire** flash doré, confettis et reflet sur la carte ; **Mythique** long suspense, écran qui tremble,
+  rayons et ondes arc-en-ciel, pluie d'étoiles. Un toucher passe l'animation. Les coéquipiers voient une petite carte.
 - La recherche en cours se choisit dans le menu. Si aucune n'est choisie, le labo lance la moins chère disponible.
-- **Saut hyperespace** : les avancées sont à refaire, mais les scientifiques et la collection restent.
+- **Saut hyperespace** : les avancées, la recherche en cours, les scientifiques et la collection sont **conservés**.
 - **Vol de science** : un pillage emporte aussi 25 % de la recherche en cours de la base pillée.
   Une fois le butin ramené, ces points s'ajoutent à l'avancée que l'équipe du pilleur recherchait **au moment du braquage**.
   Si le pilleur est éliminé en route, la science retourne à la base pillée.
@@ -188,6 +194,8 @@ Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de
 
 ![Plan d'une base](docs/plan-base.svg)
 
+![Plan de la tour du QG](docs/plan-tour.svg)
+
 ### Écran de chargement
 
 Il remplace celui de Roblox dès les premières secondes : fond étoilé, planète rouge, titre, barre qui suit
@@ -212,7 +220,7 @@ src/
 ├── first/                   → ReplicatedFirst : écran de chargement (lancé avant tout le reste)
 ├── shared/                  → ReplicatedStorage.Shared (serveur + client)
 │   ├── Config.luau          réglages généraux
-│   ├── Items.luau           catalogue des 29 constructions (dont défenses), des 31 décorations + plan de la base
+│   ├── Items.luau           catalogue des 52 constructions (dont défenses et tour), des 31 décorations + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
 │   ├── Themes.luau          thèmes de base (game passes décoratifs)
@@ -229,6 +237,8 @@ src/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
+│       ├── TowerModels      tour du QG : étages, salles, sous-sol, toit terrasse
+│       ├── ElevatorService  ascenseur de la tour
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
 │       ├── BaseService      achats, crédits, coffre, saut hyperespace
@@ -249,7 +259,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, ChatTags, Weapons, SkyController (ciel animé)
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ChatTags, Weapons, SkyController (ciel animé)
     └── UI/                  Theme, Widgets
 ```
 
@@ -270,7 +280,7 @@ rojo serve                                                          # synchro en
 lune run tests/run.luau                                             # tests de l'économie et du plan
 lune run tests/smoke.luau                                           # génère le monde + toute l'interface avec les vraies classes Roblox
 lune run tests/combat.luau                                          # simule coffre, pillage, drapeau, tours, armes et recherche côté serveur
-lune run tools/plan.luau                                            # régénérer docs/plan-base.svg et docs/plan-carte.svg
+lune run tools/plan.luau                                            # régénérer docs/plan-base.svg, docs/plan-tour.svg et docs/plan-carte.svg
 ```
 
 ⚠️ Si tu modifies les scripts directement dans Studio, ces changements ne sont pas reportés dans `src/`.
@@ -279,13 +289,13 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 7 700+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+- ✅ 14 000+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (200+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (230+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,
-  drapeau, barrières, tours, armes, cadence de tir, recrutement, recherche et vol de science.
+  drapeau, barrières, tours, armes, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

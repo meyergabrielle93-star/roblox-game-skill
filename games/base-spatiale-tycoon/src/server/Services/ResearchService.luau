@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
@@ -68,7 +69,9 @@ local function publishProgress(plot: any)
 	local state = base.research
 	model:SetAttribute("ResearchCurrent", state.current or "")
 	model:SetAttribute("ResearchProgress", math.floor(if state.current then state.progress[state.current] or 0 else 0))
-	model:SetAttribute("ResearchRate", Research.rate(state.scientists))
+	model:SetAttribute("ResearchRate", Economy.researchRate(base.owned, state.scientists))
+	model:SetAttribute("ResearchSlots", Economy.labSlots(base.owned))
+	model:SetAttribute("ResearchMult", Economy.researchMultiplier(base.owned))
 
 	local screen = plot.slot.lab.screen
 	local tech = state.current and Research.TechById[state.current]
@@ -92,8 +95,10 @@ local function rebuildScientists(plot: any)
 	if not base then
 		return
 	end
+	-- les plus rapides travaillent à leur poste ; ceux sans poste attendent près du terminal
+	local slots = Economy.labSlots(base.owned)
 	for index, scientist in base.research.scientists do
-		local slot = lab.slots[index]
+		local slot = if index <= slots then lab.slots[index] else lab.waiting[index - slots]
 		local kind = Research.ScientistById[scientist.kind]
 		if not slot then
 			break
@@ -215,17 +220,6 @@ function ResearchService.currentTech(plot: any): string?
 	return base and base.research.current or nil
 end
 
--- Remet la recherche à zéro (saut hyperespace) : les scientifiques restent.
-function ResearchService.resetProgress(plot: any)
-	local base = plot.base
-	if not base then
-		return
-	end
-	base.research.done = {}
-	base.research.progress = {}
-	base.research.current = nil
-end
-
 -- Actions des joueurs ------------------------------------------------------------------------
 
 local function memberPlot(player: Player): any?
@@ -296,7 +290,7 @@ function ResearchService.recruit(plot: any, player: Player, kind: Research.Scien
 	end
 
 	local rarity = Research.RarityById[kind.rarity]
-	BaseService.effect(plot, "scientist", kind.id, player.DisplayName, isNew)
+	BaseService.effect(plot, "scientist", kind.id, player.DisplayName, isNew, player.UserId)
 	local speedText = Research.speedText(kind.speed) .. " PR/s"
 	for _, member in plot.members do
 		if kept then
@@ -343,7 +337,7 @@ local function step(dt: number)
 			continue
 		end
 		local state = base.research
-		local rate = Research.rate(state.scientists)
+		local rate = Economy.researchRate(base.owned, state.scientists)
 		if rate <= 0 then
 			continue
 		end

@@ -17,6 +17,7 @@ return {
 	Alarm = "", -- coffre en train d'être pillé
 	Zap = "", -- touché par une barrière laser
 	Flag = "rbxasset://sounds/electronicpingshort.wav", -- drapeau capturé
+	PackOpen = "rbxasset://sounds/electronicpingshort.wav", -- un paquet de scientifiques se déchire
 	RareScientist = "rbxasset://sounds/electronicpingshort.wav", -- scientifique Épique ou mieux
 	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
 	Teleport = "rbxasset://sounds/electronicpingshort.wav", -- boutons « Ma base » / « Boutique »

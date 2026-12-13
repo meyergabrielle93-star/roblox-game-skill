@@ -13,7 +13,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Research = require(Shared.Research)
 local DecorModels = require(script.Parent.DecorModels)
+local TowerModels = require(script.Parent.TowerModels)
 
 local ModelLibrary = {}
 
@@ -859,44 +861,33 @@ export type Lab = {
 	screen: TextLabel,
 	prompt: ProximityPrompt,
 	scientists: Folder,
-	slots: { CFrame }, -- emplacements des scientifiques (au sol)
+	slots: { CFrame }, -- emplacements des scientifiques à leur poste (au sol)
+	waiting: { CFrame }, -- scientifiques sans poste
 }
 
--- Terminal face à l'entrée (-Z) et deux rangées de postes de travail derrière.
+-- Centre de recherche, au sous-sol de la tour : terminal tourné vers l'ascenseur (+X),
+-- 8 places de scientifiques (les 3 premiers postes sont fournis, les autres s'achètent).
 function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: Color3): Lab
 	local l = Layout.Lab
+	local lo = o * CFrame.new(0, Items.levelY(l.level), 0) -- repère du sous-sol
 	local model = newModel("ResearchLab")
-	local floor = part(model, {
-		Name = "Base",
-		Size = Vector3.new(l.sx, 0.6, l.sz),
-		CFrame = o * CFrame.new(l.x, 0.3, l.z),
-		Color = Color3.fromRGB(225, 230, 240),
-		Material = Enum.Material.SmoothPlastic,
-	})
-	model.PrimaryPart = floor
-	part(model, {
-		Size = Vector3.new(l.sx + 0.4, 0.3, l.sz + 0.4),
-		CFrame = o * CFrame.new(l.x, 0.15, l.z),
-		Color = plotColor,
-		Material = Enum.Material.Neon,
-	})
-	-- terminal de recrutement (à l'avant)
-	local terminalZ = l.z - l.sz / 2 + 2
-	part(model, {
+	local t = l.terminal
+	local desk = part(model, {
 		Name = "Desk",
-		Size = Vector3.new(6, 3, 2),
-		CFrame = o * CFrame.new(l.x, 2.1, terminalZ),
+		Size = Vector3.new(2, 3, 6),
+		CFrame = lo * CFrame.new(t.x, 1.5, t.z),
 		Color = DARK,
 		Material = Enum.Material.Metal,
 	})
+	model.PrimaryPart = desk
+	-- l'écran regarde +X local (vers l'ascenseur) : rotation de -90° autour de Y
 	local screenPart = part(model, {
 		Name = "Screen",
 		Size = Vector3.new(7, 4, 0.4),
-		CFrame = o * CFrame.new(l.x, 5.8, terminalZ + 0.4) * CFrame.Angles(math.rad(-12), 0, 0),
+		CFrame = lo * CFrame.new(t.x - 0.4, 5.4, t.z) * CFrame.Angles(0, -math.pi / 2, 0) * CFrame.Angles(math.rad(-12), 0, 0),
 		Color = Color3.fromRGB(15, 25, 45),
 		Material = Enum.Material.Glass,
 	})
-	-- l'écran est tourné vers l'entrée : face arrière du repère lookAt de la base (-Z local = Front)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -912,7 +903,7 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 	screen.TextColor3 = Color3.fromRGB(120, 230, 255)
 	screen.Text = "CENTRE DE RECHERCHE"
 	screen.Parent = gui
-	local holo = ball(model, o * CFrame.new(l.x, 9.2, terminalZ), 1.6, {
+	local holo = ball(model, lo * CFrame.new(t.x, 8.6, t.z), 1.6, {
 		Name = "Holo",
 		Color = Color3.fromRGB(120, 230, 255),
 		Material = Enum.Material.Neon,
@@ -920,6 +911,13 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 		CanCollide = false,
 	})
 	light(holo, Color3.fromRGB(120, 230, 255), 14, 1.5)
+	-- bandeau de la couleur de la base
+	part(model, {
+		Size = Vector3.new(2.2, 0.3, 6.2),
+		CFrame = lo * CFrame.new(t.x, 3.15, t.z),
+		Color = plotColor,
+		Material = Enum.Material.Metal,
+	})
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "LabPrompt"
@@ -931,27 +929,26 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = screenPart
 
-	-- 6 postes de travail : 2 colonnes x 3 rangées
+	-- postes fournis (les suivants sont des objets "labslot" achetés)
 	local slots = {}
-	for row = 0, 2 do
-		for _, dx in { -3, 3 } do
-			local z = terminalZ + 6 + row * 5.5
-			local desk = part(model, {
-				Size = Vector3.new(2.6, 2.4, 1.2),
-				CFrame = o * CFrame.new(l.x + dx, 1.8, z + 1.4),
-				Color = LIGHT,
-			})
-			desk.Name = "Workstation"
-			part(model, {
-				Size = Vector3.new(2, 1.2, 0.2),
-				CFrame = o * CFrame.new(l.x + dx, 3.6, z + 1.6),
-				Color = Color3.fromRGB(80, 200, 255),
-				Material = Enum.Material.Neon,
-			})
-			-- le scientifique regarde son écran (+Z local)
-			table.insert(slots, o * CFrame.new(l.x + dx, 0.6, z) * CFrame.Angles(0, math.pi, 0))
+	for index, pos in l.slots do
+		if index <= Research.baseSlots then
+			TowerModels.workstation(model, lo, pos, plotColor)
 		end
+		-- le scientifique regarde son écran (+Z local)
+		table.insert(slots, lo * CFrame.new(pos.x, 0, pos.z) * CFrame.Angles(0, math.pi, 0))
 	end
+	local waiting = {}
+	for _, pos in l.waiting do
+		table.insert(waiting, lo * CFrame.new(pos.x, 0, pos.z) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	-- banc d'attente
+	part(model, {
+		Size = Vector3.new(1.2, 0.4, 8),
+		CFrame = lo * CFrame.new(26.6, 1, 109),
+		Color = Color3.fromRGB(150, 155, 165),
+		Material = Enum.Material.Metal,
+	})
 
 	local scientists = Instance.new("Folder")
 	scientists.Name = "Scientists"
@@ -959,7 +956,7 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 
 	ModelLibrary.calmNeon(model)
 	model.Parent = parent
-	return { model = model, screen = screen, prompt = prompt, scientists = scientists, slots = slots }
+	return { model = model, screen = screen, prompt = prompt, scientists = scientists, slots = slots, waiting = waiting }
 end
 
 -- Un scientifique : petite silhouette en blouse, auréole de la couleur de sa rareté.
@@ -1036,6 +1033,18 @@ function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3
 	return model
 end
 
+TowerModels.setHelpers({ part = part, vcyl = vcyl, ball = ball })
+
+-- Coque de la tour du QG (sous-sol + rez-de-chaussée), toujours présente.
+function ModelLibrary.buildTowerShell(parent: Instance, o: CFrame, plotColor: Color3): Model
+	local model = newModel("Tower")
+	TowerModels.buildShell(model, o, plotColor)
+	model.PrimaryPart = model:FindFirstChild("TowerFloor") :: BasePart?
+	ModelLibrary.calmNeon(model)
+	model.Parent = parent
+	return model
+end
+
 -- Décorations : modèles dans DecorModels.luau
 function recipes.decor(model, o, item, plotColor)
 	DecorModels.build(model, o, item, plotColor, { part = part, vcyl = vcyl, ball = ball })
@@ -1058,7 +1067,7 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	if template then
 		model = template:Clone()
 		model.Name = item.id
-		model:PivotTo(o * CFrame.new(item.x, 0, item.z))
+		model:PivotTo(o * CFrame.new(item.x, Items.levelY(item.level), item.z))
 		for _, descendant in model:GetDescendants() do
 			if descendant:IsA("BasePart") then
 				descendant.Anchored = true
@@ -1066,9 +1075,13 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 		end
 	else
 		model = newModel(item.id)
+		-- objets de la tour : repère monté à la hauteur de leur niveau
+		local levelO = o * CFrame.new(0, Items.levelY(item.level), 0)
 		local recipe = if item.kind == "decor" then recipes.decor else recipes[item.id] or recipes[item.kind]
-		if recipe then
-			recipe(model, o, item, plotColor)
+		if TowerModels.has(item.id) or item.kind == "labslot" then
+			TowerModels.build(model, levelO, item, plotColor)
+		elseif recipe then
+			recipe(model, levelO, item, plotColor)
 		else
 			warn("[ModelLibrary] Pas de recette pour " .. item.id)
 			part(model, {

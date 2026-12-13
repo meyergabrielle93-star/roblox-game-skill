@@ -464,10 +464,10 @@ local function rampartRecipe(segmentNames: { string })
 end
 recipes.rampart_left = rampartRecipe({ "left" })
 recipes.rampart_right = rampartRecipe({ "right" })
-recipes.rampart_back = rampartRecipe({ "back" })
+recipes.rampart_back = rampartRecipe({ "back", "backRight" })
 recipes.rampart_front = rampartRecipe({ "frontLeft", "frontRight" })
 
-local ALL_SEGMENTS = { "left", "right", "back", "frontLeft", "frontRight" }
+local ALL_SEGMENTS = { "left", "right", "back", "backRight", "frontLeft", "frontRight" }
 
 function recipes.rampart_windows(model, o, _accent)
 	local w = RAMPART_WINDOW

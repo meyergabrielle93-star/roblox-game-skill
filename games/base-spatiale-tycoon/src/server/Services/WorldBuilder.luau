@@ -345,8 +345,14 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		if math.rad(angularGap) * position.Magnitude < 9 + margin then
 			return false
 		end
+		local tower = Items.Layout.Tower
 		for _, center in plotCenters do
 			if (position - center).Magnitude < 112 + margin then
+				return false
+			end
+			-- la tour du QG dépasse derrière la base
+			local rel = CFrame.lookAt(center, Vector3.new(0, center.Y, 0)):PointToObjectSpace(position)
+			if rel.X > tower.x1 - margin - 4 and rel.X < tower.x2 + margin + 4 and rel.Z > tower.z1 - margin - 4 and rel.Z < tower.z2 + margin + 4 then
 				return false
 			end
 		end
@@ -842,7 +848,7 @@ end
 -- Bases ---------------------------------------------------------------------------------
 
 local function createPad(parent: Instance, o: CFrame, item: Items.Item): BasePart
-	local pad = vcyl(parent, o * CFrame.new(item.padX, 0.25, item.padZ), 0.5, 5, {
+	local pad = vcyl(parent, o * CFrame.new(item.padX, Items.levelY(item.padLevel) + 0.25, item.padZ), 0.5, 5, {
 		Name = item.id,
 		Color = WorldBuilder.FreeColor,
 		Material = Enum.Material.SmoothPlastic,
@@ -1036,7 +1042,11 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	local frontLen = half.x - gateHalf
 	wall("WallFrontLeft", -(gateHalf + frontLen / 2), -half.z, frontLen, 1)
 	wall("WallFrontRight", gateHalf + frontLen / 2, -half.z, frontLen, 1)
-	wall("WallBack", 0, half.z, Config.PlotSize.x, 1)
+	-- mur du fond : ouvert devant la porte de la tour du QG
+	local door = Items.Layout.Tower.door
+	local doorLeft, doorRight = door.x - door.width / 2, door.x + door.width / 2
+	wall("WallBack", (-half.x + doorLeft) / 2, half.z, doorLeft + half.x, 1)
+	wall("WallBackRight", (doorRight + half.x) / 2, half.z, half.x - doorRight, 1)
 	wall("WallLeft", -half.x, 0, 1, Config.PlotSize.z)
 	wall("WallRight", half.x, 0, 1, Config.PlotSize.z)
 
@@ -1093,6 +1103,9 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 
 	-- Centre de recherche : on y recrute des scientifiques
 	local lab = ModelLibrary.buildResearchLab(static, o, color)
+
+	-- Tour du QG (rez-de-chaussée + sous-sol) : les étages s'achètent
+	ModelLibrary.buildTowerShell(static, o, color)
 
 	-- Boutons d'achat
 	local pads = {}

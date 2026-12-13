@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Items = require(Shared.Items)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
 local Research = require(Shared.Research)
@@ -123,7 +124,7 @@ end
 
 local function isInsidePlot(plot: any, position: Vector3): boolean
 	local rel = plot.slot.origin:PointToObjectSpace(position)
-	return math.abs(rel.X) <= Config.PlotSize.x / 2 and math.abs(rel.Z) <= Config.PlotSize.z / 2
+	return Items.isInsideBase(rel.X, rel.Z) -- la tour du QG fait partie de la base
 end
 
 local function deposit(player: Player, plot: any, carrier: Carrier)
