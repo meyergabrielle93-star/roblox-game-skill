@@ -46,6 +46,8 @@ export type Item = {
 	health: number?,
 	zone: { x: number, z: number, sx: number, sz: number, height: number }?,
 	tech: string?, -- avancée scientifique nécessaire (voir Research.luau)
+	group: string?, -- décorations : chantier auquel appartient l'étape
+	areas: { { x: number, z: number, sx: number, sz: number } }?, -- emprises en plus de `footprint`
 }
 
 local Items = {}
@@ -78,6 +80,26 @@ Items.Layout = {
 	Vault = { x = 58, z = 32, size = 10 },
 	-- Centre de recherche (toujours présent) : terminal de recrutement + 6 places de scientifiques.
 	Lab = { x = -62.5, z = 64, sx = 12, sz = 24 },
+	-- Chantiers de décoration : emprise (x, z, sx, sz) et bouton d'achat commun (padX, padZ).
+	Decor = {
+		guard = { x = 29, z = -71, sx = 14, sz = 10, padX = 29, padZ = -61 }, -- poste de garde
+		shuttle = { x = -33, z = -71, sx = 14, sz = 11, padX = -33, padZ = -61 }, -- aire de la navette
+		garden = { x = 21, z = 38, sx = 12, sz = 14, padX = 21, padZ = 26 }, -- jardin
+		statue = { x = -36.5, z = 38, sx = 10, sz = 12, padX = -36.5, padZ = 26 }, -- statue
+		observatory = { x = -7.5, z = 38, sx = 10, sz = 12, padX = -7.5, padZ = 26 }, -- observatoire
+		hangar = { x = 23, z = 65, sx = 12, sz = 18, padX = 23, padZ = 49 }, -- hangar à drones
+		beacon = { x = -27, z = 64, sx = 8, sz = 14, padX = -27, padZ = 49 }, -- phare
+		holo = { x = -1, z = 64, sx = 8, sz = 12, padX = -1, padZ = 49 }, -- hologramme
+		ramparts = { padX = -63, padZ = 10 }, -- bouton des remparts (le long du mur gauche)
+	},
+	-- Remparts : murs pleins (avec fenêtres) juste à l'intérieur de la clôture de la base.
+	Ramparts = {
+		left = { x = -68.7, z = -14.1, sx = 1, sz = 128.2 }, -- s'arrête avant le centre de recherche
+		right = { x = 68.7, z = 0, sx = 1, sz = 156.4 },
+		back = { x = 0, z = 78.7, sx = 138.4, sz = 1 },
+		frontLeft = { x = -42.6, z = -78.7, sx = 53.2, sz = 1 }, -- de l'angle au portail
+		frontRight = { x = 42.6, z = -78.7, sx = 53.2, sz = 1 },
+	},
 }
 
 local L = Items.Layout.Lines
@@ -253,6 +275,80 @@ local list: { any } = {
 		cost = 6000000, requires = { "launchpad", "prism_2" },
 		description = "Débloque le SAUT HYPERESPACE !",
 	},
+
+	-- Décorations ------------------------------------------------------------------
+	-- Pas de revenus : de petits achats pas chers entre deux gros bâtiments.
+	-- Poste de garde (à droite de l'entrée)
+	{ id = "guard_floor", name = "Dalle du poste de garde", kind = "decor", group = "guard", cost = 60, requires = { "drill_2" },
+		description = "Les fondations d'un petit poste de garde." },
+	{ id = "guard_walls", name = "Murs du poste de garde", kind = "decor", group = "guard", cost = 150, requires = { "guard_floor", "solar" },
+		description = "Des murs en métal, avec une porte." },
+	{ id = "guard_windows", name = "Fenêtres du poste de garde", kind = "decor", group = "guard", cost = 300, requires = { "guard_walls", "drill_3" },
+		description = "Des vitres pour surveiller l'entrée." },
+	{ id = "guard_roof", name = "Toit du poste de garde", kind = "decor", group = "guard", cost = 500, requires = { "guard_windows", "scan_1" },
+		description = "Un toit, une antenne et de la lumière." },
+	{ id = "guard_sign", name = "Enseigne du poste de garde", kind = "decor", group = "guard", cost = 900, requires = { "guard_roof", "habitat" },
+		description = "Une enseigne et un projecteur sur le toit." },
+	-- Navette (à gauche de l'entrée)
+	{ id = "shuttle_pad", name = "Aire d'atterrissage", kind = "decor", group = "shuttle", cost = 1200, requires = { "drill_4" },
+		description = "Une piste pour poser une navette." },
+	{ id = "shuttle_lights", name = "Balises d'atterrissage", kind = "decor", group = "shuttle", cost = 2000, requires = { "shuttle_pad", "line_2" },
+		description = "Des balises et deux mâts d'éclairage." },
+	{ id = "shuttle_ship", name = "Navette de la base", kind = "decor", group = "shuttle", cost = 4000, requires = { "shuttle_lights", "drill_5" },
+		description = "Une navette aux couleurs de la base." },
+	-- Remparts (tout autour de la base)
+	{ id = "rampart_left", name = "Rempart gauche", kind = "decor", group = "ramparts", cost = 3000, requires = { "drill_5" },
+		description = "Un vrai mur le long du côté gauche." },
+	{ id = "rampart_right", name = "Rempart droit", kind = "decor", group = "ramparts", cost = 5000, requires = { "rampart_left", "greenhouse" },
+		description = "Un vrai mur le long du côté droit." },
+	{ id = "rampart_back", name = "Rempart du fond", kind = "decor", group = "ramparts", cost = 7000, requires = { "rampart_right", "laser_2" },
+		description = "Un vrai mur au fond de la base." },
+	{ id = "rampart_front", name = "Remparts de l'entrée", kind = "decor", group = "ramparts", cost = 9000, requires = { "rampart_back", "drill_6" },
+		description = "Ferme l'avant de la base, jusqu'au portail." },
+	{ id = "rampart_windows", name = "Baies vitrées des remparts", kind = "decor", group = "ramparts", cost = 14000, requires = { "rampart_front", "lab" },
+		description = "Des vitres dans toutes les ouvertures." },
+	{ id = "rampart_lights", name = "Projecteurs des remparts", kind = "decor", group = "ramparts", cost = 20000, requires = { "rampart_windows", "antenna" },
+		description = "Des projecteurs tout le long des murs." },
+	-- Jardin (entre la serre et le laboratoire)
+	{ id = "garden_paving", name = "Place pavée", kind = "decor", group = "garden", cost = 4000, requires = { "greenhouse" },
+		description = "Une petite place dallée." },
+	{ id = "garden_benches", name = "Bancs et lampadaires", kind = "decor", group = "garden", cost = 6000, requires = { "garden_paving", "laser_2" },
+		description = "De quoi se reposer entre deux raids." },
+	{ id = "garden_crystals", name = "Jardin de cristaux", kind = "decor", group = "garden", cost = 10000, requires = { "garden_benches", "drill_6" },
+		description = "Des bacs de plantes et de cristaux lumineux." },
+	{ id = "garden_fountain", name = "Fontaine de plasma", kind = "decor", group = "garden", cost = 18000, requires = { "garden_crystals", "lab" },
+		description = "Le centre de la place." },
+	-- Statue (entre les panneaux solaires et l'habitat)
+	{ id = "statue_base", name = "Socle de la statue", kind = "decor", group = "statue", cost = 15000, requires = { "lab" },
+		description = "Un socle en pierre pour un héros." },
+	{ id = "statue", name = "Statue d'astronaute", kind = "decor", group = "statue", cost = 25000, requires = { "statue_base", "antenna" },
+		description = "En l'honneur des premiers colons." },
+	{ id = "statue_flags", name = "Drapeaux d'honneur", kind = "decor", group = "statue", cost = 35000, requires = { "statue", "drill_7" },
+		description = "Deux drapeaux et des projecteurs." },
+	-- Observatoire (entre l'habitat et la serre)
+	{ id = "obs_base", name = "Tour de l'observatoire", kind = "decor", group = "observatory", cost = 30000, requires = { "antenna" },
+		description = "La base d'un observatoire." },
+	{ id = "obs_dome", name = "Coupole de l'observatoire", kind = "decor", group = "observatory", cost = 50000, requires = { "obs_base", "drill_7" },
+		description = "Une coupole vitrée." },
+	{ id = "obs_telescope", name = "Télescope géant", kind = "decor", group = "observatory", cost = 80000, requires = { "obs_dome", "dome" },
+		description = "Pour observer les bases ennemies..." },
+	-- Hangar (entre l'antenne et la rampe de lancement)
+	{ id = "hangar_frame", name = "Charpente du hangar", kind = "decor", group = "hangar", cost = 60000, requires = { "dome" },
+		description = "La structure d'acier d'un hangar." },
+	{ id = "hangar_walls", name = "Murs et toit du hangar", kind = "decor", group = "hangar", cost = 90000, requires = { "hangar_frame", "accel_1" },
+		description = "Ferme le hangar." },
+	{ id = "hangar_drones", name = "Drones de maintenance", kind = "decor", group = "hangar", cost = 130000, requires = { "hangar_walls", "drill_8" },
+		description = "Des drones, des caisses et un établi." },
+	-- Phare (entre le dôme et le réacteur)
+	{ id = "beacon_tower", name = "Pylône du phare", kind = "decor", group = "beacon", cost = 150000, requires = { "reactor" },
+		description = "Un grand pylône métallique." },
+	{ id = "beacon_light", name = "Lanterne du phare", kind = "decor", group = "beacon", cost = 300000, requires = { "beacon_tower", "drill_9" },
+		description = "Une lumière visible de toute la carte." },
+	-- Hologramme (entre le réacteur et l'antenne)
+	{ id = "holo_base", name = "Plateforme holographique", kind = "decor", group = "holo", cost = 220000, requires = { "launchpad" },
+		description = "Une plateforme et sa console." },
+	{ id = "holo_projector", name = "Hologramme de la planète", kind = "decor", group = "holo", cost = 450000, requires = { "holo_base", "prism_2" },
+		description = "La planète en hologramme géant." },
 }
 
 -- Normalisation : positions et emprises calculées pour les objets placés sur un tapis.
@@ -270,6 +366,27 @@ for index, item in list do
 		item.padX = item.x
 		item.padZ = line.padZ
 		item.footprint = { x = 3, z = 11 }
+	elseif item.kind == "decor" then
+		item.tier = item.tier or 1
+		local ramparts = Items.Layout.Ramparts
+		local spot = Items.Layout.Decor[item.group]
+		item.padX, item.padZ = spot.padX, spot.padZ
+		if item.group == "ramparts" then
+			-- chaque rempart couvre un côté ; les vitres et projecteurs couvrent tous les remparts
+			local segments = if item.id == "rampart_left"
+				then { ramparts.left }
+				elseif item.id == "rampart_right" then { ramparts.right }
+				elseif item.id == "rampart_back" then { ramparts.back }
+				elseif item.id == "rampart_front" then { ramparts.frontLeft, ramparts.frontRight }
+				else { ramparts.left, ramparts.right, ramparts.back, ramparts.frontLeft, ramparts.frontRight }
+			local main = segments[1]
+			item.x, item.z = main.x, main.z
+			item.footprint = { x = main.sx, z = main.sz }
+			item.areas = segments
+		else
+			item.x, item.z = spot.x, spot.z
+			item.footprint = { x = spot.sx, z = spot.sz }
+		end
 	end
 end
 

@@ -78,12 +78,33 @@ for _, item in Items.List do
 	elseif item.kind == "barrier" then
 		local zone = item.zone
 		rect(zone.x, zone.z, zone.sx, zone.sz, "none", "#ff2840", nil, 1)
+	elseif item.kind == "decor" then
+		for _, area in item.areas or { { x = item.x, z = item.z, sx = item.footprint.x, sz = item.footprint.z } } do
+			rect(area.x, area.z, area.sx, area.sz, "#c8a26e", "#000", nil, 0.55)
+		end
 	elseif item.kind ~= "line" and item.kind ~= "rocket" then
 		rect(item.x, item.z, item.footprint.x, item.footprint.z, color, "#000", nil, 0.75)
 	elseif item.kind == "rocket" then
 		circle(item.x, item.z, 3, "#ff4040", nil)
 	end
-	circle(item.padX, item.padZ, 2.5, "#3cff78", tostring(item.order))
+	if item.kind ~= "decor" then
+		circle(item.padX, item.padZ, 2.5, "#3cff78", tostring(item.order))
+	end
+end
+-- un seul bouton par chantier de décoration : numéros de la première à la dernière étape
+local decorPads = {}
+for _, item in Items.List do
+	if item.kind == "decor" then
+		local entry = decorPads[item.group]
+		if entry then
+			entry.last = item.order
+		else
+			decorPads[item.group] = { x = item.padX, z = item.padZ, first = item.order, last = item.order }
+		end
+	end
+end
+for _, pad in decorPads do
+	circle(pad.x, pad.z, 2.5, "#ffb450", pad.first .. "-" .. pad.last)
 end
 circle(L.ClaimPad.x, L.ClaimPad.z, 5, "#3cff78", "ENTRÉE")
 for _, spot in L.MeteorSpots do
@@ -102,7 +123,7 @@ for _, item in Items.List do
 	table.insert(legend, item.order .. "=" .. item.name)
 end
 local y = H + 2 * MARGIN + 6
-table.insert(out, string.format('<text x="%d" y="%d" font-size="10" fill="#a0afd2" font-family="sans-serif">Verts : boutons d\'achat (ordre). Orange : météorites. T : tours. Rouge : barrières laser. Entrée (côté Arène) en bas.</text>', MARGIN, y + 6))
+table.insert(out, string.format('<text x="%d" y="%d" font-size="10" fill="#a0afd2" font-family="sans-serif">Vert : achat (ordre). Ambre : décorations (un bouton par chantier, emprise beige). Orange : météorites. T : tours. Rouge : lasers. Entrée en bas.</text>', MARGIN, y + 6))
 for row = 0, math.ceil(#legend / 6) - 1 do
 	local first, last = row * 6 + 1, math.min(#legend, row * 6 + 6)
 	table.insert(out, string.format('<text x="%d" y="%d" font-size="9" fill="#a0afd2" font-family="sans-serif">%s</text>', MARGIN, y + 20 + row * 12, table.concat(legend, " · ", first, last)))

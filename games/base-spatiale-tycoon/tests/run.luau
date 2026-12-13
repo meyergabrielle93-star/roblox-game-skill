@@ -104,6 +104,31 @@ for index, item in Items.List do
 	if item.tech then
 		check(Research.TechById[item.tech] ~= nil, item.id .. " demande une avancée inconnue : " .. item.tech)
 	end
+	if item.kind == "decor" then
+		check(item.group ~= nil and Items.Layout.Decor[item.group] ~= nil, "décoration " .. item.id .. " sans chantier")
+		check(item.value == nil and item.passive == nil and item.globalMult == nil and item.mult == nil, "décoration " .. item.id .. " qui rapporte")
+		-- chaque étape demande l'étape précédente du même chantier (un seul bouton visible à la fois)
+		local previous = nil
+		for _, other in Items.List do
+			if other == item then
+				break
+			end
+			if other.kind == "decor" and other.group == item.group then
+				previous = other
+			end
+		end
+		if previous then
+			check(table.find(item.requires, previous.id) ~= nil, item.id .. " doit demander " .. previous.id)
+		end
+		-- au moins un bâtiment (non décoratif) requis : les décorations s'étalent sur toute la partie
+		local gated = false
+		for _, requirement in item.requires do
+			if Items.ById[requirement].kind ~= "decor" then
+				gated = true
+			end
+		end
+		check(gated, item.id .. " ne dépend d'aucun bâtiment")
+	end
 	if item.kind == "barrier" then
 		check((item.damage or 0) > 0 and (item.cooldown or 0) > 0, "barrière " .. item.id .. " sans dégâts")
 		check(item.zone ~= nil, "barrière " .. item.id .. " sans zone")
@@ -152,7 +177,13 @@ for _, item in Items.List do
 	if item.kind == "line" then
 		continue
 	end
-	table.insert(structures, rect(item.id, item.x, item.z, item.footprint.x, item.footprint.z))
+	if item.areas then
+		for index, area in item.areas do
+			table.insert(structures, rect(item.id .. ":" .. index, area.x, area.z, area.sx, area.sz))
+		end
+	else
+		table.insert(structures, rect(item.id, item.x, item.z, item.footprint.x, item.footprint.z))
+	end
 	if item.kind == "dropper" then
 		local lz = L.Lines[item.line].z
 		table.insert(structures, rect(item.id .. ":bras", item.x, (item.z + lz) / 2, 3, math.abs(lz - item.z) + 2))
@@ -170,6 +201,11 @@ local allowedOverlap = {
 local function isAllowed(a: Rect, b: Rect): boolean
 	local an, bn = string.split(a.name, ":")[1], string.split(b.name, ":")[1]
 	if an == bn or allowedOverlap[an .. "|" .. bn] then
+		return true
+	end
+	-- les étapes d'un même chantier de décoration s'emboîtent
+	local ai, bi = Items.ById[an], Items.ById[bn]
+	if ai and bi and ai.kind == "decor" and bi.kind == "decor" and ai.group == bi.group then
 		return true
 	end
 	-- les scanners enjambent leur tapis, les bras des foreuses passent au-dessus
@@ -193,6 +229,16 @@ for i, a in structures do
 end
 
 -- boutons d'achat : dans la base, sans chevauchement, pas sous un bâtiment
+-- (deux boutons peuvent partager une place si l'un demande l'autre : jamais visibles en même temps)
+local function dependsOn(itemId: string, otherId: string): boolean
+	local item = Items.ById[itemId]
+	for _, requirement in item.requires do
+		if requirement == otherId or dependsOn(requirement, otherId) then
+			return true
+		end
+	end
+	return false
+end
 local padRects: { Rect } = {}
 for _, item in Items.List do
 	local pad = rect("bouton " .. item.id, item.padX, item.padZ, 5, 5)
@@ -201,7 +247,10 @@ for _, item in Items.List do
 		check(not overlaps(pad, s), pad.name .. " est sous " .. s.name)
 	end
 	for _, other in padRects do
-		check(not overlaps(rect("", item.padX, item.padZ, 5.5, 5.5), other), pad.name .. " touche " .. other.name)
+		local otherId = string.sub(other.name, #"bouton " + 1)
+		if overlaps(rect("", item.padX, item.padZ, 5.5, 5.5), other) and not dependsOn(item.id, otherId) then
+			check(false, pad.name .. " touche " .. other.name)
+		end
 	end
 	table.insert(padRects, pad)
 end
@@ -479,8 +528,25 @@ while true do
 		break
 	end
 end
-eq(Economy.ownedCount(owned), #Items.List, "tous les objets sont achetables")
+local allOwned = true
+for _, item in Items.List do
+	allOwned = allOwned and owned[item.id] == true
+end
+check(allOwned, "tous les objets sont achetables")
+eq(Economy.ownedCount(owned), Economy.buildingTotal(), "les décorations ne comptent pas dans les constructions")
+eq(Economy.decorCount(owned) + Economy.buildingTotal(), #Items.List, "nombre de décorations")
 check(Economy.canRebirth(owned), "saut possible quand tout est construit")
+-- les décorations restent bon marché à côté des bâtiments qui rapportent
+local decorTotal, buildingCost = 0, 0
+for _, item in Items.List do
+	if item.kind == "decor" then
+		decorTotal += item.cost
+	else
+		buildingCost += item.cost
+	end
+end
+print(string.format("  Décorations : %d objets, %.1f %% du prix des bâtiments", Economy.decorCount(owned), decorTotal / buildingCost * 100))
+check(decorTotal <= buildingCost * 0.15, "les décorations coûtent au plus 15 % du prix des bâtiments")
 local minutes = elapsed / 60
 print(string.format("  Durée estimée d'une première base complète (solo, sans bonus) : %.0f min", minutes))
 check(minutes > 30 and minutes < 120, "durée de partie entre 30 et 120 minutes")

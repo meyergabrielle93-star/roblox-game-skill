@@ -13,6 +13,7 @@ sur un sol lunaire en gravité réduite.
 |---|---|
 | **Boucle** | Les foreuses font tomber des cristaux sur un tapis roulant → les scanners multiplient leur valeur → la raffinerie les transforme en crédits → les crédits s'accumulent dans le **coffre-fort** → on va le vider (`E`) pour acheter de nouvelles constructions. |
 | **Contenu** | 29 constructions sur 4 paliers (Avant-poste, Colonie, Station, Métropole) : 9 foreuses, 4 scanners, une 2e ligne de production, 6 bâtiments à revenus passifs, 2 bâtiments multiplicateurs, **2 barrières laser, 4 tours de contrôle**, et la fusée. |
+| **Décorations** | **31 décorations** pas chères (environ 11 % du prix total des bâtiments), réparties en **8 chantiers** qui se construisent étape par étape sur un seul bouton : poste de garde (dalle → murs → fenêtres → toit → enseigne), navette, **remparts avec baies vitrées** tout autour de la base, jardin avec fontaine, statue, observatoire, hangar à drones, phare et hologramme. Elles ne rapportent rien et ne changent pas le combat (les tirs les traversent) : elles donnent quelque chose à acheter entre deux gros bâtiments. |
 | **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition** et la **boutique de scientifiques** sont des **zones sûres**. |
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
 | **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **Centre de recherche** de la base (touche `R` ou menu 🔬 *Recherche*). Les **avancées scientifiques** débloquent les armes, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
@@ -21,7 +22,7 @@ sur un sol lunaire en gravité réduite.
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
-| **Durée** | ~1 h 30 pour finir une première base en solo, ~1 h 10 en duo (sans game pass ni drapeau). Toutes les avancées : ~1 h 30 aussi, en suivant les paquets. |
+| **Durée** | ~1 h 45 pour finir une première base en solo, décorations comprises (~1 h 30 sans), ~1 h 25 en duo (sans game pass ni drapeau). Toutes les avancées : ~1 h 30 aussi, en suivant les paquets. |
 
 ### Scientifiques et avancées
 
@@ -173,6 +174,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Changer la recharge ou les règles de la téléportation | `src/shared/Config.luau` (`Config.Travel`) |
 | Changer la durée du bouton de Vengeance ou l'attente de la foudre | `src/shared/Config.luau` (`Config.Revenge`) |
 | Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
+| Changer les décorations (prix, étapes, emplacement des chantiers) | `src/shared/Items.luau` (section *Décorations* et `Layout.Decor`) ; leurs modèles 3D : `src/server/Services/DecorModels.luau` |
 | Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
@@ -210,7 +212,7 @@ src/
 ├── first/                   → ReplicatedFirst : écran de chargement (lancé avant tout le reste)
 ├── shared/                  → ReplicatedStorage.Shared (serveur + client)
 │   ├── Config.luau          réglages généraux
-│   ├── Items.luau           catalogue des 29 constructions (dont défenses) + plan de la base
+│   ├── Items.luau           catalogue des 29 constructions (dont défenses), des 31 décorations + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
 │   ├── Themes.luau          thèmes de base (game passes décoratifs)
@@ -226,6 +228,7 @@ src/
 │   └── Services/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
 │       ├── ModelLibrary     modèles 3D générés par code
+│       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
 │       ├── BaseService      achats, crédits, coffre, saut hyperespace
@@ -276,9 +279,9 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 3 200+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+- ✅ 7 700+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
-- ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
+- ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
 - ✅ Simulation côté serveur (200+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,

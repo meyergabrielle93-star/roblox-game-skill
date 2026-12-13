@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local DecorModels = require(script.Parent.DecorModels)
 
 local ModelLibrary = {}
 
@@ -1035,6 +1036,11 @@ function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3
 	return model
 end
 
+-- Décorations : modèles dans DecorModels.luau
+function recipes.decor(model, o, item, plotColor)
+	DecorModels.build(model, o, item, plotColor, { part = part, vcyl = vcyl, ball = ball })
+end
+
 -- Construction d'un objet acheté ---------------------------------------------------------
 
 local function customTemplate(itemId: string): Model?
@@ -1060,7 +1066,7 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 		end
 	else
 		model = newModel(item.id)
-		local recipe = recipes[item.id] or recipes[item.kind]
+		local recipe = if item.kind == "decor" then recipes.decor else recipes[item.id] or recipes[item.kind]
 		if recipe then
 			recipe(model, o, item, plotColor)
 		else

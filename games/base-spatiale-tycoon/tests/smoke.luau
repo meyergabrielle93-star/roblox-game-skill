@@ -250,6 +250,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local Items = serverLoad("shared/Items")
 	local slots = WorldBuilder.build()
 	assert(#slots == 5, "5 bases attendues")
+	local decorParts = 0
 	for _, item in Items.List do
 		local model = ModelLibrary.buildItem(slots[1].buildings, slots[1].origin, item, slots[1].color)
 		assert(model.PrimaryPart ~= nil, "pas de PrimaryPart pour " .. item.id)
@@ -259,6 +260,28 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			assert(model:FindFirstChild("HealthGui"), "tour sans barre de vie : " .. item.id)
 		elseif item.kind == "barrier" then
 			assert(model:FindFirstChild("Laser"), "barrière sans laser : " .. item.id)
+		elseif item.kind == "decor" then
+			-- la décoration reste dans son emprise, et les tirs la traversent
+			local areas = item.areas or { { x = item.x, z = item.z, sx = item.footprint.x, sz = item.footprint.z } }
+			local count = 0
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					count += 1
+					assert(d.CanQuery == false, item.id .. " : " .. d.Name .. " arrête les tirs")
+					local p = slots[1].origin:PointToObjectSpace(d.CFrame.Position)
+					local radius = math.max(d.Size.X, d.Size.Z) / 2
+					local inside = false
+					for _, a in areas do
+						if math.abs(p.X - a.x) <= a.sx / 2 + 0.6 and math.abs(p.Z - a.z) <= a.sz / 2 + 0.6 then
+							inside = true
+						end
+					end
+					assert(inside, string.format("%s : %s hors de son emprise (%.1f, %.1f), taille %.1f", item.id, d.Name, p.X, p.Z, radius))
+					assert(p.Y > -0.5 and p.Y < 32, item.id .. " : " .. d.Name .. " à une hauteur anormale")
+				end
+			end
+			assert(count >= 3, item.id .. " : modèle presque vide")
+			decorParts += count
 		end
 	end
 	local scientist = ModelLibrary.buildScientist(slots[1].lab.scientists, slots[1].lab.slots[1], roblox.Color3.new(1, 0.8, 0.2), "Nina Calcul", "Légendaire · 4 PR/s", roblox.Color3.new(0.5, 0.8, 0.5), true)
@@ -271,6 +294,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local sx, sz = serverLoad("shared/Config").shopCenter()
 	local platform = shop.model:FindFirstChild("Platform")
 	assert(math.abs(platform.CFrame.Position.X - sx) < 0.01 and math.abs(platform.CFrame.Position.Z - sz) < 0.01, "boutique mal placée")
+	print("      " .. decorParts .. " pièces de décoration vérifiées (emprise, tirs)")
 	local arena = WorldBuilder.arena
 	assert(arena and arena.model.Parent and arena.flag and arena.captureRing, "Arène incomplète")
 	assert(arena.model:GetAttribute("OwnerPlotId") == 0, "drapeau libre au départ")

@@ -181,10 +181,34 @@ function Economy.nextSuggestion(owned: Owned, techs: Techs?): Items.Item?
 	return best
 end
 
+-- Nombre de constructions possédées, décorations NON comprises
+-- (sert à la progression et à la protection du coffre des bases toutes neuves).
 function Economy.ownedCount(owned: Owned): number
 	local count = 0
 	for _, item in Items.List do
-		if owned[item.id] then
+		if owned[item.id] and item.kind ~= "decor" then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Nombre total de constructions, décorations non comprises.
+function Economy.buildingTotal(): number
+	local count = 0
+	for _, item in Items.List do
+		if item.kind ~= "decor" then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Nombre de décorations possédées.
+function Economy.decorCount(owned: Owned): number
+	local count = 0
+	for _, item in Items.List do
+		if owned[item.id] and item.kind == "decor" then
 			count += 1
 		end
 	end

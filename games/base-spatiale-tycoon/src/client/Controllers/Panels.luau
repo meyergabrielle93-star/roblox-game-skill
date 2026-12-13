@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
+local Economy = require(Shared.Economy)
 local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
@@ -401,7 +402,8 @@ local function renderRebirth()
 		1,
 		Theme.Text
 	)
-	section(rebirthContent, "Progression : " .. owned .. " / " .. #Items.List .. " constructions", 2)
+	local total = Economy.buildingTotal()
+	section(rebirthContent, "Progression : " .. owned .. " / " .. total .. " constructions (sans les décorations)", 2)
 	local bar = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 18),
 		BackgroundColor3 = Theme.Background,
@@ -409,7 +411,7 @@ local function renderRebirth()
 		Parent = rebirthContent,
 	}, { Widgets.corner(9) })
 	new("Frame", {
-		Size = UDim2.fromScale(math.clamp(owned / #Items.List, 0, 1), 1),
+		Size = UDim2.fromScale(math.clamp(owned / total, 0, 1), 1),
 		BackgroundColor3 = Theme.Gold,
 		Parent = bar,
 	}, { Widgets.corner(9) })
