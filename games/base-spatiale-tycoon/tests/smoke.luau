@@ -229,8 +229,16 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			assert(model:FindFirstChild("Laser"), "barrière sans laser : " .. item.id)
 		end
 	end
-	local scientist = ModelLibrary.buildScientist(slots[1].lab.scientists, slots[1].lab.slots[1], roblox.Color3.new(1, 0.8, 0.2), "Marie", "Légendaire")
-	assert(scientist.PrimaryPart, "scientifique sans PrimaryPart")
+	local scientist = ModelLibrary.buildScientist(slots[1].lab.scientists, slots[1].lab.slots[1], roblox.Color3.new(1, 0.8, 0.2), "Nina Calcul", "Légendaire · 4 PR/s", roblox.Color3.new(0.5, 0.8, 0.5), true)
+	assert(scientist.PrimaryPart and scientist:FindFirstChild("Hat") and scientist:FindFirstChild("Halo"), "scientifique incomplet")
+	local shop = WorldBuilder.shop
+	assert(shop and shop.model.Parent and #shop.prompts == 5, "boutique de scientifiques incomplète")
+	for _, prompt in shop.prompts do
+		assert(prompt.Name == "PackPrompt" and type(prompt:GetAttribute("PackId")) == "string", "présentoir sans bouton")
+	end
+	local sx, sz = serverLoad("shared/Config").shopCenter()
+	local platform = shop.model:FindFirstChild("Platform")
+	assert(math.abs(platform.CFrame.Position.X - sx) < 0.01 and math.abs(platform.CFrame.Position.Z - sz) < 0.01, "boutique mal placée")
 	local arena = WorldBuilder.arena
 	assert(arena and arena.model.Parent and arena.flag and arena.captureRing, "Arène incomplète")
 	assert(arena.model:GetAttribute("OwnerPlotId") == 0, "drapeau libre au départ")
@@ -372,7 +380,7 @@ step("client : initialisation de tous les contrôleurs", function()
 end)
 
 local function openAll(label: string)
-	for _, name in { "Team", "Combat", "Research", "Shop", "Rebirth", "Settings" } do
+	for _, name in { "Team", "Combat", "Research", "Recruit", "Shop", "Rebirth", "Settings" } do
 		step(label .. " : fenêtre " .. name, function()
 			Hud.open(name)
 		end)
@@ -397,7 +405,8 @@ for key, value in {
 	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true,
 	Vault = 5000, VaultCapacity = 5000, HasFlag = true,
 	ResearchCurrent = "plasma", ResearchProgress = 1200, ResearchRate = 34, ResearchDone = "automation,optics,forcefields",
-	Scientists = '[{"id":1,"rarity":"legendary","name":"Marie"},{"id":2,"rarity":"rare","name":"Ada"},{"id":3,"rarity":"common","name":"Bob"}]',
+	Scientists = '[{"id":1,"kind":"ada"},{"id":2,"kind":"clara"},{"id":3,"kind":"zoe"},{"id":4,"kind":"inconnu"}]',
+	Discovered = "ada,clara,zoe,leo",
 } do
 	plot:SetAttribute(key, value)
 end
@@ -423,9 +432,10 @@ openAll("base duo")
 
 step("carte de recrutement d'un scientifique", function()
 	local Effects = clientLoad("client/Controllers/Effects")
-	for _, rarity in { "common", "epic", "mythic" } do
-		Effects.revealScientist(rarity, "Marie", "Testeur")
-	end
+	Effects.revealScientist("leo", "Testeur", true)
+	Effects.revealScientist("axel", "Testeur", false)
+	Effects.revealScientist("omega", "", true)
+	Effects.revealScientist("inconnu", "Testeur", true)
 end)
 
 -- la boutique avec de faux identifiants de produits

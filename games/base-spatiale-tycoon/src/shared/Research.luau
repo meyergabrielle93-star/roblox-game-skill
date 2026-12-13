@@ -1,15 +1,20 @@
 --[[
 	Research — les scientifiques et les avancées scientifiques (module pur, testable hors Roblox).
 
-	  - On recrute des scientifiques en ouvrant un PAQUET (payé en crédits). Le paquet tire au sort
-	    une rareté selon ses chances (affichées en jeu). Plus le paquet est cher, meilleures sont les chances.
-	  - Chaque scientifique produit des points de recherche (PR) par seconde selon sa rareté.
+	  - À la BOUTIQUE (entre la station et l'Arène), on ouvre des PAQUETS de cartes (payés en crédits).
+	    Il y a 5 paquets, de plus en plus chers. Chaque paquet contient 5 scientifiques différents,
+	    un par rareté : Commun 40 %, Rare 30 %, Épique 20 %, Légendaire 9 %, Mythique 1 %.
+	    Soit 25 scientifiques à collectionner. Les chances sont affichées en jeu.
+	  - Chaque scientifique produit des points de recherche (PR) par seconde : plus le paquet est cher
+	    et plus le scientifique est rare, plus il est rapide.
 	  - Les PR font avancer la recherche en cours. Une avancée terminée débloque des armes,
 	    des défenses ou un bonus de revenus.
-	  - Le labo accueille au plus `maxScientists` scientifiques : on garde toujours les meilleurs.
+	  - Le labo accueille au plus `maxScientists` scientifiques : on garde toujours les plus rapides.
 	  - Un pilleur vole une partie de la recherche en cours de la base pillée, qui s'ajoute
 	    à la recherche que SON équipe mène au moment du braquage.
 ]]
+
+local Config = require(script.Parent.Config)
 
 local Research = {}
 
@@ -21,20 +26,21 @@ Research.raidPercent = 0.25 -- part de la recherche en cours volée lors d'un pi
 Research.raidMinimum = 20 -- en dessous de 20 PR, rien à voler
 
 -- Raretés ---------------------------------------------------------------------------------
+-- `chance` : probabilité (en %) de tirer le scientifique de cette rareté dans un paquet. Total : 100.
 
 export type Rarity = {
 	id: string,
 	name: string,
-	speed: number, -- points de recherche par seconde
+	chance: number,
 	color: { number },
 }
 
 Research.Rarities = {
-	{ id = "common", name = "Commun", speed = 1, color = { 190, 195, 205 } },
-	{ id = "rare", name = "Rare", speed = 3, color = { 60, 150, 255 } },
-	{ id = "epic", name = "Épique", speed = 8, color = { 175, 95, 255 } },
-	{ id = "legendary", name = "Légendaire", speed = 20, color = { 255, 195, 40 } },
-	{ id = "mythic", name = "Mythique", speed = 50, color = { 255, 70, 120 } },
+	{ id = "common", name = "Commun", chance = 40, color = { 190, 195, 205 } },
+	{ id = "rare", name = "Rare", chance = 30, color = { 60, 150, 255 } },
+	{ id = "epic", name = "Épique", chance = 20, color = { 175, 95, 255 } },
+	{ id = "legendary", name = "Légendaire", chance = 9, color = { 255, 195, 40 } },
+	{ id = "mythic", name = "Mythique", chance = 1, color = { 255, 70, 120 } },
 } :: { Rarity }
 
 Research.RarityById = {} :: { [string]: Rarity }
@@ -45,49 +51,118 @@ for index, rarity in Research.Rarities do
 end
 
 -- Paquets ------------------------------------------------------------------------------------
--- Prix = le plus grand entre `minCost` et `incomeSeconds` secondes de revenus de la base :
--- un paquet reste intéressant du début à la fin de la partie.
--- `odds` en pourcentage (total 100), affichés dans le jeu.
+-- `cost` : prix en crédits (multiplié comme les bâtiments après chaque saut hyperespace).
 
 export type Pack = {
 	id: string,
 	name: string,
 	description: string,
-	minCost: number,
-	incomeSeconds: number,
-	odds: { [string]: number },
+	cost: number,
+	color: { number },
+	scientists: { ScientistType }, -- rempli plus bas à partir de Research.Scientists, du Commun au Mythique
+}
+
+-- Les 25 scientifiques ------------------------------------------------------------------------
+-- `speed` : points de recherche par seconde.
+
+export type ScientistType = {
+	id: string,
+	name: string,
+	title: string,
+	pack: string,
+	rarity: string,
+	speed: number,
 }
 
 Research.Packs = {
 	{
 		id = "intern",
 		name = "Paquet Stagiaire",
-		description = "Surtout des scientifiques communs.",
-		minCost = 150,
-		incomeSeconds = 45,
-		odds = { common = 75, rare = 22, epic = 3 },
+		description = "Des débutants motivés. Parfait pour lancer son labo.",
+		cost = 250,
+		color = { 120, 200, 140 },
+		scientists = {},
 	},
 	{
-		id = "researcher",
-		name = "Paquet Chercheur",
-		description = "De bonnes chances d'obtenir un Rare ou un Épique.",
-		minCost = 1500,
-		incomeSeconds = 240,
-		odds = { common = 35, rare = 45, epic = 17, legendary = 3 },
+		id = "lab",
+		name = "Paquet Laboratoire",
+		description = "Chimistes, électroniciens et astronomes.",
+		cost = 5000,
+		color = { 60, 170, 255 },
+		scientists = {},
+	},
+	{
+		id = "engineer",
+		name = "Paquet Ingénieur",
+		description = "Les spécialistes des fusées et des robots.",
+		cost = 60000,
+		color = { 255, 150, 50 },
+		scientists = {},
 	},
 	{
 		id = "nobel",
 		name = "Paquet Prix Nobel",
-		description = "Jamais de Commun, et une chance de Mythique !",
-		minCost = 12000,
-		incomeSeconds = 900,
-		odds = { rare = 30, epic = 45, legendary = 20, mythic = 5 },
+		description = "Les plus grands esprits de la galaxie.",
+		cost = 600000,
+		color = { 255, 205, 60 },
+		scientists = {},
+	},
+	{
+		id = "galactic",
+		name = "Paquet Galactique",
+		description = "Des savants venus d'ailleurs. Très, très rapides.",
+		cost = 3000000,
+		color = { 255, 80, 200 },
+		scientists = {},
 	},
 } :: { Pack }
 
+Research.Scientists = {
+	-- Paquet Stagiaire
+	{ id = "leo", name = "Léo Tournevis", title = "Stagiaire bricoleur", pack = "intern", rarity = "common", speed = 1 },
+	{ id = "zoe", name = "Zoé Pipette", title = "Laborantine", pack = "intern", rarity = "rare", speed = 1.5 },
+	{ id = "max", name = "Max Boulon", title = "Technicien", pack = "intern", rarity = "epic", speed = 2.5 },
+	{ id = "nina", name = "Nina Calcul", title = "Mathématicienne prodige", pack = "intern", rarity = "legendary", speed = 4 },
+	{ id = "gribouille", name = "Professeur Gribouille", title = "Génie distrait", pack = "intern", rarity = "mythic", speed = 8 },
+	-- Paquet Laboratoire
+	{ id = "hugo", name = "Hugo Éprouvette", title = "Chimiste", pack = "lab", rarity = "common", speed = 2 },
+	{ id = "clara", name = "Clara Circuit", title = "Électronicienne", pack = "lab", rarity = "rare", speed = 3 },
+	{ id = "sam", name = "Sam Orbite", title = "Astronome", pack = "lab", rarity = "epic", speed = 5 },
+	{ id = "iris", name = "Iris Quasar", title = "Astrophysicienne", pack = "lab", rarity = "legendary", speed = 8 },
+	{ id = "nebula", name = "Docteure Nébula", title = "Exploratrice des nébuleuses", pack = "lab", rarity = "mythic", speed = 16 },
+	-- Paquet Ingénieur
+	{ id = "tom", name = "Tom Propulseur", title = "Motoriste de fusées", pack = "engineer", rarity = "common", speed = 4 },
+	{ id = "lina", name = "Lina Robotix", title = "Roboticienne", pack = "engineer", rarity = "rare", speed = 6 },
+	{ id = "axel", name = "Axel Plasma", title = "Physicien des plasmas", pack = "engineer", rarity = "epic", speed = 10 },
+	{ id = "ada", name = "Ada Cosmos", title = "Ingénieure en chef", pack = "engineer", rarity = "legendary", speed = 16 },
+	{ id = "vega", name = "Commandante Vega", title = "Pilote d'essai", pack = "engineer", rarity = "mythic", speed = 32 },
+	-- Paquet Prix Nobel
+	{ id = "victor", name = "Victor Ionique", title = "Spécialiste des ions", pack = "nobel", rarity = "common", speed = 8 },
+	{ id = "maya", name = "Maya Fusion", title = "Physicienne nucléaire", pack = "nobel", rarity = "rare", speed = 12 },
+	{ id = "oscar", name = "Oscar Gravité", title = "Théoricien de la gravité", pack = "nobel", rarity = "epic", speed = 20 },
+	{ id = "elsa", name = "Elsa Antimatière", title = "Chercheuse en antimatière", pack = "nobel", rarity = "legendary", speed = 32 },
+	{ id = "quantik", name = "Professeur Quantik", title = "Maître du quantique", pack = "nobel", rarity = "mythic", speed = 64 },
+	-- Paquet Galactique
+	{ id = "r12", name = "Unité R-12", title = "Robot assistant", pack = "galactic", rarity = "common", speed = 15 },
+	{ id = "xena", name = "Xéna Hyperdrive", title = "Navigatrice interstellaire", pack = "galactic", rarity = "rare", speed = 24 },
+	{ id = "clone", name = "Le Clone du Professeur", title = "Expérience réussie (ou presque)", pack = "galactic", rarity = "epic", speed = 40 },
+	{ id = "oracle", name = "Oracle Stellaire", title = "Lit l'avenir dans les étoiles", pack = "galactic", rarity = "legendary", speed = 64 },
+	{ id = "omega", name = "Cerveau Cosmique Ω", title = "Intelligence venue d'ailleurs", pack = "galactic", rarity = "mythic", speed = 128 },
+} :: { ScientistType }
+
 Research.PackById = {} :: { [string]: Pack }
+Research.ScientistById = {} :: { [string]: ScientistType }
 for _, pack in Research.Packs do
 	Research.PackById[pack.id] = pack
+end
+for _, scientist in Research.Scientists do
+	Research.ScientistById[scientist.id] = scientist
+	table.insert(Research.PackById[scientist.pack].scientists, scientist)
+end
+for _, pack in Research.Packs do
+	table.sort(pack.scientists, function(a, b)
+		return Research.RarityRank[a.rarity] < Research.RarityRank[b.rarity]
+	end)
 end
 
 -- Arbre des avancées ---------------------------------------------------------------------------
@@ -111,7 +186,7 @@ Research.Techs = {
 		id = "automation",
 		name = "Automatisation",
 		description = "+10 % de revenus.",
-		cost = 200,
+		cost = 150,
 		requires = {},
 		incomeBonus = 1.1,
 	},
@@ -119,35 +194,35 @@ Research.Techs = {
 		id = "optics",
 		name = "Optique laser",
 		description = "Débloque le Pistolet laser.",
-		cost = 400,
+		cost = 300,
 		requires = {},
 	},
 	{
 		id = "forcefields",
 		name = "Champs de force",
 		description = "Débloque la Barrière laser de l'entrée.",
-		cost = 800,
+		cost = 600,
 		requires = {},
 	},
 	{
 		id = "robotics",
 		name = "Robotique de combat",
 		description = "Débloque les Tours de contrôle Alpha et Bêta.",
-		cost = 2000,
+		cost = 2500,
 		requires = { "forcefields" },
 	},
 	{
 		id = "plasma",
 		name = "Plasma contrôlé",
 		description = "Débloque le Fusil à plasma.",
-		cost = 4000,
+		cost = 6000,
 		requires = { "optics" },
 	},
 	{
 		id = "coldfusion",
 		name = "Fusion froide",
 		description = "+15 % de revenus.",
-		cost = 6000,
+		cost = 12000,
 		requires = { "automation" },
 		incomeBonus = 1.15,
 	},
@@ -155,28 +230,28 @@ Research.Techs = {
 		id = "vaultshield",
 		name = "Bouclier de coffre",
 		description = "Débloque la Barrière laser du coffre.",
-		cost = 9000,
+		cost = 20000,
 		requires = { "forcefields" },
 	},
 	{
 		id = "ions",
 		name = "Physique des ions",
 		description = "Débloque le Canon à ions.",
-		cost = 15000,
+		cost = 40000,
 		requires = { "plasma" },
 	},
 	{
 		id = "targeting",
 		name = "IA de visée",
 		description = "Débloque les Tours de contrôle Gamma et Delta.",
-		cost = 25000,
+		cost = 70000,
 		requires = { "robotics" },
 	},
 	{
 		id = "railgun",
 		name = "Électromagnétisme",
 		description = "Débloque le Fusil à rail.",
-		cost = 40000,
+		cost = 120000,
 		requires = { "ions" },
 	},
 } :: { Tech }
@@ -188,21 +263,39 @@ end
 
 -- État sauvegardé ---------------------------------------------------------------------------------
 
-export type Scientist = { id: number, rarity: string, name: string }
+-- Un scientifique du labo : `kind` = identifiant de son type (Research.Scientists).
+export type Scientist = { id: number, kind: string }
 
 export type State = {
 	current: string?, -- avancée en cours
 	progress: { [string]: number }, -- PR accumulés par avancée
 	done: { [string]: boolean },
 	scientists: { Scientist },
+	discovered: { [string]: boolean }, -- collection : types déjà obtenus au moins une fois
 	nextId: number,
 }
 
 function Research.newState(): State
-	return { current = nil, progress = {}, done = {}, scientists = {}, nextId = 1 }
+	return { current = nil, progress = {}, done = {}, scientists = {}, discovered = {}, nextId = 1 }
 end
 
--- Nettoie un état chargé (types incorrects, avancées supprimées du jeu...).
+-- Anciennes sauvegardes (scientifiques par rareté seule) : on prend le type à la vitesse la plus proche.
+local LEGACY_SPEED = { common = 1, rare = 3, epic = 8, legendary = 20, mythic = 50 }
+local function legacyKind(rarityId: string): string?
+	local speed = LEGACY_SPEED[rarityId]
+	if not speed then
+		return nil
+	end
+	local best: ScientistType? = nil
+	for _, scientist in Research.Scientists do
+		if not best or math.abs(scientist.speed - speed) < math.abs(best.speed - speed) then
+			best = scientist
+		end
+	end
+	return best and best.id
+end
+
+-- Nettoie un état chargé (types incorrects, avancées ou scientifiques supprimés du jeu...).
 function Research.sanitize(state: any): State
 	if type(state) ~= "table" then
 		return Research.newState()
@@ -216,6 +309,9 @@ function Research.sanitize(state: any): State
 	if type(state.scientists) ~= "table" then
 		state.scientists = {}
 	end
+	if type(state.discovered) ~= "table" then
+		state.discovered = {}
+	end
 	if type(state.nextId) ~= "number" then
 		state.nextId = 1
 	end
@@ -224,41 +320,56 @@ function Research.sanitize(state: any): State
 	end
 	local clean = {}
 	for _, scientist in state.scientists do
-		if type(scientist) == "table" and Research.RarityById[scientist.rarity] then
-			table.insert(clean, scientist)
+		if type(scientist) ~= "table" then
+			continue
+		end
+		local kind = scientist.kind
+		if type(kind) ~= "string" or not Research.ScientistById[kind] then
+			kind = if type(scientist.rarity) == "string" then legacyKind(scientist.rarity) else nil
+		end
+		if kind then
+			local id = if type(scientist.id) == "number" then scientist.id else state.nextId
+			state.nextId = math.max(state.nextId, id + 1)
+			table.insert(clean, { id = id, kind = kind })
+			state.discovered[kind] = true
 		end
 	end
 	state.scientists = clean
+	for kind in state.discovered do
+		if not Research.ScientistById[kind] then
+			state.discovered[kind] = nil
+		end
+	end
 	return state
 end
 
 -- Calculs -------------------------------------------------------------------------------------------
 
-function Research.packCost(pack: Pack, incomePerSecond: number): number
-	return math.max(pack.minCost, math.floor(incomePerSecond * pack.incomeSeconds))
+function Research.packCost(pack: Pack, rebirths: number): number
+	return math.floor(pack.cost * Config.RebirthCostScale ^ rebirths)
 end
 
--- Tire une rareté : `roll` est un nombre aléatoire dans [0, 1[.
-function Research.rollRarity(pack: Pack, roll: number): string
+-- Chance (en %) d'obtenir un scientifique en ouvrant son paquet.
+function Research.chance(scientist: ScientistType): number
+	return Research.RarityById[scientist.rarity].chance
+end
+
+-- Tire un scientifique du paquet : `roll` est un nombre aléatoire dans [0, 1[.
+function Research.rollScientist(pack: Pack, roll: number): ScientistType
 	local threshold = roll * 100
 	local cumulative = 0
-	local last = "common"
-	for _, rarity in Research.Rarities do
-		local chance = pack.odds[rarity.id] or 0
-		if chance > 0 then
-			cumulative += chance
-			last = rarity.id
-			if threshold < cumulative then
-				return rarity.id
-			end
+	for _, scientist in pack.scientists do
+		cumulative += Research.chance(scientist)
+		if threshold < cumulative then
+			return scientist
 		end
 	end
-	return last
+	return pack.scientists[#pack.scientists]
 end
 
 function Research.speed(scientist: Scientist): number
-	local rarity = Research.RarityById[scientist.rarity]
-	return if rarity then rarity.speed else 0
+	local kind = Research.ScientistById[scientist.kind]
+	return if kind then kind.speed else 0
 end
 
 -- Points de recherche produits par seconde par tout le labo.
@@ -270,16 +381,33 @@ function Research.rate(scientists: { Scientist }): number
 	return total
 end
 
--- Ajoute un scientifique ; si le labo est plein, on garde les meilleurs.
+-- Vitesse en texte : "1,5" ou "16".
+function Research.speedText(speed: number): string
+	if speed % 1 == 0 then
+		return tostring(math.floor(speed))
+	end
+	return (string.gsub(string.format("%.1f", speed), "%.", ","))
+end
+
+-- Vitesse moyenne d'un scientifique tiré dans un paquet.
+function Research.expectedSpeed(pack: Pack): number
+	local total = 0
+	for _, scientist in pack.scientists do
+		total += scientist.speed * Research.chance(scientist) / 100
+	end
+	return total
+end
+
+-- Ajoute un scientifique ; si le labo est plein, on garde les plus rapides.
 -- Renvoie true si le nouveau scientifique est gardé.
 function Research.addScientist(scientists: { Scientist }, scientist: Scientist, max: number?): boolean
 	table.insert(scientists, scientist)
 	table.sort(scientists, function(a, b)
-		local ra, rb = Research.RarityRank[a.rarity] or 0, Research.RarityRank[b.rarity] or 0
-		if ra ~= rb then
-			return ra > rb
+		local sa, sb = Research.speed(a), Research.speed(b)
+		if sa ~= sb then
+			return sa > sb
 		end
-		return a.id < b.id -- à rareté égale, les plus anciens restent
+		return a.id < b.id -- à vitesse égale, les plus anciens restent
 	end)
 	local limit = max or Research.maxScientists
 	local kept = true
@@ -292,6 +420,16 @@ function Research.addScientist(scientists: { Scientist }, scientist: Scientist, 
 	return kept
 end
 
+-- Nombre de scientifiques différents déjà obtenus (sur 25).
+function Research.collectionCount(discovered: { [string]: boolean }): number
+	local count = 0
+	for _, scientist in Research.Scientists do
+		if discovered[scientist.id] then
+			count += 1
+		end
+	end
+	return count
+end
 function Research.isAvailable(techId: string, done: { [string]: boolean }): boolean
 	local tech = Research.TechById[techId]
 	if not tech or done[techId] then

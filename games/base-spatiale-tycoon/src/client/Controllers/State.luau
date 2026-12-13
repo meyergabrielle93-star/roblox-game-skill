@@ -3,7 +3,7 @@
 	  joueur : PlotId, Loaded, Pass_*, Setting_*
 	  base   : Credits, Vault, VaultCapacity, IncomePerSec, Multiplier, Rebirths, BoostUntil, CanRebirth, TeamName...
 	  arène  : OwnerPlotId, CapturePlotId, CaptureProgress, Contested (Workspace.World.Arena)
-	  recherche : ResearchCurrent, ResearchProgress, ResearchRate, ResearchDone, Scientists (JSON)
+	  recherche : ResearchCurrent, ResearchProgress, ResearchRate, ResearchDone, Scientists (JSON), Discovered
 	Le client n'a aucune autorité : il affiche seulement.
 ]]
 
@@ -67,7 +67,21 @@ function State.techsDone(): { [string]: boolean }
 	return done
 end
 
--- Scientifiques de mon labo : { { id, rarity, name } }
+-- Collection : types de scientifiques déjà obtenus par ma base.
+function State.discovered(): { [string]: boolean }
+	local set = {}
+	local text = State.get("Discovered")
+	if typeof(text) == "string" then
+		for _, id in string.split(text, ",") do
+			if id ~= "" then
+				set[id] = true
+			end
+		end
+	end
+	return set
+end
+
+-- Scientifiques de mon labo : { { id, kind } } (kind = identifiant dans Research.Scientists)
 function State.scientists(): { any }
 	local text = State.get("Scientists")
 	if typeof(text) ~= "string" or text == "" then

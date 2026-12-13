@@ -34,14 +34,18 @@ local onDeathCallbacks: { (victim: Player) -> () } = {}
 local lastHit: { [Player]: { source: Source, time: number } } = {}
 
 local hubCenter: Vector3
+local shopCenter: Vector3
 do
 	local x, z = Config.hubCenter()
 	hubCenter = Vector3.new(x, 0, z)
+	local sx, sz = Config.shopCenter()
+	shopCenter = Vector3.new(sx, 0, sz)
 end
 
+-- La station et la boutique de scientifiques sont des zones sûres.
 function CombatService.isInSafeZone(position: Vector3): boolean
 	local flat = Vector3.new(position.X, 0, position.Z)
-	return (flat - hubCenter).Magnitude <= Config.HubRadius + 2
+	return (flat - hubCenter).Magnitude <= Config.HubRadius + 2 or (flat - shopCenter).Magnitude <= Config.Shop.radius + 2
 end
 
 -- L'équipe (base) d'un joueur, ou nil s'il n'en a pas.

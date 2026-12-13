@@ -22,6 +22,13 @@ Config.HubRadius = 45
 Config.GroundRadius = 385
 Config.PlotSize = { x = 140, z = 160 } -- taille d'une base (studs)
 Config.WallHeight = 26 -- murs d'énergie autour des bases (plus haut qu'un saut avec bottes)
+-- Boutique de scientifiques : au milieu du cercle des bases, sur l'allée station -> Arène.
+-- C'est une zone sûre, comme la station.
+Config.Shop = {
+	distance = 125, -- distance Arène -> centre de la boutique
+	radius = 22,
+	reach = 8, -- distance (au-delà du bord) jusqu'à laquelle on peut encore acheter
+}
 
 -- Angle (degrés) du centre de la base n° index autour de l'Arène.
 function Config.plotAngle(index: number): number
@@ -38,6 +45,12 @@ end
 function Config.hubCenter(): (number, number)
 	local angle = math.rad(Config.HubAngleDegrees)
 	return math.cos(angle) * Config.HubDistance, math.sin(angle) * Config.HubDistance
+end
+
+-- Position (x, z) du centre de la boutique de scientifiques.
+function Config.shopCenter(): (number, number)
+	local angle = math.rad(Config.HubAngleDegrees)
+	return math.cos(angle) * Config.Shop.distance, math.sin(angle) * Config.Shop.distance
 end
 
 Config.Gravity = 100 -- 196.2 = gravité normale de Roblox ; plus bas = sauts "lunaires"

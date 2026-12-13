@@ -1,27 +1,31 @@
 --[[
 	ResearchService — scientifiques et avancées scientifiques (règles dans shared/Research.luau).
 
-	  - RollScientist(packId) : l'équipe paie le paquet avec son portefeuille, une rareté est tirée
-	    au sort côté serveur, le scientifique rejoint le labo (on garde les 6 meilleurs).
+	  - RollScientist(packId) : à la boutique (entre la station et l'Arène), l'équipe paie le paquet
+	    avec son portefeuille, un des 5 scientifiques du paquet est tiré au sort côté serveur
+	    et rejoint le labo (on garde les 6 plus rapides). La collection retient les types obtenus.
 	  - SetResearch(techId) : choisit l'avancée en cours (sinon le labo prend la moins chère disponible).
 	  - Chaque seconde, les scientifiques font avancer la recherche en cours.
 	  - Une avancée terminée débloque armes / défenses / bonus de revenus pour toute l'équipe.
 	  - Les pillages volent une partie de la recherche en cours (voir RaidService).
 
 	Attributs répliqués sur le modèle de la base :
-	  ResearchCurrent, ResearchProgress, ResearchRate, ResearchDone ("id1,id2"), Scientists (JSON)
+	  ResearchCurrent, ResearchProgress, ResearchRate, ResearchDone ("id1,id2"), Scientists (JSON),
+	  Discovered ("leo,zoe,...")
 ]]
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
 local Weapons = require(Shared.Weapons)
 
+local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 local RateLimiter = require(script.Parent.RateLimiter)
@@ -34,13 +38,6 @@ local PlotService
 local notify: (player: Player, text: string, kind: string?) -> ()
 local plots: { any } = {}
 local rng = Random.new()
-
--- Prénoms des scientifiques recrutés (purement décoratif).
-local NAMES = {
-	"Ada", "Albert", "Marie", "Nikola", "Rosalind", "Galilée", "Hypatie", "Isaac", "Katherine", "Carl",
-	"Grace", "Alan", "Lise", "Niels", "Dorothy", "Edwin", "Mae", "Stephen", "Valentina", "Youri",
-	"Sophie", "Émilie", "Pierre", "Irène", "Louis", "Hubert", "Claudie", "Thomas", "Jocelyn", "Chien-Shiung",
-}
 
 local function rarityColor(rarityId: string): Color3
 	local rarity = Research.RarityById[rarityId]
@@ -79,7 +76,7 @@ local function publishProgress(plot: any)
 		local progress = state.progress[tech.id] or 0
 		screen.Text = "🔬 " .. tech.name .. "\n" .. math.floor(progress / tech.cost * 100) .. " %"
 	elseif #state.scientists == 0 then
-		screen.Text = "CENTRE DE RECHERCHE\nRecrute un scientifique (R)"
+		screen.Text = "CENTRE DE RECHERCHE\nRecrute des scientifiques\nà la Boutique !"
 	elseif Research.nextAvailable(state.done) == nil then
 		screen.Text = "🔬 Toutes les avancées\nsont terminées !"
 	else
@@ -97,11 +94,23 @@ local function rebuildScientists(plot: any)
 	end
 	for index, scientist in base.research.scientists do
 		local slot = lab.slots[index]
+		local kind = Research.ScientistById[scientist.kind]
 		if not slot then
 			break
 		end
-		local rarity = Research.RarityById[scientist.rarity]
-		ModelLibrary.buildScientist(lab.scientists, slot, rarityColor(scientist.rarity), scientist.name, rarity.name)
+		if kind then
+			local rarity = Research.RarityById[kind.rarity]
+			local pack = Research.PackById[kind.pack]
+			ModelLibrary.buildScientist(
+				lab.scientists,
+				slot,
+				rarityColor(kind.rarity),
+				kind.name,
+				rarity.name .. " · " .. Research.speedText(kind.speed) .. " PR/s",
+				Color3.fromRGB(pack.color[1], pack.color[2], pack.color[3]),
+				kind.rarity == "mythic" or kind.rarity == "legendary"
+			)
+		end
 	end
 end
 
@@ -111,9 +120,17 @@ function ResearchService.publish(plot: any)
 	if base then
 		model:SetAttribute("ResearchDone", doneString(base.research))
 		model:SetAttribute("Scientists", HttpService:JSONEncode(base.research.scientists))
+		local discovered = {}
+		for _, kind in Research.Scientists do
+			if base.research.discovered[kind.id] then
+				table.insert(discovered, kind.id)
+			end
+		end
+		model:SetAttribute("Discovered", table.concat(discovered, ","))
 	else
 		model:SetAttribute("ResearchDone", "")
 		model:SetAttribute("Scientists", "[]")
+		model:SetAttribute("Discovered", "")
 	end
 	publishProgress(plot)
 	rebuildScientists(plot)
@@ -219,6 +236,16 @@ local function memberPlot(player: Player): any?
 	return nil
 end
 
+-- Le joueur est-il assez près de la boutique pour acheter un paquet ?
+function ResearchService.isAtShop(position: Vector3?): boolean
+	if not position then
+		return false
+	end
+	local x, z = Config.shopCenter()
+	local flat = Vector3.new(position.X - x, 0, position.Z - z)
+	return flat.Magnitude <= Config.Shop.radius + Config.Shop.reach
+end
+
 function ResearchService.roll(player: Player, packId: unknown)
 	if typeof(packId) ~= "string" then
 		return
@@ -228,8 +255,13 @@ function ResearchService.roll(player: Player, packId: unknown)
 	if not pack or not plot then
 		return
 	end
+	local root = CombatService.rootOf(player)
+	if not ResearchService.isAtShop(root and root.Position) then
+		notify(player, "Les paquets s'achètent à la Boutique de scientifiques, entre la station et l'Arène.", "error")
+		return
+	end
 	local base = plot.base
-	local cost = Research.packCost(pack, plot.incomePerSec)
+	local cost = Research.packCost(pack, base.rebirths or 0)
 	if base.credits < cost then
 		notify(player, "Il te manque " .. Format.credits(cost - base.credits) .. " pour le " .. pack.name .. ".", "error")
 		return
@@ -239,13 +271,11 @@ function ResearchService.roll(player: Player, packId: unknown)
 	BaseService.updateLeaderstats(plot)
 
 	local state = base.research
-	local rarityId = Research.rollRarity(pack, rng:NextNumber())
-	local scientist: Research.Scientist = {
-		id = state.nextId,
-		rarity = rarityId,
-		name = NAMES[rng:NextInteger(1, #NAMES)],
-	}
+	local kind = Research.rollScientist(pack, rng:NextNumber())
+	local scientist: Research.Scientist = { id = state.nextId, kind = kind.id }
 	state.nextId += 1
+	local isNew = not state.discovered[kind.id]
+	state.discovered[kind.id] = true
 	local kept = Research.addScientist(state.scientists, scientist)
 	ResearchService.countRecruit(player)
 	local refund = 0
@@ -259,13 +289,15 @@ function ResearchService.roll(player: Player, packId: unknown)
 		state.current = if nextTech then nextTech.id else nil
 	end
 
-	local rarity = Research.RarityById[rarityId]
-	BaseService.effect(plot, "scientist", rarityId, scientist.name, player.DisplayName, kept, refund)
+	local rarity = Research.RarityById[kind.rarity]
+	BaseService.effect(plot, "scientist", kind.id, player.DisplayName, isNew)
+	local speedText = Research.speedText(kind.speed) .. " PR/s"
 	for _, member in plot.members do
 		if kept then
-			notify(member, player.DisplayName .. " a recruté " .. scientist.name .. " (" .. rarity.name .. ", " .. rarity.speed .. " PR/s) !", if rarity.speed >= 8 then "success" else "info")
+			local rare = Research.RarityRank[kind.rarity] >= 3
+			notify(member, player.DisplayName .. " a recruté " .. kind.name .. " (" .. rarity.name .. ", " .. speedText .. ") !", if rare then "success" else "info")
 		else
-			notify(member, scientist.name .. " (" .. rarity.name .. ") n'a pas de place : le labo est plein de meilleurs scientifiques. Remboursé " .. Format.credits(refund) .. ".", "info")
+			notify(member, kind.name .. " (" .. speedText .. ") n'a pas de place : le labo est plein de scientifiques plus rapides. Remboursé " .. Format.credits(refund) .. ".", "info")
 		end
 	end
 	ResearchService.publish(plot)

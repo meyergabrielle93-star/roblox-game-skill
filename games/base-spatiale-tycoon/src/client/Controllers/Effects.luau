@@ -124,13 +124,16 @@ local function flash(color: Color3)
 	Debris:AddItem(screen, 1.3)
 end
 
--- Carte "Nouveau scientifique !" au centre de l'écran, de la couleur de sa rareté.
-function Effects.revealScientist(rarityId: string, name: string, recruiter: string)
-	local rarity = Research.RarityById[rarityId]
+-- Carte du scientifique tiré, au centre de l'écran, de la couleur de sa rareté.
+function Effects.revealScientist(kindId: string, recruiter: string, isNew: boolean)
+	local kind = Research.ScientistById[kindId]
 	local gui = player:FindFirstChild("PlayerGui")
-	if not rarity or not gui then
+	if not kind or not gui then
 		return
 	end
+	local rarityId = kind.rarity
+	local rarity = Research.RarityById[rarityId]
+	local pack = Research.PackById[kind.pack]
 	local color = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
 	local rank = Research.RarityRank[rarityId] or 1
 	Effects.playSound(if rank >= 3 then "RareScientist" else "Purchase", 0.7)
@@ -144,7 +147,7 @@ function Effects.revealScientist(rarityId: string, name: string, recruiter: stri
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.42)
-	frame.Size = UDim2.fromOffset(340, 150)
+	frame.Size = UDim2.fromOffset(360, 200)
 	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
 	frame.BackgroundTransparency = 0.05
 	frame.Parent = screen
@@ -159,10 +162,11 @@ function Effects.revealScientist(rarityId: string, name: string, recruiter: stri
 	scale.Scale = 0.4
 	scale.Parent = frame
 	local lines = {
-		{ text = "NOUVEAU SCIENTIFIQUE !", size = 0.24, y = 0.06, color = Color3.fromRGB(240, 245, 255) },
-		{ text = "👩‍🔬 " .. name, size = 0.28, y = 0.32, color = color },
-		{ text = string.upper(rarity.name) .. "  ·  " .. rarity.speed .. " PR/s", size = 0.2, y = 0.62, color = color },
-		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.13, y = 0.84, color = Color3.fromRGB(160, 175, 210) },
+		{ text = if isNew then "✨ NOUVEAU DANS LA COLLECTION ! ✨" else pack.name, size = 0.13, y = 0.05, color = Color3.fromRGB(240, 245, 255) },
+		{ text = "👩‍🔬 " .. kind.name, size = 0.22, y = 0.2, color = color },
+		{ text = kind.title, size = 0.12, y = 0.43, color = Color3.fromRGB(200, 210, 235) },
+		{ text = string.upper(rarity.name) .. " (" .. rarity.chance .. " %)  ·  " .. Research.speedText(kind.speed) .. " PR/s", size = 0.16, y = 0.58, color = color },
+		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.11, y = 0.82, color = Color3.fromRGB(160, 175, 210) },
 	}
 	for _, line in lines do
 		local label = Instance.new("TextLabel")
@@ -245,8 +249,8 @@ function Effects.init()
 			Effects.burst(a, Color3.fromRGB(255, 40, 60), 15)
 		elseif kind == "flag" then
 			Effects.playSound("Flag", 0.7)
-		elseif kind == "scientist" and typeof(a) == "string" and typeof(b) == "string" then
-			Effects.revealScientist(a, b, if typeof(c) == "string" then c else "")
+		elseif kind == "scientist" and typeof(a) == "string" then
+			Effects.revealScientist(a, if typeof(b) == "string" then b else "", c == true)
 		elseif kind == "research" then
 			Effects.playSound("Research", 0.7)
 			flash(Color3.fromRGB(120, 230, 255))

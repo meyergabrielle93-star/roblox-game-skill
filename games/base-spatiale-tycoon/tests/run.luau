@@ -273,6 +273,18 @@ local function angleDiff(a: number, b: number): number
 	return math.min(d, 360 - d)
 end
 eq(angleDiff(Config.plotAngle(1), Config.HubAngleDegrees), angleDiff(Config.plotAngle(Config.PlotCount), Config.HubAngleDegrees), "station au milieu de l'ouverture")
+-- boutique de scientifiques : dans le cercle des bases, entre la station et l'Arène, sans rien chevaucher
+local sx, sz = Config.shopCenter()
+local shopDistance = math.sqrt(sx * sx + sz * sz)
+check(shopDistance - Config.Shop.radius > Config.Arena.radius + 10, "boutique trop près de l'Arène")
+check(math.sqrt((sx - hx) ^ 2 + (sz - hz) ^ 2) > Config.Shop.radius + Config.HubRadius + 10, "boutique trop près de la station")
+for index, center in centers do
+	local d = math.sqrt((sx - center.x) ^ 2 + (sz - center.z) ^ 2)
+	check(d > Config.Shop.radius + plotRadius + 10, "boutique trop près de la base " .. index)
+	local mirror = centers[Config.PlotCount + 1 - index]
+	local dm = math.sqrt((sx - mirror.x) ^ 2 + (sz - mirror.z) ^ 2)
+	check(math.abs(d - dm) < 1e-6, "boutique aussi loin de la base " .. index .. " que de sa symétrique (équité)")
+end
 check(Config.Arena.captureRadius < Config.Arena.radius / 2, "cercle de capture au centre de l'Arène")
 
 -- Armes ---------------------------------------------------------------------------------------------------
@@ -304,58 +316,79 @@ check(not Weapons.isUnlocked(Weapons.ById.railgun, { drill_1 = true }, { ions = 
 
 -- Recherche -------------------------------------------------------------------------------------------------
 print("Recherche")
+local rarityTotal = 0
+for _, rarity in Research.Rarities do
+	rarityTotal += rarity.chance
+end
+eq(rarityTotal, 100, "les chances des raretés font 100 %")
+eq(Research.RarityById.common.chance, 40, "le moins rare : 40 %")
+eq(Research.RarityById.mythic.chance, 1, "le plus rare : 1 %")
+eq(#Research.Packs, 5, "5 paquets")
+eq(#Research.Scientists, 25, "25 scientifiques")
+local seenScientist, seenName = {}, {}
+for _, scientist in Research.Scientists do
+	check(not seenScientist[scientist.id], "scientifique en double : " .. scientist.id)
+	check(not seenName[scientist.name], "nom en double : " .. scientist.name)
+	seenScientist[scientist.id], seenName[scientist.name] = true, true
+	check(Research.PackById[scientist.pack] ~= nil, scientist.id .. " : paquet inconnu")
+	check(Research.RarityById[scientist.rarity] ~= nil, scientist.id .. " : rareté inconnue")
+	check(scientist.speed > 0, scientist.id .. " : vitesse positive")
+end
+local previousCost, previousExpected = 0, 0
 for _, pack in Research.Packs do
-	local total = 0
-	for rarityId, chance in pack.odds do
-		check(Research.RarityById[rarityId] ~= nil, pack.id .. " : rareté inconnue " .. rarityId)
-		total += chance
+	eq(#pack.scientists, 5, pack.id .. " : 5 scientifiques")
+	local total, rarities = 0, {}
+	for index, scientist in pack.scientists do
+		total += Research.chance(scientist)
+		check(not rarities[scientist.rarity], pack.id .. " : une seule carte par rareté")
+		rarities[scientist.rarity] = true
+		eq(scientist.rarity, Research.Rarities[index].id, pack.id .. " : cartes rangées du Commun au Mythique")
+		if index > 1 then
+			check(scientist.speed > pack.scientists[index - 1].speed, scientist.id .. " : plus rare = plus rapide")
+		end
 	end
 	eq(total, 100, pack.id .. " : les chances font 100 %")
 	-- tirages : la répartition suit les chances affichées
-	local counts = {}
-	local n = 20000
+	local counts, foreign = {}, 0
+	local n = 40000
 	math.randomseed(42)
 	for _ = 1, n do
-		local rarityId = Research.rollRarity(pack, math.random())
-		counts[rarityId] = (counts[rarityId] or 0) + 1
+		local scientist = Research.rollScientist(pack, math.random())
+		foreign += if scientist.pack == pack.id then 0 else 1
+		counts[scientist.id] = (counts[scientist.id] or 0) + 1
 	end
-	for rarityId, chance in pack.odds do
-		local observed = (counts[rarityId] or 0) / n * 100
-		check(math.abs(observed - chance) < 1.5, string.format("%s : %s observé %.1f %% pour %d %% annoncés", pack.id, rarityId, observed, chance))
+	eq(foreign, 0, pack.id .. " ne donne que ses propres scientifiques")
+	for _, scientist in pack.scientists do
+		local observed = (counts[scientist.id] or 0) / n * 100
+		local chance = Research.chance(scientist)
+		check(math.abs(observed - chance) < math.max(0.4, chance * 0.06), string.format("%s : %s observé %.2f %% pour %d %% annoncés", pack.id, scientist.id, observed, chance))
 	end
-	for rarityId in counts do
-		check((pack.odds[rarityId] or 0) > 0, pack.id .. " ne doit jamais donner " .. rarityId)
-	end
-	check(Research.rollRarity(pack, 0) ~= nil and Research.rollRarity(pack, 0.99999) ~= nil, pack.id .. " : bornes du tirage")
+	eq(Research.rollScientist(pack, 0).rarity, "common", pack.id .. " : borne basse du tirage")
+	eq(Research.rollScientist(pack, 0.995).rarity, "mythic", pack.id .. " : borne haute du tirage")
+	eq(Research.rollScientist(pack, 0.39999).rarity, "common", pack.id .. " : 40 % de Communs")
+	eq(Research.rollScientist(pack, 0.4).rarity, "rare", pack.id .. " : puis les Rares")
+	-- paquets plus chers = prix et vitesse moyenne plus élevés
+	local expected = Research.expectedSpeed(pack)
+	check(pack.cost > previousCost and expected > previousExpected, pack.id .. " : plus cher et meilleur que le précédent")
+	previousCost, previousExpected = pack.cost, expected
 end
--- paquets plus chers = vitesse moyenne plus élevée
-local previousSpeed, previousMin = 0, 0
-for _, pack in Research.Packs do
-	local expected = 0
-	for rarityId, chance in pack.odds do
-		expected += Research.RarityById[rarityId].speed * chance / 100
-	end
-	check(expected > previousSpeed and pack.minCost > previousMin, pack.id .. " : plus cher et meilleur que le précédent")
-	previousSpeed, previousMin = expected, pack.minCost
-end
-eq(Research.packCost(Research.Packs[1], 0), Research.Packs[1].minCost, "prix minimum d'un paquet")
-eq(Research.packCost(Research.Packs[1], 1000), 1000 * Research.Packs[1].incomeSeconds, "prix proportionnel aux revenus")
--- vitesses croissantes avec la rareté
-for i = 2, #Research.Rarities do
-	check(Research.Rarities[i].speed > Research.Rarities[i - 1].speed, "rareté " .. Research.Rarities[i].id .. " plus rapide")
-end
+eq(Research.packCost(Research.Packs[1], 0), Research.Packs[1].cost, "prix d'un paquet")
+eq(Research.packCost(Research.Packs[2], 2), math.floor(Research.Packs[2].cost * Config.RebirthCostScale ^ 2), "prix après 2 sauts")
+eq(Research.speedText(1.5), "1,5", "vitesse à virgule")
+eq(Research.speedText(16), "16", "vitesse entière")
 
--- le labo garde les meilleurs
+-- le labo garde les plus rapides
 local lab = {}
 for i = 1, Research.maxScientists do
-	check(Research.addScientist(lab, { id = i, rarity = "rare", name = "R" .. i }), "place libre")
+	check(Research.addScientist(lab, { id = i, kind = "clara" }), "place libre")
 end
 eq(#lab, Research.maxScientists, "labo plein")
-check(not Research.addScientist(lab, { id = 100, rarity = "common", name = "C" }), "un Commun ne remplace pas un Rare")
+check(not Research.addScientist(lab, { id = 100, kind = "leo" }), "un scientifique plus lent ne prend pas de place")
 eq(#lab, Research.maxScientists, "toujours " .. Research.maxScientists .. " places")
-check(Research.addScientist(lab, { id = 101, rarity = "legendary", name = "L" }), "un Légendaire prend une place")
-eq(lab[1].rarity, "legendary", "les meilleurs en premier")
-eq(Research.rate(lab), 20 + 3 * (Research.maxScientists - 1), "vitesse du labo")
+check(Research.addScientist(lab, { id = 101, kind = "ada" }), "un scientifique plus rapide prend une place")
+eq(lab[1].kind, "ada", "les plus rapides en premier")
+eq(Research.rate(lab), Research.ScientistById.ada.speed + Research.ScientistById.clara.speed * (Research.maxScientists - 1), "vitesse du labo")
+eq(Research.collectionCount({ leo = true, ada = true, inconnu = true }), 2, "collection")
 
 -- arbre des avancées
 local seenTech = {}
@@ -370,9 +403,10 @@ local state = Research.newState()
 eq(Research.nextAvailable(state.done) and Research.nextAvailable(state.done).id, "automation", "première avancée proposée")
 check(not Research.isAvailable("robotics", state.done), "Robotique verrouillée sans Champs de force")
 state.current = "forcefields"
-check(not Research.addProgress(state, "forcefields", 500), "pas encore terminée")
-eq(Research.stealAmount(state), math.floor(500 * Research.raidPercent), "part volable de la recherche en cours")
-check(Research.addProgress(state, "forcefields", 400), "terminée")
+local forcefieldsCost = Research.TechById.forcefields.cost
+check(not Research.addProgress(state, "forcefields", 400), "pas encore terminée")
+eq(Research.stealAmount(state), math.floor(400 * Research.raidPercent), "part volable de la recherche en cours")
+check(Research.addProgress(state, "forcefields", forcefieldsCost - 400), "terminée")
 check(state.done.forcefields and state.current == nil, "avancée enregistrée")
 check(Research.isAvailable("robotics", state.done), "Robotique disponible ensuite")
 eq(Research.stealAmount(state), 0, "rien à voler sans recherche en cours")
@@ -385,19 +419,18 @@ for _, tech in Research.Techs do
 	bonusAll[tech.id] = true
 end
 check(math.abs(Research.incomeBonus(bonusAll) - 1.1 * 1.15) < 1e-9, "bonus de revenus des avancées")
-local dirty = Research.sanitize({ current = "inconnue", progress = 3, scientists = { { rarity = "dieu" }, { id = 1, rarity = "rare", name = "A" } } })
-check(dirty.current == nil and type(dirty.progress) == "table" and #dirty.scientists == 1 and type(dirty.done) == "table", "sauvegarde abîmée nettoyée")
-check(type(Research.sanitize(nil).scientists) == "table", "sauvegarde absente")
-
--- rythme : temps pour tout rechercher avec un labo "typique"
-local totalPoints = 0
-for _, tech in Research.Techs do
-	totalPoints += tech.cost
-end
-local typical = 4 * Research.RarityById.rare.speed + 2 * Research.RarityById.epic.speed
-local researchMinutes = totalPoints / typical / 60
-print(string.format("  Tout rechercher avec 4 Rares + 2 Épiques (%d PR/s) : %.0f min", typical, researchMinutes))
-check(researchMinutes > 20 and researchMinutes < 120, "durée de la recherche raisonnable")
+local dirty = Research.sanitize({
+	current = "inconnue",
+	progress = 3,
+	discovered = { leo = true, fantome = true },
+	scientists = { { kind = "dieu" }, { id = 4, kind = "ada" }, { id = 1, rarity = "rare", name = "A" }, "x" },
+})
+check(dirty.current == nil and type(dirty.progress) == "table" and type(dirty.done) == "table", "sauvegarde abîmée nettoyée")
+eq(#dirty.scientists, 2, "scientifiques inconnus retirés, anciens convertis")
+eq(dirty.scientists[2].kind, "clara", "ancien Rare (3 PR/s) converti en scientifique à 3 PR/s")
+check(dirty.discovered.ada and dirty.discovered.clara and dirty.discovered.leo and not dirty.discovered.fantome, "collection nettoyée")
+check(dirty.nextId > 4, "identifiants suivants après les anciens")
+check(type(Research.sanitize(nil).scientists) == "table" and type(Research.sanitize(nil).discovered) == "table", "sauvegarde absente")
 
 -- Économie ---------------------------------------------------------------------------------------------------
 print("Économie")
@@ -422,6 +455,7 @@ local ctx = {
 	boostActive = false,
 }
 local credits, elapsed, steps = 0, 0, 0
+local timeline = {} -- revenus au fil de la partie (pour le rythme de la recherche)
 while true do
 	local nextItem = Economy.nextSuggestion(owned, bonusAll) -- recherche menée en parallèle
 	if not nextItem then
@@ -439,6 +473,7 @@ while true do
 	end
 	credits -= nextItem.cost
 	owned[nextItem.id] = true
+	table.insert(timeline, { time = elapsed, income = Economy.incomePerSecond(ctx) })
 	if steps > 100 then
 		check(false, "boucle infinie dans la simulation")
 		break
@@ -449,6 +484,41 @@ check(Economy.canRebirth(owned), "saut possible quand tout est construit")
 local minutes = elapsed / 60
 print(string.format("  Durée estimée d'une première base complète (solo, sans bonus) : %.0f min", minutes))
 check(minutes > 30 and minutes < 120, "durée de partie entre 30 et 120 minutes")
+
+-- rythme de la recherche : le labo est rempli avec le meilleur paquet qui coûte au plus 3 min de revenus
+local totalPoints = 0
+for _, tech in Research.Techs do
+	totalPoints += tech.cost
+end
+local points, t, k, researchDone = 0, 0, 1, nil
+local packTimes = {}
+while t < elapsed * 2 do
+	while k < #timeline and timeline[k + 1].time <= t do
+		k += 1
+	end
+	local income = timeline[k].income
+	local best = Research.Packs[1]
+	for _, pack in Research.Packs do
+		if pack.cost <= income * 180 then
+			best = pack
+			packTimes[pack.id] = packTimes[pack.id] or t
+		end
+	end
+	points += Research.maxScientists * Research.expectedSpeed(best) * 10
+	t += 10
+	if points >= totalPoints then
+		researchDone = t
+		break
+	end
+end
+check(researchDone ~= nil, "toutes les avancées sont faisables")
+local researchMinutes = (researchDone or 0) / 60
+print(string.format("  Toutes les avancées (labo rempli au fil de la partie) : %.0f min", researchMinutes))
+for _, pack in Research.Packs do
+	print(string.format("    %s intéressant à partir de %.0f min", pack.name, (packTimes[pack.id] or -60) / 60))
+	check(packTimes[pack.id] ~= nil and packTimes[pack.id] < elapsed, pack.id .. " devient utile avant la fin de la base")
+end
+check(researchMinutes > minutes * 0.5 and researchMinutes < minutes * 1.2, "la recherche s'étale sur la partie")
 
 local solo = Economy.teamMultiplier(ctx)
 ctx.memberCount = 2

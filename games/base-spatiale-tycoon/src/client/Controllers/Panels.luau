@@ -1,10 +1,12 @@
 --[[
-	Panels — les fenêtres du menu : Équipe, Combat, Recherche, Boutique, Hyperespace, Réglages.
+	Panels — les fenêtres du menu : Équipe, Combat, Recherche, Boutique (Robux), Hyperespace, Réglages,
+	et la Boutique de scientifiques (ouverte depuis ses présentoirs sur la carte ou la fenêtre Recherche).
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -512,17 +514,6 @@ local function rarityColor(rarityId: string): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
-local function oddsText(pack: Research.Pack): string
-	local parts = {}
-	for _, rarity in Research.Rarities do
-		local chance = pack.odds[rarity.id]
-		if chance and chance > 0 then
-			table.insert(parts, rarity.name .. " " .. chance .. " %")
-		end
-	end
-	return table.concat(parts, " · ")
-end
-
 local function duration(seconds: number): string
 	if seconds < 60 then
 		return math.ceil(seconds) .. " s"
@@ -546,24 +537,26 @@ local function renderResearch()
 
 	local scientists = State.scientists()
 	local rate = State.number("ResearchRate")
-	section(researchContent, "Mon labo (" .. #scientists .. "/" .. Research.maxScientists .. ")  ·  " .. Format.number(rate) .. " PR/s", nextOrder())
+	section(researchContent, "Mon labo (" .. #scientists .. "/" .. Research.maxScientists .. ")  ·  " .. Research.speedText(rate) .. " PR/s", nextOrder())
 	if #scientists == 0 then
 		paragraph(
 			researchContent,
-			"Aucun scientifique pour l'instant. Ouvre un paquet ci-dessous : chaque scientifique produit des points de recherche (PR) "
+			"Aucun scientifique pour l'instant. Va à la Boutique de scientifiques (entre la station et l'Arène) "
+				.. "et ouvre un paquet : chaque scientifique produit des points de recherche (PR) "
 				.. "pour débloquer des armes, des défenses et des bonus.",
 			nextOrder(),
 			Theme.Text
 		)
 	end
 	for _, scientist in scientists do
-		local rarity = Research.RarityById[scientist.rarity]
-		if not rarity then
+		local kind = Research.ScientistById[scientist.kind]
+		if not kind then
 			continue
 		end
+		local rarity = Research.RarityById[kind.rarity]
 		local line = row(researchContent, nextOrder(), 34)
 		Widgets.label({
-			Text = "👩‍🔬 " .. tostring(scientist.name) .. "  —  " .. rarity.name,
+			Text = "👩‍🔬 " .. kind.name .. "  —  " .. rarity.name,
 			Size = UDim2.new(0.7, 0, 1, -8),
 			Position = UDim2.fromOffset(10, 4),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -572,7 +565,7 @@ local function renderResearch()
 			Parent = line,
 		})
 		Widgets.label({
-			Text = rarity.speed .. " PR/s",
+			Text = Research.speedText(kind.speed) .. " PR/s",
 			Size = UDim2.new(0.26, 0, 1, -8),
 			Position = UDim2.new(0.72, 0, 0, 4),
 			TextXAlignment = Enum.TextXAlignment.Right,
@@ -582,25 +575,17 @@ local function renderResearch()
 		})
 	end
 
-	section(researchContent, "Recruter (paquets)", nextOrder())
-	local credits = State.number("Credits")
-	local income = State.number("IncomePerSec")
-	for _, pack in Research.Packs do
-		local cost = Research.packCost(pack, income)
-		local _, button = card(researchContent, nextOrder(), pack.name, pack.description .. "\nChances : " .. oddsText(pack))
-		button.Text = Format.cost(cost)
-		Widgets.setEnabled(button, credits >= cost)
-		Widgets.onClick(button, function()
-			Net.get("RollScientist"):FireServer(pack.id)
-		end)
-	end
-	paragraph(
+	local collection = Research.collectionCount(State.discovered())
+	local _, shopButton = card(
 		researchContent,
-		"Labo plein ? Un nouveau scientifique prend la place du moins bon. S'il est moins bon que tous les autres, "
-			.. "il repart et " .. math.floor(Research.dismissRefund * 100) .. " % du paquet sont remboursés. "
-			.. "Les scientifiques restent après un saut hyperespace.",
-		nextOrder()
+		nextOrder(),
+		"🧪 Collection : " .. collection .. " / " .. #Research.Scientists,
+		"5 paquets de 5 scientifiques à la Boutique, entre la station et l'Arène."
 	)
+	shopButton.Text = "Voir les paquets"
+	Widgets.onClick(shopButton, function()
+		Hud.open("Recruit")
+	end)
 
 	section(researchContent, "Avancées scientifiques", nextOrder())
 	local done = State.techsDone()
@@ -673,6 +658,92 @@ local function renderResearch()
 	)
 end
 
+-- Boutique de scientifiques ---------------------------------------------------------------------------------
+
+local recruitContent: ScrollingFrame
+
+-- Le joueur est-il à la boutique (même règle que le serveur) ?
+local function isAtShop(): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	local x, z = Config.shopCenter()
+	local flat = Vector3.new(root.Position.X - x, 0, root.Position.Z - z)
+	return flat.Magnitude <= Config.Shop.radius + Config.Shop.reach
+end
+
+local function renderRecruit()
+	clear(recruitContent)
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
+	end
+	if not State.plot then
+		paragraph(recruitContent, "Revendique une base pour recruter des scientifiques.", nextOrder(), Theme.Text)
+		return
+	end
+	local discovered = State.discovered()
+	local credits = State.number("Credits")
+	local rebirths = State.number("Rebirths")
+	local atShop = isAtShop()
+	paragraph(
+		recruitContent,
+		"Chaque paquet contient 5 scientifiques : tu en reçois UN au hasard. Plus il est rare, plus il travaille vite. "
+			.. "Collection : " .. Research.collectionCount(discovered) .. " / " .. #Research.Scientists .. ".",
+		nextOrder(),
+		Theme.Text
+	)
+	if not atShop then
+		paragraph(recruitContent, "📍 Pour acheter, va à la Boutique de scientifiques (entre la station et l'Arène).", nextOrder(), Theme.Gold)
+	end
+
+	for _, pack in Research.Packs do
+		local cost = Research.packCost(pack, rebirths)
+		local color = Color3.fromRGB(pack.color[1], pack.color[2], pack.color[3])
+		local frame, button = card(recruitContent, nextOrder(), "🧪 " .. pack.name, pack.description)
+		frame.BackgroundColor3 = Color3.fromRGB(30, 34, 56)
+		new("UIStroke", { Color = color, Thickness = 2, Parent = frame })
+		button.Text = if atShop then "Ouvrir · " .. Format.cost(cost) else Format.cost(cost)
+		Widgets.setEnabled(button, atShop and credits >= cost)
+		Widgets.onClick(button, function()
+			Net.get("RollScientist"):FireServer(pack.id)
+		end)
+		for _, kind in pack.scientists do
+			local rarity = Research.RarityById[kind.rarity]
+			local known = discovered[kind.id] == true
+			local line = row(recruitContent, nextOrder(), 30)
+			Widgets.label({
+				Text = (if known then "👩‍🔬 " .. kind.name else "❔ ???") .. "  —  " .. rarity.name,
+				Size = UDim2.new(0.62, 0, 1, -6),
+				Position = UDim2.fromOffset(14, 3),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = if known then rarityColor(rarity.id) else Theme.TextDim,
+				MaxTextSize = 16,
+				Parent = line,
+			})
+			Widgets.label({
+				Text = rarity.chance .. " %  ·  " .. Research.speedText(kind.speed) .. " PR/s",
+				Size = UDim2.new(0.34, 0, 1, -6),
+				Position = UDim2.new(0.64, 0, 0, 3),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = rarityColor(rarity.id),
+				MaxTextSize = 16,
+				Parent = line,
+			})
+		end
+	end
+	paragraph(
+		recruitContent,
+		"Labo plein (" .. Research.maxScientists .. " places) ? Un nouveau scientifique prend la place du plus lent. "
+			.. "S'il est plus lent que tous les autres, il repart et " .. math.floor(Research.dismissRefund * 100)
+			.. " % du paquet sont remboursés. Les scientifiques restent après un saut hyperespace.",
+		nextOrder()
+	)
+end
+
 -- Initialisation -----------------------------------------------------------------------------------------
 
 local renderers: { [string]: () -> () } = {}
@@ -681,6 +752,7 @@ function Panels.init()
 	teamContent = select(2, Hud.createModal("Team", "👥 Équipe"))
 	combatContent = select(2, Hud.createModal("Combat", "⚔️ Combat", 500))
 	researchContent = select(2, Hud.createModal("Research", "🔬 Recherche", 540))
+	recruitContent = select(2, Hud.createModal("Recruit", "🧪 Boutique de scientifiques", 560))
 	shopContent = select(2, Hud.createModal("Shop", "🛒 Boutique"))
 	rebirthContent = select(2, Hud.createModal("Rebirth", "🚀 Hyperespace", 420))
 	settingsContent = select(2, Hud.createModal("Settings", "⚙️ Réglages", 360))
@@ -688,6 +760,7 @@ function Panels.init()
 		Team = renderTeam,
 		Combat = renderCombat,
 		Research = renderResearch,
+		Recruit = renderRecruit,
 		Shop = renderShop,
 		Rebirth = renderRebirth,
 		Settings = renderSettings,
@@ -719,9 +792,44 @@ function Panels.init()
 	State.Changed:Connect(function(name)
 		if name ~= "Credits" and name ~= "IncomePerSec" and name ~= "Vault" and name ~= "ResearchProgress" then
 			rerender()
+		elseif name == "Credits" and Hud.isOpen("Recruit") then
+			rerender() -- crédits pour les paquets
 		elseif Hud.isOpen("Research") and name ~= "Vault" then
-			rerender() -- prix des paquets (crédits) et progression de la recherche
+			rerender() -- progression de la recherche
 		end
+	end)
+	-- la boutique se met à jour quand on entre dans la zone d'achat ou qu'on en sort
+	task.spawn(function()
+		local wasAtShop = false
+		while true do
+			task.wait(0.5)
+			local atShop = isAtShop()
+			if atShop ~= wasAtShop then
+				wasAtShop = atShop
+				if Hud.isOpen("Recruit") then
+					rerender()
+				end
+			end
+		end
+	end)
+	-- les présentoirs de la boutique ouvrent la fenêtre
+	task.spawn(function()
+		local world = Workspace:WaitForChild("World", 30)
+		local shop = world and world:WaitForChild("ScientistShop", 30)
+		if not shop then
+			return
+		end
+		local function hook(prompt: Instance)
+			if prompt:IsA("ProximityPrompt") and prompt.Name == "PackPrompt" then
+				prompt.Triggered:Connect(function()
+					Hud.open("Recruit")
+				end)
+			end
+		end
+		for _, descendant in shop:GetDescendants() do
+			hook(descendant)
+		end
+		shop.DescendantAdded:Connect(hook)
 	end)
 	Players.PlayerAdded:Connect(rerender)
 	Players.PlayerRemoving:Connect(rerender)

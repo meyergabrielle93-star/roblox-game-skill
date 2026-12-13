@@ -3,7 +3,8 @@
 	  - sans base : le cercle vert de la base libre la plus proche ;
 	  - avec base : le prochain bouton d'achat (le moins cher disponible) ;
 	    si le coffre contient de quoi le payer, la flèche mène d'abord au coffre ;
-	  - avec un butin : le chemin du retour vers sa base.
+	  - avec un butin : le chemin du retour vers sa base ;
+	  - sans scientifique : la boutique de scientifiques.
 	Désactivable dans les Réglages.
 ]]
 
@@ -76,20 +77,17 @@ local function vaultDoor(): BasePart?
 	return if door and door:IsA("BasePart") then door else nil
 end
 
-local function labScreen(): BasePart?
-	local plot = State.plot
-	local static = plot and plot:FindFirstChild("Static")
-	local lab = static and static:FindFirstChild("ResearchLab")
-	local screen = lab and lab:FindFirstChild("Screen")
-	return if screen and screen:IsA("BasePart") then screen else nil
+-- Présentoir central de la boutique de scientifiques.
+local function shopStand(): BasePart?
+	local world = Workspace:FindFirstChild("World")
+	local shop = world and world:FindFirstChild("ScientistShop")
+	local stand = shop and shop:FindFirstChild("Pack_" .. Research.Packs[#Research.Packs].id)
+	local pedestal = stand and stand:FindFirstChild("Pedestal")
+	return if pedestal and pedestal:IsA("BasePart") then pedestal else nil
 end
 
 local function cheapestPack(): number
-	local best = math.huge
-	for _, pack in Research.Packs do
-		best = math.min(best, Research.packCost(pack, State.number("IncomePerSec")))
-	end
-	return best
+	return Research.packCost(Research.Packs[1], State.number("Rebirths"))
 end
 
 local function update()
@@ -110,8 +108,8 @@ local function update()
 		and State.number("OwnedCount") >= 2
 		and State.number("Credits") >= cheapestPack()
 	then
-		targetPart = labScreen()
-		hint = "🔬 Recrute ton premier scientifique au Centre de recherche (touche R ou menu Recherche) !"
+		targetPart = shopStand()
+		hint = "🧪 Va à la Boutique de scientifiques (entre la station et l'Arène) ouvrir ton premier paquet !"
 	elseif not State.plot then
 		if root then
 			targetPart = nearestFreeClaimPad(root.Position)

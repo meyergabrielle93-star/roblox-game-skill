@@ -815,17 +815,44 @@ local chooseRemote = remotes.SetResearch.fire
 plotB.base.credits = 0
 plotB.base.research = Research.newState()
 plotB.incomePerSec = 0
-rollRemote(bob, "intern")
-check(#plotB.base.research.scientists == 0, "pas de recrutement sans crédits")
-plotB.base.credits = 1000000
+local shopX, shopZ = Config.shopCenter()
+local shopPosition = Vector3.new(shopX, 3, shopZ)
+check(CombatService.isInSafeZone(shopPosition), "la boutique de scientifiques est une zone sûre")
+check(not CombatService.isInSafeZone(Vector3.new(0, 3, 0)), "le centre de l'Arène n'est pas une zone sûre")
+check(WorldBuilder.shop ~= nil and #WorldBuilder.shop.prompts == #Research.Packs, "un présentoir par paquet à la boutique")
+bob.Character = makeCharacter(Vector3.new(0, 3, 0)) -- loin de la boutique
+plotB.base.credits = 1e9
 clock += 1
 rollRemote(bob, "intern")
+check(#plotB.base.research.scientists == 0, "pas d'achat loin de la boutique")
+check(string.find(lastNotification(bob), "Boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
+bob.Character = makeCharacter(shopPosition + Vector3.new(Config.Shop.radius + 2, 0, 0)) -- au bord de la boutique
+plotB.base.credits = 0
+clock += 1
+rollRemote(bob, "intern")
+check(#plotB.base.research.scientists == 0, "pas de recrutement sans crédits")
+plotB.base.credits = 1e9
+clock += 1
+local sentBefore = #sent
+rollRemote(bob, "intern")
 check(#plotB.base.research.scientists == 1, "un scientifique recruté")
-check(plotB.base.credits == 1000000 - Research.Packs[1].minCost, "paquet payé")
+check(plotB.base.credits == 1e9 - Research.Packs[1].cost, "paquet payé")
+local first = plotB.base.research.scientists[1]
+check(Research.ScientistById[first.kind] and Research.ScientistById[first.kind].pack == "intern", "un scientifique du Paquet Stagiaire")
+check(plotB.base.research.discovered[first.kind] == true, "ajouté à la collection")
+check(string.find(plotB.slot.model:GetAttribute("Discovered"), first.kind, 1, true) ~= nil, "collection répliquée")
+local reveal = nil
+for i = sentBefore + 1, #sent do
+	if sent[i].remote == "Effect" and sent[i].args[2] == "scientist" then
+		reveal = sent[i].args
+	end
+end
+check(reveal ~= nil and reveal[3] == first.kind and reveal[5] == true, "carte de révélation « nouveau dans la collection »")
 check(plotB.base.research.current == "automation", "le labo choisit la première recherche")
 check(type(plotB.slot.model:GetAttribute("Scientists")) == "string", "liste des scientifiques répliquée")
 check(#plotB.slot.lab.scientists:GetChildren() == 1, "le scientifique apparaît dans le labo")
 clock += 1
+alice.Character = makeCharacter(shopPosition)
 rollRemote(alice, "nobel")
 check(#plotB.base.research.scientists == 1, "Alice ne recrute pas pour la base de Bob")
 rollRemote(bob, "inconnu")
@@ -838,8 +865,16 @@ end
 check(#plotB.base.research.scientists == Research.maxScientists, "labo plafonné à " .. Research.maxScientists)
 check(#plotB.slot.lab.scientists:GetChildren() == Research.maxScientists, "6 scientifiques affichés")
 for _, scientist in plotB.base.research.scientists do
-	check(scientist.rarity ~= "common", "les Prix Nobel ont remplacé le Commun")
+	check(Research.speed(scientist) >= Research.ScientistById.victor.speed, "les Prix Nobel ont remplacé le Stagiaire")
 end
+check(Research.collectionCount(plotB.base.research.discovered) >= 2, "la collection grandit")
+-- le prix suit les sauts hyperespace
+plotB.base.rebirths = 1
+local creditsBefore = plotB.base.credits
+clock += 1
+rollRemote(bob, "intern")
+check(creditsBefore - plotB.base.credits >= Research.packCost(Research.Packs[1], 1) - math.floor(Research.packCost(Research.Packs[1], 1) * Research.dismissRefund) - 1, "prix après un saut")
+plotB.base.rebirths = 0
 
 -- choisir une recherche
 clock += 1

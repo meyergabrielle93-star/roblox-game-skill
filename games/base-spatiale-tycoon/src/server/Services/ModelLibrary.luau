@@ -940,7 +940,8 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 end
 
 -- Un scientifique : petite silhouette en blouse, auréole de la couleur de sa rareté.
-function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3, label: string, rarityName: string): Model
+-- `hatColor` : couleur du paquet d'origine ; `glow` : halo des Légendaires et Mythiques.
+function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3, label: string, rarityName: string, hatColor: Color3?, glow: boolean?): Model
 	local model = newModel("Scientist")
 	local legs = part(model, {
 		Name = "Legs",
@@ -966,6 +967,26 @@ function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
+	if hatColor then
+		vcyl(model, cf * CFrame.new(0, 4.55, 0), 0.35, 1.25, {
+			Name = "Hat",
+			Color = hatColor,
+			CanCollide = false,
+		})
+	end
+	if glow then
+		local halo = vcyl(model, cf * CFrame.new(0, 5.2, 0), 0.12, 1.6, {
+			Name = "Halo",
+			Color = color,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 8
+		light.Brightness = 1.5
+		light.Parent = halo
+	end
 	vcyl(model, cf * CFrame.new(0, 0.05, 0), 0.1, 2.6, {
 		Name = "Aura",
 		Color = color,

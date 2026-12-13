@@ -176,7 +176,7 @@ local function refresh()
 			.. " : "
 			.. math.floor(State.number("ResearchProgress") / tech.cost * 100)
 			.. " %  ·  "
-			.. Format.number(rate)
+			.. Research.speedText(rate)
 			.. " PR/s"
 	elseif rate <= 0 then
 		labels.research.Text = "🔬 Aucun scientifique — menu Recherche"

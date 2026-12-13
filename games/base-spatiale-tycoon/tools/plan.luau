@@ -118,7 +118,7 @@ local SIZE = 800
 local scale = SIZE / (Config.GroundRadius * 2 + 20)
 local function mx(x: number): number return SIZE / 2 + x * scale end
 local function mz(z: number): number return SIZE / 2 + z * scale end
-table.insert(M, string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">', SIZE, SIZE + 30))
+table.insert(M, string.format('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">', SIZE, SIZE + 48))
 table.insert(M, '<rect width="100%" height="100%" fill="#0b1020"/>')
 table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#4a4a50"/>', mx(0), mz(0), Config.GroundRadius * scale))
 local colors = { "#00c8ff", "#ff50c8", "#ff9628", "#78ff50", "#a06eff" }
@@ -150,7 +150,12 @@ label(0, -22, "ARÈNE", "#ffc83c")
 label(0, 4, "🚩", "#fff")
 table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#1e3a50" stroke="#00c8ff" stroke-width="3"/>', mx(hx), mz(hz), Config.HubRadius * scale))
 label(hx, hz, "STATION (zone sûre)", "#00c8ff")
+local sx, sz = Config.shopCenter()
+table.insert(M, string.format('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#3c3458" stroke="#ff78dc" stroke-width="3"/>', mx(sx), mz(sz), Config.Shop.radius * scale))
+table.insert(M, string.format('<text x="%.1f" y="%.1f" font-size="13" fill="#ff8ce6" font-family="sans-serif" font-weight="bold">BOUTIQUE</text>', mx(sx) + Config.Shop.radius * scale + 8, mz(sz) - 2))
+table.insert(M, string.format('<text x="%.1f" y="%.1f" font-size="11" fill="#ff8ce6" font-family="sans-serif">scientifiques · zone sûre</text>', mx(sx) + Config.Shop.radius * scale + 8, mz(sz) + 12))
 table.insert(M, string.format('<text x="10" y="%d" font-size="12" fill="#a0afd2" font-family="sans-serif">Vue du dessus. Chaque base a son entrée tournée vers l\'Arène ; la station d\'apparition est dans l\'ouverture de l\'arc.</text>', SIZE + 20))
+table.insert(M, string.format('<text x="10" y="%d" font-size="12" fill="#a0afd2" font-family="sans-serif">La boutique de scientifiques est sur l\'allée entre la station et l\'Arène, à égale distance des bases 1 et 5.</text>', SIZE + 38))
 table.insert(M, "</svg>")
 fs.writeFile("docs/plan-carte.svg", table.concat(M, "\n"))
 print("docs/plan-carte.svg écrit")

@@ -1,7 +1,8 @@
 --[[
 	WorldBuilder — génère tout le décor au lancement du serveur :
 	éclairage spatial, sol lunaire, Arène centrale avec son drapeau, station d'apparition
-	(zone sûre), panneaux, et les 5 bases (vides) disposées en arc de cercle autour de l'Arène.
+	(zone sûre), boutique de scientifiques (zone sûre), panneaux, et les 5 bases (vides)
+	disposées en arc de cercle autour de l'Arène.
 
 	Vue du dessus (l'Arène est au centre, la station dans l'ouverture de l'arc) :
 
@@ -9,6 +10,7 @@
 	    Base 4          Base 2
 	            ARÈNE
 	    Base 5          Base 1
+	           Boutique
 	           Station
 ]]
 
@@ -20,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local Format = require(Shared.Format)
+local Research = require(Shared.Research)
 
 local ModelLibrary = require(script.Parent.ModelLibrary)
 
@@ -71,6 +74,12 @@ local function hubPosition(): Vector3
 	return Vector3.new(x, 0, z)
 end
 WorldBuilder.hubPosition = hubPosition
+
+local function shopPosition(): Vector3
+	local x, z = Config.shopCenter()
+	return Vector3.new(x, 0, z)
+end
+WorldBuilder.shopPosition = shopPosition
 
 -- Petits utilitaires d'interface 3D -----------------------------------------------------
 
@@ -190,6 +199,9 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 			return false
 		end
 		if (position - hub).Magnitude < Config.HubRadius + 4 + margin then
+			return false
+		end
+		if (position - shopPosition()).Magnitude < Config.Shop.radius + 4 + margin then
 			return false
 		end
 		-- pas sur les allées (une tous les 60° autour de l'Arène)
@@ -344,7 +356,7 @@ local function buildHub(parent: Instance): Instance
 			.. "3. Les autres équipes peuvent piller ton coffre ! Achète des barrières laser et des tours.\n"
 			.. "4. Tes constructions débloquent des armes. La station est une zone sûre.\n"
 			.. "5. Tiens le DRAPEAU au centre de l'Arène : +15 % de revenus pour ton équipe.\n"
-			.. "6. Recrute des SCIENTIFIQUES (menu Recherche) pour débloquer armes et défenses.\n"
+			.. "6. Achète des paquets de SCIENTIFIQUES à la Boutique : ils débloquent armes et défenses.\n"
 			.. "7. Invite un ami (menu Équipe) et construis la fusée pour le SAUT HYPERESPACE.",
 		{
 			Size = UDim2.fromScale(1, 0.74),
@@ -382,6 +394,168 @@ local function buildHub(parent: Instance): Instance
 
 	hub.Parent = parent
 	return hub
+end
+
+-- Boutique de scientifiques ------------------------------------------------------------------
+-- Plateforme ronde sur l'allée station -> Arène : 4 présentoirs autour, le Paquet Galactique au centre.
+-- Chaque présentoir a une ProximityPrompt "PackPrompt" (attribut PackId) qui ouvre la boutique côté client.
+
+export type ShopInfo = {
+	model: Model,
+	center: Vector3,
+	prompts: { ProximityPrompt },
+}
+
+local function packColor(pack: Research.Pack): Color3
+	return Color3.fromRGB(pack.color[1], pack.color[2], pack.color[3])
+end
+
+local function buildPackStand(parent: Instance, position: Vector3, facing: Vector3, pack: Research.Pack, big: boolean): ProximityPrompt
+	local color = packColor(pack)
+	local scale = if big then 1.3 else 1
+	local stand = Instance.new("Model")
+	stand.Name = "Pack_" .. pack.id
+	vcyl(stand, CFrame.new(position + Vector3.new(0, 1.6, 0)), 2, 5 * scale, {
+		Name = "Pedestal",
+		Color = Color3.fromRGB(40, 44, 60),
+		Material = Enum.Material.Metal,
+	})
+	vcyl(stand, CFrame.new(position + Vector3.new(0, 2.65, 0)), 0.1, 5.4 * scale, {
+		Color = color,
+		Material = Enum.Material.Neon,
+	})
+	-- la carte géante qui flotte au-dessus du présentoir
+	local cardHeight = 5.6 * scale
+	local cardCFrame = CFrame.lookAt(position + Vector3.new(0, 3.4 + cardHeight / 2, 0), position + Vector3.new(facing.X, 3.4 + cardHeight / 2, facing.Z))
+	local card = part(stand, {
+		Name = "Card",
+		Size = Vector3.new(4 * scale, cardHeight, 0.3),
+		CFrame = cardCFrame,
+		Color = Color3.fromRGB(16, 20, 36),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	part(stand, {
+		Size = Vector3.new(4 * scale + 0.4, cardHeight + 0.4, 0.2),
+		CFrame = cardCFrame * CFrame.new(0, 0, 0.1),
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = surfaceGui(card, face, 50)
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.Parent = gui
+		textLabel(frame, "🧪", { Size = UDim2.fromScale(1, 0.3), Position = UDim2.fromScale(0, 0.06) })
+		textLabel(frame, string.upper(pack.name), {
+			Size = UDim2.fromScale(0.9, 0.26),
+			Position = UDim2.fromScale(0.05, 0.38),
+			TextColor3 = color,
+			Font = Enum.Font.GothamBlack,
+		})
+		textLabel(frame, "5 scientifiques\n" .. Format.cost(pack.cost), {
+			Size = UDim2.fromScale(0.9, 0.2),
+			Position = UDim2.fromScale(0.05, 0.7),
+			TextColor3 = Color3.fromRGB(220, 230, 255),
+			Font = Enum.Font.GothamMedium,
+		})
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PackPrompt"
+	prompt.ActionText = "Voir les paquets"
+	prompt.ObjectText = pack.name
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("PackId", pack.id)
+	prompt.Parent = stand:FindFirstChild("Pedestal")
+	stand.Parent = parent
+	return prompt
+end
+
+local function buildShop(parent: Instance): ShopInfo
+	local shop = Instance.new("Model")
+	shop.Name = "ScientistShop"
+	shop:SetAttribute("SafeZone", true)
+	local c = shopPosition()
+	local toArena = -c.Unit
+	local radius = Config.Shop.radius
+	vcyl(shop, CFrame.new(c + Vector3.new(0, 0.5, 0)), 1, radius * 2, {
+		Name = "Platform",
+		Color = Color3.fromRGB(60, 52, 88),
+		Material = Enum.Material.DiamondPlate,
+	})
+	vcyl(shop, CFrame.new(c + Vector3.new(0, 0.55, 0)), 1, radius * 2 + 1.5, {
+		Color = Color3.fromRGB(255, 120, 220),
+		Material = Enum.Material.Neon,
+	})
+	-- piliers et anneau lumineux (en dehors de l'allée)
+	local axis = math.deg(math.atan2(toArena.Z, toArena.X))
+	for _, offset in { 40, 90, 140, 220, 270, 320 } do
+		local angle = math.rad(axis + offset)
+		local at = c + Vector3.new(math.cos(angle) * (radius - 1.5), 0, math.sin(angle) * (radius - 1.5))
+		part(shop, {
+			Name = "Pillar",
+			Size = Vector3.new(1.4, 16, 1.4),
+			CFrame = CFrame.new(at + Vector3.new(0, 9, 0)),
+			Color = Color3.fromRGB(110, 116, 128),
+			Material = Enum.Material.Metal,
+		})
+	end
+	local ringSegments = 24
+	for k = 0, ringSegments - 1 do
+		local a0 = math.rad(k * 360 / ringSegments)
+		local a1 = math.rad((k + 1) * 360 / ringSegments)
+		local p0 = c + Vector3.new(math.cos(a0) * (radius - 1.5), 17.5, math.sin(a0) * (radius - 1.5))
+		local p1 = c + Vector3.new(math.cos(a1) * (radius - 1.5), 17.5, math.sin(a1) * (radius - 1.5))
+		part(shop, {
+			Size = Vector3.new(0.8, 0.8, (p1 - p0).Magnitude + 0.3),
+			CFrame = CFrame.lookAt((p0 + p1) / 2, p1),
+			Color = Color3.fromRGB(255, 120, 220),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+	-- enseigne
+	local sign = part(shop, {
+		Name = "SignAnchor",
+		Size = Vector3.new(1, 1, 1),
+		CFrame = CFrame.new(c + Vector3.new(0, 22, 0)),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	local signGui = Instance.new("BillboardGui")
+	signGui.Size = UDim2.fromOffset(340, 70)
+	signGui.MaxDistance = 500
+	signGui.LightInfluence = 0
+	signGui.Parent = sign
+	textLabel(signGui, "🧪 BOUTIQUE DE SCIENTIFIQUES\nzone sûre", {
+		TextColor3 = Color3.fromRGB(255, 140, 230),
+		TextStrokeTransparency = 0.3,
+	})
+
+	-- présentoirs : 4 autour (de part et d'autre de l'allée), le plus rare au centre
+	local prompts = {}
+	local offsets = { -120, -60, 60, 120 } -- degrés autour de la direction de l'Arène
+	for index, pack in Research.Packs do
+		local position: Vector3
+		local big = index == #Research.Packs
+		if big then
+			position = c
+		else
+			local angle = math.rad(axis + offsets[index])
+			position = c + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)
+		end
+		-- les cartes regardent l'allée (le centre), la carte centrale regarde la station
+		local facing = if big then c - toArena * 10 else Vector3.new(c.X, 0, c.Z)
+		table.insert(prompts, buildPackStand(shop, position, facing, pack, big))
+	end
+
+	shop.Parent = parent
+	return { model = shop, center = c, prompts = prompts }
 end
 
 -- Bases ---------------------------------------------------------------------------------
@@ -747,6 +921,7 @@ function WorldBuilder.path(parent: Instance, from: Vector3, to: Vector3, color: 
 end
 
 WorldBuilder.arena = nil :: ArenaInfo?
+WorldBuilder.shop = nil :: ShopInfo?
 
 function WorldBuilder.build(): { PlotSlot }
 	setupLighting()
@@ -770,10 +945,14 @@ function WorldBuilder.build(): { PlotSlot }
 	buildGround(world, centers)
 	buildHub(world)
 	WorldBuilder.arena = buildArena(world)
-	-- allée station -> Arène
+	WorldBuilder.shop = buildShop(world)
+	-- allée station -> boutique -> Arène
 	local hub = hubPosition()
 	local toArena = -hub.Unit
-	WorldBuilder.path(world, hub + toArena * Config.HubRadius + Vector3.new(0, 1, 0), -toArena * Config.Arena.radius + Vector3.new(0, 1, 0), Color3.fromRGB(0, 200, 255))
+	local shop = shopPosition()
+	local lift = Vector3.new(0, 1, 0)
+	WorldBuilder.path(world, hub + toArena * Config.HubRadius + lift, shop - toArena * Config.Shop.radius + lift, Color3.fromRGB(0, 200, 255))
+	WorldBuilder.path(world, shop + toArena * Config.Shop.radius + lift, -toArena * Config.Arena.radius + lift, Color3.fromRGB(0, 200, 255))
 	buildSkyObjects(world)
 
 	-- Le terrain par défaut d'un nouveau place (Baseplate) n'est pas utile ici.
