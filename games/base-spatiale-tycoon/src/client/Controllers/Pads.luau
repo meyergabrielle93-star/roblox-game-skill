@@ -13,9 +13,9 @@ local State = require(script.Parent.State)
 
 local Pads = {}
 
-local AFFORDABLE = Color3.fromRGB(60, 255, 120)
-local TOO_EXPENSIVE = Color3.fromRGB(255, 80, 80)
-local OTHER_TEAM = Color3.fromRGB(110, 120, 150)
+local AFFORDABLE = Color3.fromRGB(80, 205, 125)
+local TOO_EXPENSIVE = Color3.fromRGB(175, 75, 70)
+local OTHER_TEAM = Color3.fromRGB(85, 92, 110)
 
 local function paintPlot(plot: Model)
 	local pads = plot:FindFirstChild("Pads")
@@ -26,12 +26,14 @@ local function paintPlot(plot: Model)
 	local credits = State.number("Credits")
 	for _, pad in pads:GetChildren() do
 		if pad:IsA("BasePart") and pad:GetAttribute("State") == "available" then
-			if not mine then
-				pad.Color = OTHER_TEAM
-			else
+			-- seuls les boutons que je peux acheter brillent ; les autres restent mats
+			local affordable = false
+			if mine then
 				local cost = pad:GetAttribute("Cost")
-				pad.Color = if typeof(cost) == "number" and credits >= cost then AFFORDABLE else TOO_EXPENSIVE
+				affordable = typeof(cost) == "number" and credits >= cost
 			end
+			pad.Color = if not mine then OTHER_TEAM elseif affordable then AFFORDABLE else TOO_EXPENSIVE
+			pad.Material = if affordable then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 	end
 end

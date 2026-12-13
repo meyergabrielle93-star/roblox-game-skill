@@ -27,7 +27,8 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 0
+        "ClockTime": 0,
+        "Technology": "Future"
       }
     },
     "Players": {
@@ -38,6 +39,11 @@
     "TextChatService": {
       "$properties": {
         "ChatVersion": "TextChatService"
+      }
+    },
+    "MaterialService": {
+      "$properties": {
+        "Use2022Materials": true
       }
     }
   }

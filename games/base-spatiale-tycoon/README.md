@@ -177,12 +177,24 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
 | Changer les couleurs du sol de la planète, la lumière, l'horizon | `WorldBuilder.luau` (tableau `Planet` et `setupLighting`) |
+| Plus ou moins de néon sur les bâtiments | `ModelLibrary.luau` (`NEON_MAX_FACE` : taille maximale d'une pièce néon) et le halo dans `setupLighting` (`BloomEffect`) |
 | Régler les vaisseaux du ciel et les étoiles filantes (nombre, vitesse, fréquence) | `src/client/Controllers/SkyController.luau` (en haut du fichier) |
 | Changer la forme des vaisseaux | `src/shared/Spaceships.luau` |
 
 Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de progression :
 
 ![Plan d'une base](docs/plan-base.svg)
+
+### Style graphique
+
+- Éclairage **Future** et **matériaux 2022** de Roblox (réglés dans `default.project.json`) : ombres et reflets
+  réalistes, textures modernes du sable, de la roche et du métal.
+- Le néon est réservé aux petits voyants ; les grandes bandes colorées sont en métal peint. Les boutons
+  d'achat ne s'allument que lorsqu'on peut se les offrir.
+- Les bases sont entourées d'une clôture en métal ; le champ d'énergie n'est plus qu'un léger scintillement.
+- Les montagnes sont en **Terrain** (relief arrondi et naturel) ; une limite invisible ferme la carte.
+- Les bâtiments restent des assemblages de formes simples générées par code. Pour un rendu vraiment détaillé,
+  remplace-les par des modèles 3D (dossier `CustomModels`, voir *Personnaliser*).
 
 ## Architecture
 

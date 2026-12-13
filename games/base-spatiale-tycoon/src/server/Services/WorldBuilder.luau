@@ -34,15 +34,15 @@ local ball = ModelLibrary.ball
 local WorldBuilder = {}
 
 WorldBuilder.PlotColors = {
-	Color3.fromRGB(0, 200, 255), -- cyan
-	Color3.fromRGB(255, 80, 200), -- magenta
-	Color3.fromRGB(255, 150, 40), -- orange
-	Color3.fromRGB(120, 255, 80), -- vert
-	Color3.fromRGB(160, 110, 255), -- violet
+	Color3.fromRGB(45, 165, 215), -- cyan
+	Color3.fromRGB(205, 80, 165), -- magenta
+	Color3.fromRGB(230, 140, 55), -- orange
+	Color3.fromRGB(110, 195, 85), -- vert
+	Color3.fromRGB(145, 110, 225), -- violet
 }
 WorldBuilder.PlotColorNames = { "Cyan", "Magenta", "Orange", "Verte", "Violette" }
 
-WorldBuilder.FreeColor = Color3.fromRGB(60, 255, 120)
+WorldBuilder.FreeColor = Color3.fromRGB(80, 205, 125)
 
 export type PlotSlot = {
 	id: number,
@@ -137,6 +137,7 @@ local function setupLighting()
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.3
 	Lighting.FogEnd = 100000
 
 	for _, child in Lighting:GetChildren() do
@@ -160,15 +161,15 @@ local function setupLighting()
 	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.8
-	bloom.Size = 30
-	bloom.Threshold = 0.85
+	bloom.Intensity = 0.3
+	bloom.Size = 20
+	bloom.Threshold = 0.95
 	bloom.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
-	color.Brightness = 0.05
-	color.Saturation = 0.2
-	color.Contrast = 0.1
+	color.Brightness = 0.03
+	color.Saturation = 0.02
+	color.Contrast = 0.12
 	color.TintColor = Color3.fromRGB(255, 246, 240)
 	color.Parent = Lighting
 end
@@ -217,7 +218,7 @@ local function buildLandingPad(parent: Instance, position: Vector3, facing: numb
 	})
 	vcyl(pad, CFrame.new(position + Vector3.new(0, 0.35, 0)), 0.6, 36, {
 		Color = color,
-		Material = Enum.Material.Neon,
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 	})
 	vcyl(pad, CFrame.new(position + Vector3.new(0, 0.4, 0)), 0.6, 33, {
@@ -242,6 +243,63 @@ local function buildLandingPad(parent: Instance, position: Vector3, facing: numb
 	for _, offset in { Vector3.new(-3, 0, -4), Vector3.new(3, 0, -4), Vector3.new(0, 0, 6) } do
 		local foot = CFrame.new(position) * CFrame.Angles(0, facing, 0) * CFrame.new(offset)
 		vcyl(pad, foot * CFrame.new(0, height / 2 + 0.3, 0), height - 0.6, 0.8, { Color = Color3.fromRGB(60, 64, 78), Material = Enum.Material.Metal })
+	end
+end
+
+-- Montagnes en Terrain : boules de roche qui se fondent les unes dans les autres, avec des
+-- contreforts de sable. Renvoie false si le Terrain n'est pas disponible (tests hors Roblox).
+function WorldBuilder.terrainMountains(terrain: any, rng: Random): boolean
+	local ok, err = pcall(function()
+		terrain:SetMaterialColor(Enum.Material.Rock, Planet.mountain)
+		terrain:SetMaterialColor(Enum.Material.Sand, Planet.sandLight)
+		terrain:SetMaterialColor(Enum.Material.Ground, Planet.rockDark)
+		local count = 56
+		for i = 1, count do
+			local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.03, 0.03)
+			local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local radius = Config.GroundRadius + 85 + rng:NextNumber(0, 50)
+			local base = outward * radius
+			local size = rng:NextNumber(45, 75)
+			terrain:FillBall(base + Vector3.new(0, -size * 0.25, 0), size, Enum.Material.Rock)
+			local peak = base + outward * rng:NextNumber(0, 20) + Vector3.new(rng:NextNumber(-15, 15), size * 0.45, rng:NextNumber(-15, 15))
+			terrain:FillBall(peak, size * rng:NextNumber(0.4, 0.55), if i % 4 == 0 then Enum.Material.Ground else Enum.Material.Rock)
+			-- contrefort de sable au pied, côté bases
+			terrain:FillBall(base - outward * size * 0.5 + Vector3.new(0, -size * 0.3, 0), size * 0.55, Enum.Material.Sand)
+		end
+	end)
+	if not ok then
+		warn("[WorldBuilder] montagnes en Terrain impossibles : " .. tostring(err))
+	end
+	return ok
+end
+
+-- Montagnes en blocs de roche (secours si le Terrain est indisponible).
+local function buildBlockMountains(mountains: Instance, rng: Random)
+	local count = 40
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.04, 0.04)
+		local radius = Config.GroundRadius + 75 + rng:NextNumber(0, 40)
+		local base = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		local width = rng:NextNumber(95, 140)
+		local height = rng:NextNumber(55, 130)
+		local yaw = CFrame.Angles(0, -angle + rng:NextNumber(-0.3, 0.3), 0)
+		part(mountains, {
+			Name = "Mountain",
+			Size = Vector3.new(width * 0.7, height, width),
+			CFrame = CFrame.new(base + Vector3.new(0, height * 0.3, 0)) * yaw * CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, rng:NextNumber(-0.12, 0.12)),
+			Color = if i % 3 == 0 then Planet.rockDark else Planet.mountain,
+			Material = Enum.Material.Rock,
+		})
+		local peak = height * rng:NextNumber(0.4, 0.7)
+		part(mountains, {
+			Name = "Peak",
+			Size = Vector3.new(width * 0.4, peak, width * 0.5),
+			CFrame = CFrame.new(base + Vector3.new(rng:NextNumber(-15, 15), height * 0.8, rng:NextNumber(-15, 15)))
+				* yaw
+				* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6.28), rng:NextNumber(-0.35, 0.35)),
+			Color = Planet.rock,
+			Material = Enum.Material.Rock,
+		})
 	end
 end
 
@@ -399,8 +457,8 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 				Size = Vector3.new(height * 0.28, height, height * 0.28),
 				CFrame = CFrame.new(position + offset) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
 				Color = color,
-				Material = if i % 2 == 0 then Enum.Material.Glass else Enum.Material.Neon,
-				Transparency = if i % 2 == 0 then 0.25 else 0,
+				Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass,
+				Transparency = if i == 1 then 0 else 0.3,
 				CastShadow = false,
 			})
 			first = first or crystal
@@ -408,8 +466,8 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		if first then
 			local light = Instance.new("PointLight")
 			light.Color = color
-			light.Range = 20
-			light.Brightness = 1.6
+			light.Range = 16
+			light.Brightness = 0.9
 			light.Parent = first
 		end
 	end)
@@ -434,35 +492,30 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		warn("[WorldBuilder] aucune place pour les vaisseaux posés")
 	end
 
-	-- ceinture de montagnes à l'horizon (elle ferme aussi la carte)
+	-- ceinture de montagnes à l'horizon
 	local mountains = Instance.new("Folder")
 	mountains.Name = "Mountains"
 	mountains.Parent = parent
-	local count = 40
-	for i = 1, count do
-		local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.04, 0.04)
-		local radius = Config.GroundRadius + 75 + rng:NextNumber(0, 40)
-		local base = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-		local width = rng:NextNumber(95, 140)
-		local height = rng:NextNumber(55, 130)
-		local yaw = CFrame.Angles(0, -angle + rng:NextNumber(-0.3, 0.3), 0)
-		part(mountains, {
-			Name = "Mountain",
-			Size = Vector3.new(width * 0.7, height, width),
-			CFrame = CFrame.new(base + Vector3.new(0, height * 0.3, 0)) * yaw * CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, rng:NextNumber(-0.12, 0.12)),
-			Color = if i % 3 == 0 then Planet.rockDark else Planet.mountain,
-			Material = Enum.Material.Rock,
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if not (terrain and WorldBuilder.terrainMountains(terrain, rng)) then
+		buildBlockMountains(mountains, rng)
+	end
+	-- limite invisible de la carte (on ne peut pas passer par-dessus les montagnes)
+	local boundaryRadius = Config.GroundRadius + 150
+	local segments = 48
+	for i = 0, segments - 1 do
+		local angle = (i + 0.5) / segments * math.pi * 2
+		local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * boundaryRadius
+		local w = part(mountains, {
+			Name = "Boundary",
+			-- X : le long du cercle ; Z : épaisseur (vers le centre)
+			Size = Vector3.new(2 * boundaryRadius * math.sin(math.pi / segments) + 2, 400, 4),
+			CFrame = CFrame.lookAt(position + Vector3.new(0, 200, 0), Vector3.new(0, 200, 0)),
+			Transparency = 1,
+			CastShadow = false,
 		})
-		local peak = height * rng:NextNumber(0.4, 0.7)
-		part(mountains, {
-			Name = "Peak",
-			Size = Vector3.new(width * 0.4, peak, width * 0.5),
-			CFrame = CFrame.new(base + Vector3.new(rng:NextNumber(-15, 15), height * 0.8, rng:NextNumber(-15, 15)))
-				* yaw
-				* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6.28), rng:NextNumber(-0.35, 0.35)),
-			Color = Planet.rock,
-			Material = Enum.Material.Rock,
-		})
+		w.CanQuery = false
+		w.CanTouch = false
 	end
 end
 
@@ -479,9 +532,15 @@ local function boardAt(parent: Instance, center: Vector3, angleDeg: number, radi
 		Material = Enum.Material.SmoothPlastic,
 	})
 	part(parent, {
-		Size = Vector3.new(size.X + 1, 0.5, 1),
-		CFrame = board.CFrame * CFrame.new(0, size.Y / 2 + 0.25, 0),
-		Color = Color3.fromRGB(0, 200, 255),
+		Size = Vector3.new(size.X + 1, 0.6, 1),
+		CFrame = board.CFrame * CFrame.new(0, size.Y / 2 + 0.3, 0),
+		Color = Color3.fromRGB(95, 102, 116),
+		Material = Enum.Material.Metal,
+	})
+	part(parent, {
+		Size = Vector3.new(size.X - 2, 0.15, 1.05),
+		CFrame = board.CFrame * CFrame.new(0, size.Y / 2 + 0.05, 0),
+		Color = Color3.fromRGB(60, 160, 200),
 		Material = Enum.Material.Neon,
 	})
 	for _, side in { -1, 1 } do
@@ -506,13 +565,22 @@ local function buildHub(parent: Instance): Instance
 		Color = Color3.fromRGB(175, 180, 192),
 		Material = Enum.Material.DiamondPlate,
 	})
-	vcyl(hub, CFrame.new(c + Vector3.new(0, 0.55, 0)), 1, Config.HubRadius * 2 + 1.5, {
-		Color = Color3.fromRGB(0, 200, 255),
+	-- liseré : disque un peu plus large, placé sous la plateforme (seul le bord dépasse)
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 0.4, 0)), 0.8, Config.HubRadius * 2 + 1.5, {
+		Name = "Trim",
+		Color = Color3.fromRGB(60, 160, 200),
 		Material = Enum.Material.Neon,
 	})
-	vcyl(hub, CFrame.new(c + Vector3.new(0, 1.05, 0)), 0.1, 14, {
-		Color = Color3.fromRGB(0, 200, 255),
-		Material = Enum.Material.Neon,
+	-- marquage du point d'apparition
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 1.03, 0)), 0.06, 15, {
+		Name = "SpawnRing",
+		Color = Color3.fromRGB(70, 150, 185),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	vcyl(hub, CFrame.new(c + Vector3.new(0, 1.05, 0)), 0.06, 13, {
+		Color = Color3.fromRGB(95, 100, 112),
+		Material = Enum.Material.Metal,
 		CanCollide = false,
 	})
 
@@ -530,8 +598,8 @@ local function buildHub(parent: Instance): Instance
 	-- Dôme protecteur (décor) : la station est une zone sûre, personne ne peut s'y battre.
 	local dome = ball(hub, CFrame.new(c), Config.HubRadius * 2 + 2, {
 		Name = "SafeDome",
-		Color = Color3.fromRGB(0, 200, 255),
-		Transparency = 0.93,
+		Color = Color3.fromRGB(90, 170, 210),
+		Transparency = 0.96,
 		CanCollide = false,
 		CastShadow = false,
 	})
@@ -632,7 +700,7 @@ local function buildPackStand(parent: Instance, position: Vector3, facing: Vecto
 		Color = Color3.fromRGB(40, 44, 60),
 		Material = Enum.Material.Metal,
 	})
-	vcyl(stand, CFrame.new(position + Vector3.new(0, 2.65, 0)), 0.1, 5.4 * scale, {
+	vcyl(stand, CFrame.new(position + Vector3.new(0, 2.5, 0)), 0.2, 5.3 * scale, {
 		Color = color,
 		Material = Enum.Material.Neon,
 	})
@@ -700,8 +768,9 @@ local function buildShop(parent: Instance): ShopInfo
 		Color = Color3.fromRGB(60, 52, 88),
 		Material = Enum.Material.DiamondPlate,
 	})
-	vcyl(shop, CFrame.new(c + Vector3.new(0, 0.55, 0)), 1, radius * 2 + 1.5, {
-		Color = Color3.fromRGB(255, 120, 220),
+	vcyl(shop, CFrame.new(c + Vector3.new(0, 0.4, 0)), 0.8, radius * 2 + 1.5, {
+		Name = "Trim",
+		Color = Color3.fromRGB(190, 100, 170),
 		Material = Enum.Material.Neon,
 	})
 	-- piliers et anneau lumineux (en dehors de l'allée)
@@ -724,10 +793,10 @@ local function buildShop(parent: Instance): ShopInfo
 		local p0 = c + Vector3.new(math.cos(a0) * (radius - 1.5), 17.5, math.sin(a0) * (radius - 1.5))
 		local p1 = c + Vector3.new(math.cos(a1) * (radius - 1.5), 17.5, math.sin(a1) * (radius - 1.5))
 		part(shop, {
-			Size = Vector3.new(0.8, 0.8, (p1 - p0).Magnitude + 0.3),
+			Size = Vector3.new(1, 1, (p1 - p0).Magnitude + 0.3),
 			CFrame = CFrame.lookAt((p0 + p1) / 2, p1),
-			Color = Color3.fromRGB(255, 120, 220),
-			Material = Enum.Material.Neon,
+			Color = Color3.fromRGB(110, 100, 130),
+			Material = Enum.Material.Metal,
 			CanCollide = false,
 		})
 	end
@@ -776,7 +845,7 @@ local function createPad(parent: Instance, o: CFrame, item: Items.Item): BasePar
 	local pad = vcyl(parent, o * CFrame.new(item.padX, 0.25, item.padZ), 0.5, 5, {
 		Name = item.id,
 		Color = WorldBuilder.FreeColor,
-		Material = Enum.Material.Neon,
+		Material = Enum.Material.SmoothPlastic,
 	})
 	pad:SetAttribute("ItemId", item.id)
 	pad:SetAttribute("Cost", item.cost)
@@ -843,22 +912,62 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		Name = "Floor",
 		Size = Vector3.new(Config.PlotSize.x, 1, Config.PlotSize.z),
 		CFrame = o * CFrame.new(0, -0.5, 0),
-		Color = Color3.fromRGB(62, 66, 76),
+		Color = Color3.fromRGB(82, 86, 96),
 		Material = Enum.Material.DiamondPlate,
 	})
 	model.PrimaryPart = floor
+	-- dalles du sol (lignes de joints) pour casser l'aplat
+	for gx = -2, 2 do
+		part(static, {
+			Name = "Seam",
+			Size = Vector3.new(0.25, 0.04, Config.PlotSize.z - 4),
+			CFrame = o * CFrame.new(gx * 28, 0.02, 0),
+			Color = Color3.fromRGB(64, 67, 76),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+		})
+	end
+	for gz = -2, 2 do
+		part(static, {
+			Name = "Seam",
+			Size = Vector3.new(Config.PlotSize.x - 4, 0.04, 0.25),
+			CFrame = o * CFrame.new(0, 0.02, gz * 32),
+			Color = Color3.fromRGB(64, 67, 76),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+		})
+	end
+	-- bordure en métal avec un fin filet de la couleur d'équipe
 	for _, side in { -1, 1 } do
 		part(static, {
-			Size = Vector3.new(Config.PlotSize.x, 0.3, 0.8),
-			CFrame = o * CFrame.new(0, 0.15, side * (half.z - 0.4)),
-			Color = color,
-			Material = Enum.Material.Neon,
+			Name = "Edge",
+			Size = Vector3.new(Config.PlotSize.x, 0.4, 1.6),
+			CFrame = o * CFrame.new(0, 0.2, side * (half.z - 0.8)),
+			Color = Color3.fromRGB(88, 94, 106),
+			Material = Enum.Material.Metal,
 		})
 		part(static, {
-			Size = Vector3.new(0.8, 0.3, Config.PlotSize.z),
-			CFrame = o * CFrame.new(side * (half.x - 0.4), 0.15, 0),
+			Name = "Edge",
+			Size = Vector3.new(1.6, 0.4, Config.PlotSize.z),
+			CFrame = o * CFrame.new(side * (half.x - 0.8), 0.2, 0),
+			Color = Color3.fromRGB(88, 94, 106),
+			Material = Enum.Material.Metal,
+		})
+		part(static, {
+			Size = Vector3.new(Config.PlotSize.x - 3.2, 0.06, 0.3),
+			CFrame = o * CFrame.new(0, 0.03, side * (half.z - 1.9)),
 			Color = color,
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		part(static, {
+			Size = Vector3.new(0.3, 0.06, Config.PlotSize.z - 3.2),
+			CFrame = o * CFrame.new(side * (half.x - 1.9), 0.03, 0),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
 		})
 	end
 
@@ -872,6 +981,8 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	-- Murs d'énergie : on n'entre dans la base que par le portail.
 	local wallHeight = Config.WallHeight
 	local gateHalf = 14 -- les piliers du portail sont en x = ±14
+	local fenceHeight = 3
+	local postSpacing = 20
 	local function wall(name: string, x: number, z: number, sx: number, sz: number)
 		local w = part(static, {
 			Name = name,
@@ -879,12 +990,48 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 			CFrame = o * CFrame.new(x, wallHeight / 2, z),
 			Color = color,
 			Material = Enum.Material.ForceField,
-			Transparency = 0,
+			Transparency = 0.88, -- champ à peine visible : un léger scintillement
 			CastShadow = false,
 		})
 		-- les tirs traversent le champ d'énergie (les tours défendent aussi l'allée)
 		w.CanQuery = false
 		w.CanTouch = false
+		-- muret en métal au pied du champ
+		part(static, {
+			Name = "Fence",
+			Size = Vector3.new(math.max(sx, 1.4), fenceHeight, math.max(sz, 1.4)),
+			CFrame = o * CFrame.new(x, fenceHeight / 2, z),
+			Color = Color3.fromRGB(78, 84, 96),
+			Material = Enum.Material.Metal,
+		})
+		part(static, {
+			Name = "FenceCap",
+			Size = Vector3.new(math.max(sx, 1.8), 0.3, math.max(sz, 1.8)),
+			CFrame = o * CFrame.new(x, fenceHeight + 0.15, z),
+			Color = Color3.fromRGB(110, 116, 128),
+			Material = Enum.Material.DiamondPlate,
+		})
+		-- poteaux émetteurs du champ, avec une petite balise de la couleur d'équipe
+		local length = math.max(sx, sz)
+		local count = math.max(1, math.floor(length / postSpacing))
+		for i = 0, count do
+			local t = -length / 2 + i * (length / count)
+			local px, pz = if sx >= sz then x + t else x, if sx >= sz then z else z + t
+			part(static, {
+				Name = "FencePost",
+				Size = Vector3.new(1.6, 7, 1.6),
+				CFrame = o * CFrame.new(px, 3.5, pz),
+				Color = Color3.fromRGB(100, 106, 118),
+				Material = Enum.Material.Metal,
+			})
+			part(static, {
+				Name = "FenceLamp",
+				Size = Vector3.new(1, 0.5, 1),
+				CFrame = o * CFrame.new(px, 7.25, pz),
+				Color = color,
+				Material = Enum.Material.Neon,
+			})
+		end
 	end
 	local frontLen = half.x - gateHalf
 	wall("WallFrontLeft", -(gateHalf + frontLen / 2), -half.z, frontLen, 1)
@@ -910,8 +1057,8 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		Color = Color3.fromRGB(20, 24, 40),
 	})
 	part(static, {
-		Size = Vector3.new(31.2, 0.5, 1.7),
-		CFrame = o * CFrame.new(0, 13.8, gateZ),
+		Size = Vector3.new(31.2, 0.2, 1.6),
+		CFrame = o * CFrame.new(0, 13.9, gateZ),
 		Color = color,
 		Material = Enum.Material.Neon,
 	})
@@ -925,7 +1072,7 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	local claimPad = vcyl(static, o * CFrame.new(Items.Layout.ClaimPad.x, 0.2, Items.Layout.ClaimPad.z), 0.4, 10, {
 		Name = "ClaimPad",
 		Color = WorldBuilder.FreeColor,
-		Material = Enum.Material.Neon,
+		Material = Enum.Material.SmoothPlastic,
 	})
 	local claimGui = Instance.new("BillboardGui")
 	claimGui.Size = UDim2.fromOffset(240, 60)
@@ -990,12 +1137,13 @@ local function buildArena(parent: Instance): ArenaInfo
 
 	local floor = vcyl(arena, CFrame.new(0, 0.3, 0), 0.6, radius * 2, {
 		Name = "Floor",
-		Color = Color3.fromRGB(70, 74, 88),
+		Color = Color3.fromRGB(96, 100, 112),
 		Material = Enum.Material.DiamondPlate,
 	})
 	arena.PrimaryPart = floor
-	vcyl(arena, CFrame.new(0, 0.32, 0), 0.6, radius * 2 + 2, {
-		Color = Color3.fromRGB(255, 200, 60),
+	vcyl(arena, CFrame.new(0, 0.22, 0), 0.44, radius * 2 + 2, {
+		Name = "Trim",
+		Color = Color3.fromRGB(205, 160, 70),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
@@ -1041,7 +1189,11 @@ local function buildArena(parent: Instance): ArenaInfo
 				})
 				pillar:SetAttribute("Cover", true)
 				vcyl(arena, CFrame.new(position + Vector3.new(0, 12.2, 0)), 0.4, 5.4, {
-					Color = Color3.fromRGB(255, 200, 60),
+					Color = Color3.fromRGB(95, 100, 112),
+					Material = Enum.Material.DiamondPlate,
+				})
+				vcyl(arena, CFrame.new(position + Vector3.new(0, 11.4, 0)), 0.25, 5.15, {
+					Color = Color3.fromRGB(205, 160, 70),
 					Material = Enum.Material.Neon,
 				})
 			else
@@ -1051,14 +1203,20 @@ local function buildArena(parent: Instance): ArenaInfo
 					Name = "Cover",
 					Size = Vector3.new(size * 1.6, size, size),
 					CFrame = look + Vector3.new(0, size / 2 + 0.6, 0),
-					Color = Color3.fromRGB(95, 85, 70),
-					Material = Enum.Material.WoodPlanks,
+					Color = Color3.fromRGB(84, 92, 104),
+					Material = Enum.Material.CorrodedMetal,
 				})
 				part(arena, {
 					Size = Vector3.new(size * 1.6 + 0.2, 0.4, size + 0.2),
 					CFrame = look + Vector3.new(0, size + 0.6, 0),
-					Color = Color3.fromRGB(255, 200, 60),
-					Material = Enum.Material.Neon,
+					Color = Color3.fromRGB(120, 126, 138),
+					Material = Enum.Material.DiamondPlate,
+				})
+				part(arena, {
+					Size = Vector3.new(size * 1.6 + 0.25, 0.5, 0.15),
+					CFrame = look * CFrame.new(0, 0, -size / 2 - 0.05) + Vector3.new(0, size * 0.75 + 0.6, 0),
+					Color = Color3.fromRGB(205, 160, 70),
+					Material = Enum.Material.SmoothPlastic,
 				})
 			end
 		end
@@ -1067,9 +1225,9 @@ local function buildArena(parent: Instance): ArenaInfo
 	-- Zone de capture et drapeau
 	local captureRing = vcyl(arena, CFrame.new(0, 0.66, 0), 0.1, Config.Arena.captureRadius * 2, {
 		Name = "CaptureRing",
-		Color = Color3.fromRGB(255, 255, 255),
+		Color = Color3.fromRGB(235, 235, 240),
 		Material = Enum.Material.Neon,
-		Transparency = 0.6,
+		Transparency = 0.8,
 		CanCollide = false,
 	})
 	vcyl(arena, CFrame.new(0, 1.6, 0), 2, 8, {
@@ -1124,10 +1282,57 @@ function WorldBuilder.path(parent: Instance, from: Vector3, to: Vector3, color: 
 	})
 	for _, side in { -1, 1 } do
 		part(parent, {
-			Size = Vector3.new(0.6, 0.45, length),
-			CFrame = cf * CFrame.new(side * 5, -0.25, 0),
-			Color = color,
+			Name = "Curb",
+			Size = Vector3.new(0.8, 0.7, length),
+			CFrame = cf * CFrame.new(side * 5.4, -0.15, 0),
+			Color = Color3.fromRGB(96, 102, 114),
+			Material = Enum.Material.Metal,
+		})
+	end
+	-- lampadaires tous les ~24 studs, en quinconce
+	local lamps = math.max(1, math.floor(length / 24))
+	for i = 1, lamps do
+		local side = if i % 2 == 0 then 1 else -1
+		local z = -length / 2 + i * (length / (lamps + 1))
+		local base = cf * CFrame.new(side * 6.4, 0, z)
+		part(parent, {
+			Name = "LampPost",
+			Size = Vector3.new(0.5, 7.2, 0.5),
+			CFrame = base * CFrame.new(0, 2.2, 0), -- descend sous le sol (l'allée est surélevée)
+			Color = Color3.fromRGB(80, 86, 98),
+			Material = Enum.Material.Metal,
+		})
+		local head = part(parent, {
+			Name = "LampHead",
+			Size = Vector3.new(1.6, 0.35, 0.9),
+			CFrame = base * CFrame.new(-side * 0.55, 5.8, 0),
+			Color = Color3.fromRGB(80, 86, 98),
+			Material = Enum.Material.Metal,
+		})
+		part(parent, {
+			Name = "LampGlow",
+			Size = Vector3.new(1.3, 0.1, 0.6),
+			CFrame = head.CFrame * CFrame.new(0, -0.2, 0),
+			Color = Color3.fromRGB(255, 225, 180),
 			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Bottom
+		light.Angle = 100
+		light.Range = 16
+		light.Brightness = 1.2
+		light.Color = Color3.fromRGB(255, 220, 180)
+		light.Parent = head
+	end
+	-- fin filet de la couleur de l'allée, au ras du sol
+	for _, side in { -1, 1 } do
+		part(parent, {
+			Size = Vector3.new(0.25, 0.05, length),
+			CFrame = cf * CFrame.new(side * 4.6, -0.08, 0),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
 		})
 	end
 end

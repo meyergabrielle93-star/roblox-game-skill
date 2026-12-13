@@ -65,7 +65,7 @@ local function setOwner(plot: any?)
 
 	arena.model:SetAttribute("OwnerPlotId", if plot then plot.id else 0)
 	arena.flag.Color = if plot then plot.slot.color else NEUTRAL
-	arena.flag.Material = if plot then Enum.Material.Neon else Enum.Material.Fabric
+	arena.flag.Material = Enum.Material.Fabric -- tissu aux couleurs de l'équipe (sans néon)
 	local bonus = math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
 	arena.flagLabel.Text = if plot
 		then "DRAPEAU : " .. string.upper(teamLabel(plot)) .. "\n+" .. bonus .. " % de revenus"

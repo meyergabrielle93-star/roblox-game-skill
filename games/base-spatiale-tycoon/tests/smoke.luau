@@ -385,6 +385,38 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		assert(inner > Config.GroundRadius - 40, "montagne trop proche des bases")
 	end
 	print(string.format("      %d éléments de décor vérifiés, %d vaisseaux posés", checked, pads))
+
+	-- montagnes en Terrain (dans Roblox) : Terrain simulé qui enregistre les boules de roche/sable
+	local balls = {}
+	local fakeTerrain = {
+		SetMaterialColor = function() end,
+		FillBall = function(_, center, radius, material)
+			table.insert(balls, { center = center, radius = radius, material = material })
+		end,
+	}
+	assert(WorldBuilder.terrainMountains(fakeTerrain, FakeRandom.new(3)), "montagnes en Terrain en échec")
+	assert(#balls >= 150, "trop peu de relief : " .. #balls)
+	local covered = {}
+	for _, b in balls do
+		-- rayon du cercle où la boule coupe le sol (y = 0)
+		local cut = b.radius * b.radius - b.center.Y * b.center.Y
+		if cut > 0 then
+			local flat = Vector3.new(b.center.X, 0, b.center.Z)
+			local footprint = math.sqrt(cut)
+			assert(flat.Magnitude - footprint > Config.GroundRadius, "une montagne mord sur la zone de jeu")
+			-- couverture angulaire de la ceinture (par tranches de 2°)
+			local spread = math.deg(math.atan2(footprint, flat.Magnitude))
+			local mid = math.deg(math.atan2(flat.Z, flat.X)) % 360
+			for a = math.floor(mid - spread), math.ceil(mid + spread) do
+				covered[(a // 2) % 180] = true
+			end
+		end
+	end
+	for slice = 0, 179 do
+		assert(covered[slice], "trou dans la ceinture de montagnes vers " .. slice * 2 .. "°")
+	end
+	local failing = { FillBall = function() error("Terrain indisponible") end, SetMaterialColor = function() end }
+	assert(not WorldBuilder.terrainMountains(failing, FakeRandom.new(3)), "l'échec du Terrain doit être signalé (secours en blocs)")
 end)
 
 -- 2. Client : interface ---------------------------------------------------------------------------

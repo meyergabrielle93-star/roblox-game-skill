@@ -111,6 +111,25 @@ local function light(parent: Instance, color: Color3, range: number, brightness:
 	l.Parent = parent
 end
 
+--[[
+	Style « néon discret » : le néon est réservé aux petits voyants.
+	Toute pièce néon plus grande qu'un voyant (bandes, anneaux, rails) devient du métal peint
+	de la même couleur : la couleur reste, le halo lumineux disparaît.
+	Les lasers (pièces nommées "Laser" ou semi-transparentes) gardent leur éclat.
+]]
+local NEON_MAX_FACE = 3 -- studs² : au-delà, ce n'est plus un voyant
+function ModelLibrary.calmNeon(root: Instance)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Material == Enum.Material.Neon and d.Name ~= "Laser" and d.Transparency == 0 then
+			local size = d.Size
+			local face = math.max(size.X * size.Y, size.Y * size.Z, size.X * size.Z)
+			if face > NEON_MAX_FACE then
+				d.Material = Enum.Material.Metal
+			end
+		end
+	end
+end
+
 local function newModel(name: string): Model
 	local model = Instance.new("Model")
 	model.Name = name
@@ -296,6 +315,7 @@ function ModelLibrary.buildLine(parent: Instance, o: CFrame, lineIndex: number, 
 	label.TextScaled = true
 	label.Parent = sign
 
+	ModelLibrary.calmNeon(model)
 	model.Parent = parent
 	return model
 end
@@ -826,6 +846,7 @@ function ModelLibrary.buildVault(parent: Instance, o: CFrame, plotColor: Color3)
 	local collectPrompt = prompt("CollectPrompt", "Récupérer", 0, Enum.KeyCode.E)
 	local raidPrompt = prompt("RaidPrompt", "Piller", Config.Vault.raidHold, Enum.KeyCode.F)
 
+	ModelLibrary.calmNeon(model)
 	model.Parent = parent
 	return { model = model, label = label, collectPrompt = collectPrompt, raidPrompt = raidPrompt }
 end
@@ -935,6 +956,7 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 	scientists.Name = "Scientists"
 	scientists.Parent = model
 
+	ModelLibrary.calmNeon(model)
 	model.Parent = parent
 	return { model = model, screen = screen, prompt = prompt, scientists = scientists, slots = slots }
 end
@@ -1051,6 +1073,9 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 		end
 	end
 	model:SetAttribute("ItemId", item.id)
+	if not template then
+		ModelLibrary.calmNeon(model)
+	end
 	model.Parent = parent
 	return model
 end
