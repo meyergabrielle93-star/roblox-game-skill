@@ -131,6 +131,11 @@ Les identifiants sont à `0` : la boutique affiche « bientôt » tant qu'ils ne
    | Game pass | Crédits x2 | Double tous les revenus (toute l'équipe en profite) | 399 R$ |
    | Game pass | Bottes lunaires | Course +50 %, sauts plus hauts | 99 R$ |
    | Game pass | VIP | +10 % de revenus, tag [VIP] dans le chat | 199 R$ |
+   | Game pass | Thème Or | Néons dorés et sol en feuille d'or pour la base (décoratif) | 79 R$ |
+   | Game pass | Thème Glace | Néons bleu glacier et sol gelé (décoratif) | 79 R$ |
+   | Game pass | Thème Lave | Néons orange et sol de lave (décoratif) | 79 R$ |
+   | Produit | Pack de départ | Une fois par joueur : scientifique Rare ou mieux du Paquet Laboratoire, 15 min de Surcharge x2, Traînée cosmique permanente | 49 R$ |
+   | Produit | Largage pour le serveur | Toutes les bases du serveur reçoivent 5 min de revenus (min. 1 000), celle de l'acheteur 10 min ; annonce à tout le serveur | 99 R$ |
    | Produit | Caisse de crédits | 10 min de revenus de la base (min. 500) | 49 R$ |
    | Produit | Coffre de crédits | 1 h de revenus de la base (min. 5 000) | 199 R$ |
    | Produit | Surcharge x2 | Revenus x2 pendant 15 min (cumulable) | 79 R$ |
@@ -139,6 +144,14 @@ Les identifiants sont à `0` : la boutique affiche « bientôt » tant qu'ils ne
 
 Les achats de produits sont protégés contre les doublons (historique des achats dans la sauvegarde)
 et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Roblox le représente plus tard.
+
+- **Pack de départ** : le bouton disparaît de la boutique une fois acheté. Chances du scientifique, affichées dans
+  la boutique : Rare 50 %, Épique 33,3 %, Légendaire 15 %, Mythique 1,7 %. Si le labo est déjà plein de
+  scientifiques plus rapides, le prix du Paquet Laboratoire est rendu en crédits. La traînée se désactive dans les Réglages.
+- **Thèmes** : ils changent les néons, les murs, l'allée, les bâtiments et le sol de la base, mais pas la couleur
+  d'équipe (cercle, nom sur le portail, drapeau de l'Arène). Le thème est sauvegardé avec la base ; n'importe quel
+  membre qui possède le pass peut l'appliquer depuis la boutique 🛒. Couleurs et sols : `src/shared/Themes.luau`.
+- **Largage** : une caisse tombe en parachute sur le coffre de chaque base, avec une bannière « offert par … ».
 
 ## Personnaliser
 
@@ -168,6 +181,7 @@ src/
 │   ├── Items.luau           catalogue des 29 constructions (dont défenses) + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
+│   ├── Themes.luau          thèmes de base (game passes décoratifs)
 │   ├── Economy.luau         calculs purs : prix, multiplicateurs, revenus
 │   ├── Monetization.luau    game passes et produits
 │   ├── Format.luau          affichage des nombres (1.25K, 3.4M…)
@@ -188,6 +202,8 @@ src/
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
 │       ├── TravelService    boutons de téléportation « Ma base » et « Boutique »
+│       ├── ThemeService     thèmes de base (Or, Glace, Lave)
+│       ├── CosmeticService  Traînée cosmique
 │       ├── ResearchService  recrutement, recherche, vol de science
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
 │       ├── MeteorService    météorites à récolter
@@ -227,11 +243,12 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 3 100+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+- ✅ 3 200+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours et barrières) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (130+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (160+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+  thèmes, pack de départ, largage,
   drapeau, barrières, tours, armes, cadence de tir, recrutement, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs

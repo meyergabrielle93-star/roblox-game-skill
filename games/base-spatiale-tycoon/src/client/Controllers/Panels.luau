@@ -16,6 +16,7 @@ local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Research = require(Shared.Research)
+local Themes = require(Shared.Themes)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
@@ -214,8 +215,9 @@ local function priceText(id: number, infoType: Enum.InfoType): string
 	return "Acheter"
 end
 
-local function card(parent: Instance, order: number, title: string, description: string): (Frame, TextButton)
-	local frame = row(parent, order, 84)
+local function card(parent: Instance, order: number, title: string, description: string, height: number?): (Frame, TextButton)
+	local cardHeight = height or 84
+	local frame = row(parent, order, cardHeight)
 	Widgets.label({
 		Text = title,
 		Font = Theme.FontBold,
@@ -230,7 +232,7 @@ local function card(parent: Instance, order: number, title: string, description:
 		TextScaled = false,
 		TextSize = 14,
 		TextWrapped = true,
-		Size = UDim2.new(0.64, 0, 0, 46),
+		Size = UDim2.new(0.64, 0, 0, cardHeight - 38),
 		Position = UDim2.fromOffset(12, 32),
 		TextColor3 = Theme.TextDim,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -253,10 +255,76 @@ local function renderShop()
 		return order
 	end
 	local anything = false
+	local income = State.number("IncomePerSec")
+
+	-- Offre de bienvenue (une seule fois par joueur)
+	local starter = Monetization.productByKey("StarterPack")
+	if starter and starter.id ~= 0 and player:GetAttribute("StarterPackBought") ~= true then
+		anything = true
+		section(shopContent, "⭐ Offre de bienvenue", nextOrder())
+		local pack = Research.PackById[Monetization.Starter.pack]
+		local odds = {}
+		for _, entry in Research.oddsAtLeast(pack, Monetization.Starter.minRarity) do
+			local rarity = Research.RarityById[entry.scientist.rarity]
+			table.insert(odds, rarity.name .. " " .. string.gsub(string.format("%.1f", entry.chance), "%.", ",") .. " %")
+		end
+		local frame, button = card(shopContent, nextOrder(), "🎁 " .. starter.name, starter.description, 104)
+		new("UIStroke", { Color = Theme.Gold, Thickness = 2, Parent = frame })
+		paragraph(
+			shopContent,
+			"Scientifique du " .. pack.name .. " : " .. table.concat(odds, " · ") .. ".",
+			nextOrder()
+		)
+		button.Text = priceText(starter.id, Enum.InfoType.Product)
+		Widgets.setEnabled(button, State.plot ~= nil)
+		Widgets.onClick(button, function()
+			MarketplaceService:PromptProductPurchase(player, starter.id)
+		end)
+	end
+
+	-- Thèmes de base
+	local themePasses: { [string]: boolean } = {}
+	for _, theme in Themes.List do
+		if theme.passKey then
+			themePasses[theme.passKey] = true
+		end
+	end
+	local themesOnSale = false
+	for passKey in themePasses do
+		local pass = Monetization.passByKey(passKey)
+		themesOnSale = themesOnSale or (pass ~= nil and pass.id ~= 0)
+	end
+	if themesOnSale then
+		section(shopContent, "🎨 Thèmes de base", nextOrder())
+	end
+	local activeTheme = State.get("Theme") or Themes.Default
+	for _, theme in Themes.List do
+		local pass = theme.passKey and Monetization.passByKey(theme.passKey)
+		if not themesOnSale or (theme.passKey and (not pass or pass.id == 0)) then
+			continue -- thème pas encore en vente
+		end
+		local _, button = card(shopContent, nextOrder(), theme.name, theme.description)
+		if activeTheme == theme.id and State.plot then
+			button.Text = "Actif ✓"
+			Widgets.setEnabled(button, false)
+		elseif Themes.canUse(theme.id, State.hasPass) then
+			button.Text = "Appliquer"
+			Widgets.setEnabled(button, State.plot ~= nil)
+			Widgets.onClick(button, function()
+				Net.get("SetTheme"):FireServer(theme.id)
+			end)
+		elseif pass then
+			anything = true
+			button.Text = priceText(pass.id, Enum.InfoType.GamePass)
+			Widgets.onClick(button, function()
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			end)
+		end
+	end
 
 	section(shopContent, "Game passes (permanents)", nextOrder())
 	for _, pass in Monetization.Passes do
-		if pass.id == 0 then
+		if pass.id == 0 or themePasses[pass.key] then
 			continue
 		end
 		anything = true
@@ -272,16 +340,18 @@ local function renderShop()
 		end
 	end
 
-	section(shopContent, "Bonus (pour ta base actuelle)", nextOrder())
-	local income = State.number("IncomePerSec")
+	section(shopContent, "Bonus", nextOrder())
 	for _, product in Monetization.Products do
-		if product.id == 0 then
+		if product.id == 0 or product.kind == "starter" then
 			continue
 		end
 		anything = true
 		local description = product.description
 		if product.kind == "credits" then
 			description ..= "  (≈ " .. Format.credits(Monetization.creditPackAmount(product, income)) .. ")"
+		elseif product.kind == "airdrop" and State.plot then
+			local mine = Monetization.creditPackAmount(product, income) * Monetization.AirdropGiverMultiplier
+			description ..= "  (≈ " .. Format.credits(mine) .. " pour toi)"
 		end
 		local _, button = card(shopContent, nextOrder(), product.name, description)
 		button.Text = priceText(product.id, Enum.InfoType.Product)
@@ -368,11 +438,15 @@ local SETTINGS = {
 	{ key = "music", label = "Musique" },
 	{ key = "sfx", label = "Effets sonores" },
 	{ key = "guide", label = "Flèche de guidage" },
+	{ key = "trail", label = "Traînée cosmique", attribute = "Cosmetic_Trail" },
 }
 
 local function renderSettings()
 	clear(settingsContent)
 	for index, setting in SETTINGS do
+		if setting.attribute and player:GetAttribute(setting.attribute) ~= true then
+			continue -- réglage d'un objet que le joueur ne possède pas
+		end
 		local line = row(settingsContent, index)
 		Widgets.label({
 			Text = setting.label,

@@ -269,9 +269,15 @@ function ResearchService.roll(player: Player, packId: unknown)
 	base.credits -= cost
 	plot.slot.model:SetAttribute("Credits", base.credits)
 	BaseService.updateLeaderstats(plot)
+	ResearchService.recruit(plot, player, Research.rollScientist(pack, rng:NextNumber()), math.floor(cost * Research.dismissRefund))
+end
 
+-- Ajoute un scientifique au labo d'une base (paquet, pack de départ...).
+-- `refundIfDismissed` : crédits rendus si le labo est déjà plein de scientifiques plus rapides.
+-- Renvoie true si le scientifique a gardé sa place.
+function ResearchService.recruit(plot: any, player: Player, kind: Research.ScientistType, refundIfDismissed: number): boolean
+	local base = plot.base
 	local state = base.research
-	local kind = Research.rollScientist(pack, rng:NextNumber())
 	local scientist: Research.Scientist = { id = state.nextId, kind = kind.id }
 	state.nextId += 1
 	local isNew = not state.discovered[kind.id]
@@ -280,7 +286,7 @@ function ResearchService.roll(player: Player, packId: unknown)
 	ResearchService.countRecruit(player)
 	local refund = 0
 	if not kept then
-		refund = math.floor(cost * Research.dismissRefund)
+		refund = refundIfDismissed
 		base.credits += refund
 		plot.slot.model:SetAttribute("Credits", base.credits)
 	end
@@ -301,6 +307,12 @@ function ResearchService.roll(player: Player, packId: unknown)
 		end
 	end
 	ResearchService.publish(plot)
+	return kept
+end
+
+-- Tirage d'un scientifique de rareté minimale (pack de départ).
+function ResearchService.rollAtLeast(pack: Research.Pack, minRarity: string): Research.ScientistType
+	return Research.rollAtLeast(pack, minRarity, rng:NextNumber())
 end
 
 function ResearchService.choose(player: Player, techId: unknown)

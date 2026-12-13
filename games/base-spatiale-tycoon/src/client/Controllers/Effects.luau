@@ -187,6 +187,91 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 	Debris:AddItem(screen, 2.8)
 end
 
+-- Largage offert à tout le serveur : une caisse tombe sur le coffre de ma base + une bannière.
+function Effects.airdrop(giver: string, amount: number, position: Vector3?)
+	Effects.playSound("Airdrop", 0.8)
+	local gui = player:FindFirstChild("PlayerGui")
+	if gui then
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "AirdropBanner"
+		screen.DisplayOrder = 40
+		local frame = Instance.new("Frame")
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(0.5, 0.3)
+		frame.Size = UDim2.fromOffset(420, 90)
+		frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+		frame.Parent = screen
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 16)
+		corner.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(255, 200, 60)
+		stroke.Thickness = 3
+		stroke.Parent = frame
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.4
+		scale.Parent = frame
+		for _, line in {
+			{ text = "🎁 LARGAGE offert par " .. giver .. " !", y = 0.08, h = 0.46, color = Color3.fromRGB(255, 210, 70) },
+			{ text = "+" .. Format.credits(amount) .. " pour ta base", y = 0.56, h = 0.36, color = Color3.fromRGB(240, 245, 255) },
+		} do
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.fromScale(0.05, line.y)
+			label.Size = UDim2.fromScale(0.9, line.h)
+			label.Font = Enum.Font.GothamBlack
+			label.TextScaled = true
+			label.TextColor3 = line.color
+			label.Text = line.text
+			label.Parent = frame
+		end
+		screen.Parent = gui
+		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(3.5, function()
+			TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 }):Play()
+		end)
+		Debris:AddItem(screen, 4)
+	end
+	if not position then
+		return
+	end
+	-- la caisse descend du ciel en parachute (visible seulement par ce joueur)
+	local landing = position + Vector3.new(0, 8, 0)
+	local crate = Instance.new("Part")
+	crate.Name = "AirdropCrate"
+	crate.Anchored = true
+	crate.CanCollide = false
+	crate.CanQuery = false
+	crate.Size = Vector3.new(4, 4, 4)
+	crate.Color = Color3.fromRGB(255, 200, 60)
+	crate.Material = Enum.Material.Metal
+	crate.CFrame = CFrame.new(landing + Vector3.new(0, 90, 0))
+	local chute = Instance.new("Part")
+	chute.Name = "Parachute"
+	chute.Anchored = true
+	chute.CanCollide = false
+	chute.CanQuery = false
+	chute.Shape = Enum.PartType.Ball
+	chute.Size = Vector3.new(12, 5, 12)
+	chute.Color = Color3.fromRGB(255, 80, 200)
+	chute.Material = Enum.Material.SmoothPlastic
+	chute.CFrame = crate.CFrame * CFrame.new(0, 8, 0)
+	chute.Parent = crate
+	local light = Instance.new("PointLight")
+	light.Color = crate.Color
+	light.Range = 16
+	light.Parent = crate
+	crate.Parent = Workspace
+	local fall = TweenInfo.new(2.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(crate, fall, { CFrame = CFrame.new(landing) }):Play()
+	TweenService:Create(chute, fall, { CFrame = CFrame.new(landing + Vector3.new(0, 8, 0)) }):Play()
+	task.delay(2.7, function()
+		Effects.burst(landing, Color3.fromRGB(255, 210, 70), 60)
+		Effects.floatingText(landing + Vector3.new(0, 4, 0), "+" .. Format.credits(amount), Color3.fromRGB(255, 210, 70))
+		crate:Destroy()
+	end)
+end
+
 local function updateMusic()
 	local id = Sounds.Music
 	if id == "" then
@@ -251,6 +336,8 @@ function Effects.init()
 			Effects.playSound("Flag", 0.7)
 		elseif kind == "scientist" and typeof(a) == "string" then
 			Effects.revealScientist(a, if typeof(b) == "string" then b else "", c == true)
+		elseif kind == "airdrop" and typeof(a) == "string" and typeof(b) == "number" then
+			Effects.airdrop(a, b, if typeof(c) == "Vector3" then c else nil)
 		elseif kind == "teleport" then
 			Effects.playSound("Teleport", 0.6)
 			flash(Color3.fromRGB(150, 220, 255))

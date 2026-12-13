@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
+local CosmeticService = require(script.Parent.CosmeticService)
 local DataService = require(script.Parent.DataService)
 local ProductionService = require(script.Parent.ProductionService)
 local RateLimiter = require(script.Parent.RateLimiter)
@@ -16,7 +17,10 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local PlayerService = {}
 
 local PlotService
-local SETTINGS = { music = true, sfx = true, guide = true }
+local SETTINGS = { music = true, sfx = true, guide = true, trail = true }
+
+-- Traînée cosmique (pack de départ) : voir CosmeticService.
+PlayerService.applyCosmetics = CosmeticService.apply
 
 function PlayerService.applyMovement(player: Player)
 	local character = player.Character
@@ -48,6 +52,8 @@ local function onCharacterAdded(player: Player, character: Model)
 
 	character:WaitForChild("Humanoid", 10)
 	PlayerService.applyMovement(player)
+	character:WaitForChild("HumanoidRootPart", 10)
+	PlayerService.applyCosmetics(player)
 
 	local plot = PlotService.getPlot(player)
 	if plot then
@@ -77,6 +83,9 @@ function PlayerService.setupPlayer(player: Player, profile: any)
 	for key in SETTINGS do
 		player:SetAttribute("Setting_" .. key, profile.Data.settings[key] ~= false)
 	end
+	player:SetAttribute("Cosmetic_Trail", profile.Data.cosmetics.trail == true)
+	player:SetAttribute("StarterPackBought", profile.Data.starterPackBought == true)
+	PlayerService.applyCosmetics(player)
 	player:SetAttribute("PlotId", 0)
 	player:SetAttribute("Loot", 0)
 	player:SetAttribute("LootResearch", 0)
@@ -97,6 +106,9 @@ function PlayerService.init(deps: { PlotService: any })
 		if profile then
 			profile.Data.settings[key] = value
 			player:SetAttribute("Setting_" .. key, value)
+			if key == "trail" then
+				PlayerService.applyCosmetics(player)
+			end
 		end
 	end)
 end

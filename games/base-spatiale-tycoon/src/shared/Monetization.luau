@@ -23,9 +23,10 @@ export type Product = {
 	name: string,
 	description: string,
 	suggestedPrice: number,
-	kind: "credits" | "boost",
-	incomeSeconds: number?, -- pour les packs de crédits : X secondes de revenus de la base
+	kind: "credits" | "boost" | "starter" | "airdrop",
+	incomeSeconds: number?, -- crédits et largage : X secondes de revenus de la base
 	minimum: number?,
+	onePerPlayer: boolean?, -- pack de départ : une seule fois par joueur
 }
 
 Monetization.Passes = {
@@ -50,9 +51,52 @@ Monetization.Passes = {
 		description = "+10 % de revenus, badge VIP doré et tag [VIP] dans le chat.",
 		suggestedPrice = 199,
 	},
+	-- Thèmes de base (voir Themes.luau) : purement décoratifs
+	{
+		key = "ThemeGold",
+		id = 0,
+		name = "Thème Or",
+		description = "Néons dorés et sol en feuille d'or pour ta base.",
+		suggestedPrice = 79,
+	},
+	{
+		key = "ThemeIce",
+		id = 0,
+		name = "Thème Glace",
+		description = "Néons bleu glacier et sol gelé pour ta base.",
+		suggestedPrice = 79,
+	},
+	{
+		key = "ThemeLava",
+		id = 0,
+		name = "Thème Lave",
+		description = "Néons orange brûlant et sol de lave pour ta base.",
+		suggestedPrice = 79,
+	},
 } :: { Pass }
 
 Monetization.Products = {
+	{
+		key = "StarterPack",
+		id = 0,
+		name = "Pack de départ",
+		description = "Une seule fois par joueur : un scientifique Rare ou mieux garanti, "
+			.. "15 min de Surcharge x2 et la Traînée cosmique (pour toujours).",
+		suggestedPrice = 49,
+		kind = "starter",
+		onePerPlayer = true,
+	},
+	{
+		key = "Airdrop",
+		id = 0,
+		name = "Largage pour le serveur",
+		description = "Toutes les bases du serveur reçoivent 5 min de revenus, la tienne 10 min ! "
+			.. "Tout le monde saura que c'est toi.",
+		suggestedPrice = 99,
+		kind = "airdrop",
+		incomeSeconds = 5 * 60,
+		minimum = 1000,
+	},
 	{
 		key = "CreditsSmall",
 		id = 0,
@@ -82,6 +126,21 @@ Monetization.Products = {
 		kind = "boost",
 	},
 } :: { Product }
+
+-- Pack de départ : un scientifique de ce paquet, de cette rareté ou mieux.
+Monetization.Starter = { pack = "lab", minRarity = "rare" }
+
+-- Largage : l'équipe qui l'offre reçoit ce multiple du montant des autres.
+Monetization.AirdropGiverMultiplier = 2
+
+function Monetization.productByKey(key: string): Product?
+	for _, product in Monetization.Products do
+		if product.key == key then
+			return product
+		end
+	end
+	return nil
+end
 
 function Monetization.passByKey(key: string): Pass?
 	for _, pass in Monetization.Passes do

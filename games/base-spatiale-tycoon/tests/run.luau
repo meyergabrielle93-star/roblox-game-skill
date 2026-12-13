@@ -546,10 +546,68 @@ eq(Economy.meteorValue(100), 100 * Config.Meteor.incomeSeconds, "valeur des mét
 
 -- Monétisation -------------------------------------------------------------------------------------------------
 print("Monétisation")
-local pack = Monetization.Products[1]
+local pack = Monetization.productByKey("CreditsSmall") :: any
 eq(Monetization.creditPackAmount(pack, 0), pack.minimum, "pack de crédits minimum")
 check(Monetization.creditPackAmount(pack, 1000) >= 1000 * 600, "pack de crédits proportionnel aux revenus")
 check(Monetization.productById(0) == nil, "l'identifiant 0 n'est jamais un produit")
+local seenKeys = {}
+for _, list in { Monetization.Passes, Monetization.Products } do
+	for _, entry in list :: { any } do
+		check(not seenKeys[entry.key], "clé en double : " .. entry.key)
+		seenKeys[entry.key] = true
+		check(entry.suggestedPrice > 0 and entry.suggestedPrice <= 399, entry.key .. " : prix conseillé raisonnable")
+	end
+end
+-- pack de départ
+local starter = Monetization.productByKey("StarterPack") :: any
+check(starter and starter.kind == "starter" and starter.onePerPlayer, "pack de départ : une fois par joueur")
+local starterPack = Research.PackById[Monetization.Starter.pack]
+check(starterPack ~= nil, "paquet du pack de départ")
+local starterOdds = Research.oddsAtLeast(starterPack, Monetization.Starter.minRarity)
+local starterTotal = 0
+for _, entry in starterOdds do
+	starterTotal += entry.chance
+	check(Research.RarityRank[entry.scientist.rarity] >= Research.RarityRank.rare, "pack de départ : Rare ou mieux")
+end
+check(math.abs(starterTotal - 100) < 1e-9, "pack de départ : les chances font 100 %")
+eq(#starterOdds, 4, "pack de départ : 4 scientifiques possibles")
+local starterCounts, n = {}, 20000
+math.randomseed(7)
+for _ = 1, n do
+	local scientist = Research.rollAtLeast(starterPack, Monetization.Starter.minRarity, math.random())
+	starterCounts[scientist.id] = (starterCounts[scientist.id] or 0) + 1
+end
+eq(starterCounts.hugo, nil, "jamais de Commun dans le pack de départ")
+for _, entry in starterOdds do
+	local observed = (starterCounts[entry.scientist.id] or 0) / n * 100
+	check(math.abs(observed - entry.chance) < math.max(0.5, entry.chance * 0.06), string.format("pack de départ : %s observé %.1f %% pour %.1f %%", entry.scientist.id, observed, entry.chance))
+end
+-- largage
+local airdrop = Monetization.productByKey("Airdrop") :: any
+check(airdrop and airdrop.kind == "airdrop", "largage")
+eq(Monetization.creditPackAmount(airdrop, 0), airdrop.minimum, "largage minimum")
+check(Monetization.AirdropGiverMultiplier > 1, "l'acheteur du largage reçoit plus")
+-- thèmes
+local Themes = loadShared("Themes")
+eq(Themes.ById[Themes.Default].passKey, nil, "thème Standard gratuit")
+for _, theme in Themes.List do
+	if theme.passKey then
+		check(Monetization.passByKey(theme.passKey) ~= nil, theme.id .. " : game pass correspondant")
+		check(theme.accent ~= nil, theme.id .. " : couleur des néons")
+		check(not Themes.canUse(theme.id, function()
+			return false
+		end), theme.id .. " : réservé aux possesseurs du pass")
+		check(Themes.canUse(theme.id, function(key)
+			return key == theme.passKey
+		end), theme.id .. " : utilisable avec le pass")
+	end
+end
+check(Themes.canUse("default", function()
+	return false
+end), "thème Standard pour tous")
+check(not Themes.canUse("inconnu", function()
+	return true
+end), "thème inconnu refusé")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

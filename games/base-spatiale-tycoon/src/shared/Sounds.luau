@@ -20,5 +20,6 @@ return {
 	RareScientist = "rbxasset://sounds/electronicpingshort.wav", -- scientifique Épique ou mieux
 	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
 	Teleport = "rbxasset://sounds/electronicpingshort.wav", -- boutons « Ma base » / « Boutique »
+	Airdrop = "rbxasset://sounds/electronicpingshort.wav", -- largage offert à tout le serveur
 	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
 }

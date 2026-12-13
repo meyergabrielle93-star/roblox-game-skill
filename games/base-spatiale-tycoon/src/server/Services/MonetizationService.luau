@@ -9,6 +9,12 @@
 	PurchaseId dans la sauvegarde du joueur pour ne JAMAIS donner deux fois un achat.
 	Si le joueur n'a pas de base active, l'achat est laissé "NotProcessedYet" et
 	Roblox le représentera plus tard (rien n'est perdu).
+
+	Produits :
+	  - crédits, Surcharge : pour la base de l'acheteur ;
+	  - Pack de départ (une fois par joueur, bouton masqué ensuite) : scientifique Rare ou mieux,
+	    15 min de Surcharge et la Traînée cosmique (cosmétique permanent) ;
+	  - Largage : toutes les bases actives du serveur reçoivent des crédits, celle de l'acheteur le double.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -19,6 +25,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Monetization = require(Shared.Monetization)
+local Net = require(Shared.Net)
+local Research = require(Shared.Research)
 
 local DataService = require(script.Parent.DataService)
 
@@ -29,6 +37,7 @@ local PURCHASE_HISTORY_SIZE = 50
 local PlotService
 local BaseService
 local PlayerService
+local ResearchService
 local notify: (player: Player, text: string, kind: string?) -> ()
 
 local function applyPass(player: Player, pass: Monetization.Pass)
@@ -62,6 +71,55 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 		BaseService.refreshStats(plot)
 		for _, member in plot.members do
 			notify(member, player.DisplayName .. " a ajouté " .. Format.credits(amount) .. " à la base !", "success")
+		end
+		return true
+	elseif product.kind == "starter" then
+		local pack = Research.PackById[Monetization.Starter.pack]
+		local kind = ResearchService.rollAtLeast(pack, Monetization.Starter.minRarity)
+		-- si le labo est déjà plein de scientifiques plus rapides : le prix du paquet est rendu en crédits
+		ResearchService.recruit(plot, player, kind, Research.packCost(pack, plot.base.rebirths))
+		BaseService.addBoost(plot, Config.BoostDuration)
+		local profile = DataService.getProfile(player)
+		if profile then
+			profile.Data.cosmetics.trail = true
+			profile.Data.starterPackBought = true
+		end
+		player:SetAttribute("Cosmetic_Trail", true)
+		player:SetAttribute("StarterPackBought", true)
+		PlayerService.applyCosmetics(player)
+		for _, member in plot.members do
+			notify(member, "🎁 " .. player.DisplayName .. " a ouvert le Pack de départ : " .. kind.name .. ", Surcharge x2 et Traînée cosmique !", "success")
+		end
+		return true
+	elseif product.kind == "airdrop" then
+		local effectRemote = Net.get("Effect")
+		local received: { [Player]: boolean } = {}
+		for _, other in PlotService.getPlots() do
+			if not other.base or other.status ~= "active" then
+				continue
+			end
+			local amount = Monetization.creditPackAmount(product, other.incomePerSec)
+			if other == plot then
+				amount *= Monetization.AirdropGiverMultiplier
+			end
+			other.base.credits += amount
+			BaseService.refreshStats(other)
+			local position = other.slot.vault.model:GetPivot().Position
+			for _, member in other.members do
+				received[member] = true
+				effectRemote:FireClient(member, "airdrop", player.DisplayName, amount, position)
+			end
+		end
+		for _, other in Players:GetPlayers() do
+			local text = "🎁 " .. player.DisplayName .. " a offert un LARGAGE à tout le serveur !"
+			if not received[other] then
+				text ..= " Revendique une base pour profiter du prochain."
+			end
+			notify(other, text, "success")
+		end
+		local profile = DataService.getProfile(player)
+		if profile then
+			profile.Data.stats.airdrops = (profile.Data.stats.airdrops or 0) + 1
 		end
 		return true
 	elseif product.kind == "boost" then
@@ -119,10 +177,14 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
-function MonetizationService.init(deps: { PlotService: any, BaseService: any, PlayerService: any, notify: any })
+-- Donne un produit (utilisé par ProcessReceipt ; exposé pour les tests).
+MonetizationService.grantProduct = grantProduct
+
+function MonetizationService.init(deps: { PlotService: any, BaseService: any, PlayerService: any, ResearchService: any, notify: any })
 	PlotService = deps.PlotService
 	BaseService = deps.BaseService
 	PlayerService = deps.PlayerService
+	ResearchService = deps.ResearchService
 	notify = deps.notify
 
 	MarketplaceService.ProcessReceipt = processReceipt

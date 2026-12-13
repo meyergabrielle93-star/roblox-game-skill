@@ -165,6 +165,7 @@ local function makeLoader(services: { [string]: any }, globals: { [string]: any 
 			ColorSequence = roblox.ColorSequence,
 			NumberSequence = roblox.NumberSequence,
 			NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+			ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
 			NumberRange = roblox.NumberRange,
 			UDim = roblox.UDim,
 			UDim2 = roblox.UDim2,
@@ -202,6 +203,7 @@ local serverLoad = makeLoader({
 	Lighting = dataModel:GetService("Lighting"),
 	ServerStorage = dataModel:GetService("ServerStorage"),
 	ReplicatedStorage = { WaitForChild = function() return moduleProxy("shared") end },
+	RunService = { IsServer = function() return true end },
 }, {
 	Instance = RealInstance,
 	Random = {
@@ -254,6 +256,39 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		local toCenter = (-slot.origin.Position).Unit
 		assert(slot.origin.LookVector:Dot(toCenter) > 0.99, "base " .. slot.id .. " mal orientée")
 	end
+	-- thèmes de base appliqués sur une vraie base
+	local ThemeService = serverLoad("server/Services/ThemeService")
+	local Themes = serverLoad("shared/Themes")
+	local themed = { slot = slots[2], base = { theme = "default" } }
+	ModelLibrary.buildItem(slots[2].buildings, slots[2].origin, Items.ById.tower_1, ThemeService.accent(themed))
+	for _, theme in Themes.List do
+		assert(roblox.Enum.Material[theme.floorMaterial], "matière de sol inconnue : " .. theme.floorMaterial)
+		themed.base.theme = theme.id
+		ThemeService.apply(themed)
+		assert(slots[2].model:GetAttribute("Theme") == theme.id, "thème non appliqué : " .. theme.id)
+		assert(slots[2].model.PrimaryPart.Material == roblox.Enum.Material[theme.floorMaterial], "sol du thème " .. theme.id)
+	end
+	themed.base = nil
+	ThemeService.apply(themed)
+	assert(slots[2].model.PrimaryPart.Material == roblox.Enum.Material.DiamondPlate, "terrain libre : thème Standard")
+	-- traînée cosmique sur un vrai personnage
+	local CosmeticService = serverLoad("server/Services/CosmeticService")
+	local character = RealInstance.new("Model")
+	local root = RealInstance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Parent = character
+	local cosmeticAttributes = { Cosmetic_Trail = true, Setting_trail = true }
+	local fakePlayer = {
+		Character = character,
+		GetAttribute = function(_, key)
+			return cosmeticAttributes[key]
+		end,
+	}
+	CosmeticService.apply(fakePlayer :: any)
+	assert(root:FindFirstChild("CosmicTrail"), "traînée cosmique absente")
+	cosmeticAttributes.Setting_trail = false
+	CosmeticService.apply(fakePlayer :: any)
+	assert(root:FindFirstChild("CosmicTrail") == nil and root:FindFirstChild("CosmicTrailTop") == nil, "traînée non retirée")
 	local hub = Workspace:FindFirstChild("World"):FindFirstChild("Hub")
 	local spawn = hub:FindFirstChild("HubSpawn")
 	local hx, hz = serverLoad("shared/Config").hubCenter()
@@ -331,6 +366,7 @@ local clientLoad = makeLoader({
 	},
 	RunService = { IsServer = function() return false end },
 	Workspace = setmetatable({
+		__real = Workspace, -- `part.Parent = Workspace` vise le vrai Workspace
 		GetServerTimeNow = function() return os.time() end,
 	}, {
 		__index = function(_, key)
@@ -405,7 +441,7 @@ local plot = Workspace:FindFirstChild("Plots"):FindFirstChild("Plot1")
 for key, value in {
 	Status = "active", HostUserId = 1, PartnerUserId = 2, TeamName = "Testeur & Ami",
 	Credits = 123456, IncomePerSec = 789, Multiplier = 1.8, Rebirths = 2,
-	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true,
+	BoostUntil = os.time() + 300, OwnedCount = 23, CanRebirth = true, Theme = "gold",
 	Vault = 5000, VaultCapacity = 5000, HasFlag = true,
 	ResearchCurrent = "plasma", ResearchProgress = 1200, ResearchRate = 34, ResearchDone = "automation,optics,forcefields",
 	Scientists = '[{"id":1,"kind":"ada"},{"id":2,"kind":"clara"},{"id":3,"kind":"zoe"},{"id":4,"kind":"inconnu"}]',
@@ -428,10 +464,18 @@ do
 	plot:FindFirstChild("Buildings"):FindFirstChild("tower_1"):SetAttribute("Destroyed", true)
 end
 attributes.Loot = 1500
+attributes.Cosmetic_Trail = true
+attributes.Pass_ThemeGold = true
 attributes.PlotId = 1
 attributes.Pass_DoubleCredits = true
 fireAttribute("PlotId")
 openAll("base duo")
+
+step("largage : bannière et caisse", function()
+	local Effects = clientLoad("client/Controllers/Effects")
+	Effects.airdrop("Généreux", 123456, roblox.Vector3.new(10, 2, 10))
+	Effects.airdrop("Généreux", 50, nil)
+end)
 
 step("boutons de téléportation", function()
 	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
@@ -462,6 +506,9 @@ step("boutique avec articles configurés", function()
 	for i, product in Monetization.Products do
 		product.id = 2000 + i
 	end
+	Hud.open("Shop")
+	Hud.open("Settings")
+	attributes.StarterPackBought = true
 	Hud.open("Shop")
 end)
 

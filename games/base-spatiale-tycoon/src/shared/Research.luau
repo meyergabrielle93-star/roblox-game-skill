@@ -372,6 +372,37 @@ function Research.speed(scientist: Scientist): number
 	return if kind then kind.speed else 0
 end
 
+-- Tirage limité aux raretés `minRarity` et au-delà (pack de départ). Chances renormalisées.
+function Research.oddsAtLeast(pack: Pack, minRarity: string): { { scientist: ScientistType, chance: number } }
+	local minRank = Research.RarityRank[minRarity] or 1
+	local total = 0
+	for _, scientist in pack.scientists do
+		if Research.RarityRank[scientist.rarity] >= minRank then
+			total += Research.chance(scientist)
+		end
+	end
+	local list = {}
+	for _, scientist in pack.scientists do
+		if Research.RarityRank[scientist.rarity] >= minRank then
+			table.insert(list, { scientist = scientist, chance = Research.chance(scientist) / total * 100 })
+		end
+	end
+	return list
+end
+
+function Research.rollAtLeast(pack: Pack, minRarity: string, roll: number): ScientistType
+	local odds = Research.oddsAtLeast(pack, minRarity)
+	local threshold = roll * 100
+	local cumulative = 0
+	for _, entry in odds do
+		cumulative += entry.chance
+		if threshold < cumulative then
+			return entry.scientist
+		end
+	end
+	return odds[#odds].scientist
+end
+
 -- Points de recherche produits par seconde par tout le labo.
 function Research.rate(scientists: { Scientist }): number
 	local total = 0

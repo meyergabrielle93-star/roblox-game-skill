@@ -27,6 +27,7 @@ local MeteorService = require(script.Parent.MeteorService)
 local DefenseService = require(script.Parent.DefenseService)
 local WeaponService = require(script.Parent.WeaponService)
 local ResearchService = require(script.Parent.ResearchService)
+local ThemeService = require(script.Parent.ThemeService)
 local Weapons = require(Shared.Weapons)
 local RateLimiter = require(script.Parent.RateLimiter)
 
@@ -249,9 +250,10 @@ function BaseService.mount(plot: any)
 	for _, child in plot.slot.buildings:GetChildren() do
 		child:Destroy()
 	end
+	ThemeService.apply(plot)
 	for _, item in Items.List do
 		if base.owned[item.id] then
-			ModelLibrary.buildItem(plot.slot.buildings, plot.slot.origin, item, plot.slot.color)
+			ModelLibrary.buildItem(plot.slot.buildings, plot.slot.origin, item, ThemeService.accent(plot))
 		end
 	end
 	BaseService.refreshPads(plot)
@@ -275,6 +277,7 @@ function BaseService.unmount(plot: any)
 	BaseService.refreshPads(plot)
 	BaseService.refreshStats(plot)
 	ResearchService.publish(plot)
+	ThemeService.apply(plot) -- terrain libre : thème Standard
 	plot.base = base
 end
 
@@ -306,7 +309,7 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 		profile.Data.stats.purchases += 1
 	end
 
-	local model = ModelLibrary.buildItem(plot.slot.buildings, plot.slot.origin, item, plot.slot.color)
+	local model = ModelLibrary.buildItem(plot.slot.buildings, plot.slot.origin, item, ThemeService.accent(plot))
 	BaseService.refreshPads(plot)
 	BaseService.refreshStats(plot)
 	ProductionService.refresh(plot)

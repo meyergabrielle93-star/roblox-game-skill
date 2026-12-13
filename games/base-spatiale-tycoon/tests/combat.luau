@@ -304,6 +304,12 @@ local services = {
 		end,
 	},
 	RunService = { IsServer = function() return true end, Heartbeat = { Wait = function() return 0.1 end } },
+	MarketplaceService = {
+		PromptGamePassPurchaseFinished = (newSignal()),
+		UserOwnsGamePassAsync = function()
+			return false
+		end,
+	},
 }
 
 local cache = {}
@@ -406,6 +412,10 @@ local RaidService = load("server/Services/RaidService")
 local ArenaService = load("server/Services/ArenaService")
 local ResearchService = load("server/Services/ResearchService")
 local TravelService = load("server/Services/TravelService")
+local ThemeService = load("server/Services/ThemeService")
+local MonetizationService = load("server/Services/MonetizationService")
+local Monetization = load("shared/Monetization")
+local Themes = load("shared/Themes")
 local Research = load("shared/Research")
 
 local slots = WorldBuilder.build()
@@ -486,11 +496,18 @@ local FakePlotService = {
 	teleportToPlot = function(player, plot)
 		player.Character:PivotTo(plot.slot.spawnCFrame)
 	end,
+	getPlots = function()
+		return plots
+	end,
 }
 local movement = 0
+local cosmeticsApplied = 0
 local FakePlayerService = {
 	applyMovement = function()
 		movement += 1
+	end,
+	applyCosmetics = function()
+		cosmeticsApplied += 1
 	end,
 }
 
@@ -502,6 +519,14 @@ RaidService.init(plots, { BaseService = BaseService, PlotService = FakePlotServi
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
 ResearchService.init(plots, { BaseService = BaseService, WeaponService = WeaponService, PlotService = FakePlotService, notify = notify })
 TravelService.init({ PlotService = FakePlotService, notify = notify })
+ThemeService.init({ PlotService = FakePlotService, notify = notify })
+MonetizationService.init({
+	PlotService = FakePlotService,
+	BaseService = BaseService,
+	PlayerService = FakePlayerService,
+	ResearchService = ResearchService,
+	notify = notify,
+})
 
 local function newBase(owned: { string })
 	local set = {}
@@ -985,6 +1010,112 @@ check(flatDistance(dave.Character.root.Position, Vector3.new(0, 0, 0)) < 1, "des
 clock += 1
 travelRemote(dave, "shop")
 check(ResearchService.isAtShop(dave.Character.root.Position), "la boutique est ouverte à tous")
+
+-- 9. Thèmes de base ------------------------------------------------------------------------------------
+section("Thèmes de base")
+local themeRemote = remotes.SetTheme.fire
+local function color3(c: { number }): any
+	return roblox.Color3.fromRGB(c[1], c[2], c[3])
+end
+local function close(a: any, b: any): boolean
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01
+end
+local function countColor(root: any, color: any): number
+	local count = 0
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and close(d.Color, color) then
+			count += 1
+		end
+	end
+	return count
+end
+local slotB = plotB.slot
+slotB.claimPad.Color = slotB.color -- base revendiquée : cercle aux couleurs de l'équipe
+ModelLibrary.buildItem(realBuildings[slotB.id], slotB.origin, Items.ById.tower_1, ThemeService.accent(plotB)) -- un bâtiment existant
+local teamColorParts = countColor(slotB.model:FindFirstChild("Static"), slotB.color)
+check(teamColorParts > 5, "néons aux couleurs de l'équipe au départ")
+local gold = color3(Themes.ById.gold.accent)
+clock += 2
+themeRemote(bob, "gold")
+check((plotB.base.theme or "default") == "default", "pas de thème Or sans le pass")
+check(string.find(lastNotification(bob), "Boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
+bob:SetAttribute("Pass_ThemeGold", true)
+clock += 2
+themeRemote(bob, "gold")
+check(plotB.base.theme == "gold", "thème Or appliqué")
+check(slotB.model:GetAttribute("Theme") == "gold", "thème répliqué")
+check(countColor(slotB.model:FindFirstChild("Static"), gold) >= teamColorParts - 1, "néons de la base dorés")
+check(close(slotB.claimPad.Color, slotB.color), "le cercle garde la couleur de l'équipe")
+check(slotB.model.PrimaryPart.Material == roblox.Enum.Material.Foil, "sol en feuille d'or")
+check(countColor(slotB.buildings, gold) > 0, "bâtiments existants dorés")
+check(countColor(slotB.buildings, slotB.color) == 0, "plus de néon d'équipe sur les bâtiments")
+check(string.find(lastNotification(alice) or "", "Or", 1, true) == nil, "les autres équipes ne sont pas notifiées")
+-- les nouveaux bâtiments prennent la couleur du thème
+check(close(ThemeService.accent(plotB), gold), "nouveaux bâtiments aux couleurs du thème")
+clock += 2
+themeRemote(bob, "ice")
+check(plotB.base.theme == "gold", "pas de thème Glace sans son pass")
+clock += 2
+themeRemote(bob, "default")
+check(plotB.base.theme == "default", "retour au thème Standard (gratuit)")
+check(countColor(slotB.model:FindFirstChild("Static"), slotB.color) >= teamColorParts, "néons revenus aux couleurs de l'équipe")
+check(countColor(slotB.model, gold) == 0, "plus aucun néon doré")
+check(slotB.model.PrimaryPart.Material == roblox.Enum.Material.DiamondPlate, "sol d'origine")
+clock += 2
+themeRemote(alice, "gold")
+check(plotA.base.theme == nil or plotA.base.theme == "default", "Alice n'a pas le pass Or")
+themeRemote(bob, "arc-en-ciel")
+themeRemote(bob, 7)
+check(plotB.base.theme == "default", "thème invalide ignoré")
+
+-- 10. Pack de départ et largage ------------------------------------------------------------------------
+section("Pack de départ et largage")
+local function eq(actual, expected, message)
+	check(actual == expected, message .. " (obtenu " .. tostring(actual) .. ", attendu " .. tostring(expected) .. ")")
+end
+bob.profile.Data.cosmetics = { trail = false }
+bob.profile.Data.starterPackBought = false
+plotB.base.research = Research.newState()
+plotB.base.boostUntil = 0
+local starter = Monetization.productByKey("StarterPack")
+check(MonetizationService.grantProduct(starter, bob, plotB) == true, "pack de départ donné")
+eq(#plotB.base.research.scientists, 1, "un scientifique offert")
+local gift = Research.ScientistById[plotB.base.research.scientists[1].kind]
+check(gift.pack == Monetization.Starter.pack and Research.RarityRank[gift.rarity] >= Research.RarityRank.rare, "scientifique Rare ou mieux du bon paquet")
+check(plotB.base.boostUntil >= fakeOs.time() + Config.BoostDuration - 1, "Surcharge de 15 min")
+check(bob:GetAttribute("Cosmetic_Trail") == true and bob.profile.Data.cosmetics.trail == true, "Traînée cosmique débloquée et sauvegardée")
+check(bob:GetAttribute("StarterPackBought") == true and bob.profile.Data.starterPackBought == true, "pack de départ marqué comme acheté")
+check(cosmeticsApplied > 0, "traînée affichée tout de suite")
+-- labo plein de scientifiques plus rapides : le prix du paquet est rendu
+plotB.base.research = Research.newState()
+for i = 1, Research.maxScientists do
+	Research.addScientist(plotB.base.research.scientists, { id = 100 + i, kind = "omega" })
+end
+plotB.base.research.nextId = 200
+local before = plotB.base.credits
+MonetizationService.grantProduct(starter, bob, plotB)
+eq(plotB.base.credits - before, Research.packCost(Research.PackById[Monetization.Starter.pack], plotB.base.rebirths), "labo plein : prix du paquet rendu en crédits")
+
+local airdrop = Monetization.productByKey("Airdrop")
+plotA.incomePerSec, plotB.incomePerSec = 100, 0
+local creditsA, creditsB = plotA.base.credits, plotB.base.credits
+notifications = {}
+local sentBeforeDrop = #sent
+check(MonetizationService.grantProduct(airdrop, alice, plotA) == true, "largage donné")
+eq(plotA.base.credits - creditsA, Monetization.creditPackAmount(airdrop, 100) * Monetization.AirdropGiverMultiplier, "l'équipe d'Alice reçoit le double")
+eq(plotB.base.credits - creditsB, Monetization.creditPackAmount(airdrop, 0), "l'équipe de Bob reçoit sa part (minimum)")
+for _, who in { alice, bob, carl } do
+	check(string.find(lastNotification(who), "LARGAGE", 1, true) ~= nil, who.Name .. " voit l'annonce du largage")
+end
+check(string.find(lastNotification(carl), "Revendique", 1, true) ~= nil, "Carl (sans base) est invité à revendiquer une base")
+local drops = 0
+for i = sentBeforeDrop + 1, #sent do
+	if sent[i].remote == "Effect" and sent[i].args[2] == "airdrop" and sent[i].args[3] == "Alice" then
+		drops += 1
+	end
+end
+check(drops >= 2, "une caisse tombe dans chaque base")
+eq(alice.profile.Data.stats.airdrops, 1, "statistique des largages offerts")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

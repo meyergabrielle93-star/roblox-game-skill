@@ -17,6 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Research = require(ReplicatedStorage:WaitForChild("Shared").Research)
+local Themes = require(ReplicatedStorage:WaitForChild("Shared").Themes)
 local ProfileStore = require(ServerScriptService:WaitForChild("Server").Packages.ProfileStore)
 
 local DataService = {}
@@ -29,6 +30,7 @@ export type BaseData = {
 	boostUntil: number,
 	vault: number, -- revenus automatiques en attente dans le coffre-fort (pillable)
 	research: Research.State, -- scientifiques et avancées scientifiques
+	theme: string, -- thème de la base (Themes.luau)
 }
 
 function DataService.newBase(): BaseData
@@ -40,6 +42,7 @@ function DataService.newBase(): BaseData
 		boostUntil = 0,
 		vault = 0,
 		research = Research.newState(),
+		theme = Themes.Default,
 	}
 end
 
@@ -60,7 +63,12 @@ local PLAYER_TEMPLATE = {
 		music = true,
 		sfx = true,
 		guide = true,
+		trail = true,
 	},
+	cosmetics = {
+		trail = false, -- Traînée cosmique (pack de départ)
+	},
+	starterPackBought = false,
 	purchaseIds = {} :: { string },
 }
 
@@ -97,6 +105,9 @@ function DataService.sanitizeBase(base: BaseData)
 	end
 	base.vault = math.max(0, base.vault)
 	base.research = Research.sanitize(base.research)
+	if type(base.theme) ~= "string" or not Themes.ById[base.theme] then
+		base.theme = Themes.Default
+	end
 end
 
 function DataService.loadPlayer(player: Player): any
