@@ -59,7 +59,7 @@ local function refreshForm()
 	counter.Text = length .. " / " .. Reports.maxLength
 	counter.TextColor3 = if length < Reports.minLength then Theme.TextDim else Theme.Success
 	for id, button in kindButtons do
-		button.BackgroundColor3 = if id == kind then Theme.Accent else Theme.PanelLight
+		Widgets.paint(button, if id == kind then Theme.Accent else Theme.PanelLight)
 	end
 	box.PlaceholderText = Reports.KindById[kind].placeholder
 	local left = cooldownLeft()

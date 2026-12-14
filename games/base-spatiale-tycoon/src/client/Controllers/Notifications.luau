@@ -38,13 +38,13 @@ function Notifications.show(text: string, kind: string?)
 	local toast = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.04,
 		LayoutOrder = order,
 		Parent = area,
 	}, {
-		Widgets.corner(10),
-		Widgets.stroke(color, 2, 0.1),
+		Widgets.corner(14),
+		Widgets.stroke(color, 2.5, 0),
 		Widgets.padding(10),
 	})
 	local label = Widgets.label({

@@ -152,7 +152,7 @@ Réglages : `src/shared/Events.luau`.
 
 ### Passe de saison — Saison 1 « Noël Galactique »
 
-Active du **1er décembre 2026 au 11 janvier 2027** (les récompenses restent récupérables 7 jours de plus).
+Active du **1er décembre 2026 au 31 janvier 2027** (les récompenses restent récupérables 7 jours de plus).
 Menu **🎄 Saison** (en haut du menu de gauche, avec une pastille quand une récompense attend).
 
 - **30 paliers** gagnés avec des **⭐ étoiles de Noël** : 2 étoiles par minute de jeu, **3 défis du jour**

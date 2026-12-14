@@ -81,36 +81,105 @@ end
 
 -- Fenêtres ---------------------------------------------------------------------------------------
 
-function Hud.createModal(name: string, title: string, height: number?): (Frame, ScrollingFrame)
+-- Neige posée sur le bord haut d'un cadre (petits bourrelets blancs et stalactites).
+function Hud.addSnowCap(frame: GuiObject)
+	local cap = new("Frame", {
+		Name = "SnowCap",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 20, 0, -11),
+		Size = UDim2.new(1, -40, 0, 22),
+		ZIndex = frame.ZIndex + 2,
+		Parent = frame,
+	})
+	-- motif fixe (pas d'aléatoire) : largeur relative de chaque bourrelet, et stalactite ou non
+	local pattern = { 0.11, 0.08, 0.13, 0.07, 0.1, 0.12, 0.08, 0.11, 0.09, 0.11 }
+	local x = 0
+	for index, width in pattern do
+		local lump = new("Frame", {
+			BackgroundColor3 = Theme.Snow,
+			BorderSizePixel = 0,
+			Position = UDim2.new(x, 0, 0, if index % 3 == 0 then 3 else 0),
+			Size = UDim2.new(width + 0.02, 0, 0, 18),
+			ZIndex = cap.ZIndex,
+			Parent = cap,
+		}, { Widgets.corner(9) })
+		new("Frame", { -- ombre bleutée sous la neige
+			BackgroundColor3 = Theme.SnowShadow,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 4, 1, -3),
+			Size = UDim2.new(1, -8, 0, 4),
+			ZIndex = cap.ZIndex - 1,
+			Parent = lump,
+		}, { Widgets.corner(2) })
+		if index % 2 == 1 then
+			new("Frame", { -- stalactite
+				BackgroundColor3 = Theme.Snow,
+				BorderSizePixel = 0,
+				Position = UDim2.new(0.5, 0, 1, -4),
+				Size = UDim2.fromOffset(6, 8 + (index * 5) % 9),
+				ZIndex = cap.ZIndex,
+				Parent = lump,
+			}, { Widgets.corner(3) })
+		end
+		x += width
+	end
+	return cap
+end
+
+-- Cadre doux commun (fond crème, contour lilas, halo blanc).
+function Hud.styleFrame(frame: GuiObject, snow: boolean?)
+	Widgets.corner(Theme.Corner).Parent = frame
+	new("UIStroke", {
+		Name = "Outline",
+		Color = Theme.Stroke,
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = frame,
+	})
+	if snow then
+		Hud.addSnowCap(frame)
+	end
+end
+
+function Hud.createModal(name: string, title: string, height: number?, width: number?): (Frame, ScrollingFrame)
 	local frame = new("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(500, height or 460),
+		Size = UDim2.fromOffset(width or 500, height or 460),
 		BackgroundColor3 = Theme.Panel,
 		Visible = false,
 		ZIndex = 10,
 		Parent = Hud.gui,
-	}, {
-		Widgets.corner(16),
-		Widgets.stroke(Theme.Accent, 2, 0.3),
 	})
+	Hud.styleFrame(frame, true)
 	Hud.scaled(frame)
-	Widgets.label({
+	Widgets.title({
+		Name = "Title",
 		Text = title,
-		Font = Theme.FontBlack,
-		TextColor3 = Theme.Accent,
-		Size = UDim2.new(1, -70, 0, 44),
-		Position = UDim2.fromOffset(18, 10),
+		Size = UDim2.new(1, -80, 0, 40),
+		Position = UDim2.fromOffset(20, 14),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		MaxTextSize = 30,
 		Parent = frame,
 	})
-	local close = Widgets.button("✕", Theme.Danger, {
+	local close = Widgets.button("✕", Theme.Pink, {
+		Name = "Close",
 		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(1, -52, 0, 12),
+		Position = UDim2.new(1, -30, 0, -10),
+		ZIndex = 14,
 		Parent = frame,
 	})
+	close.TextColor3 = Theme.TextOnColor
+	close.BackgroundColor3 = Theme.tint(Theme.Pink, 0.35)
+	local closeCorner = close:FindFirstChildOfClass("UICorner")
+	if closeCorner then
+		closeCorner.CornerRadius = UDim.new(0.5, 0)
+	end
+	local closeOutline = close:FindFirstChild("Outline")
+	if closeOutline and closeOutline:IsA("UIStroke") then
+		closeOutline.Color = Theme.Ink
+	end
 	Widgets.onClick(close, function()
 		Hud.close()
 	end)
@@ -121,7 +190,7 @@ function Hud.createModal(name: string, title: string, height: number?): (Frame, 
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = Theme.Accent,
+		ScrollBarImageColor3 = Theme.Stroke,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		Parent = frame,
@@ -183,7 +252,7 @@ local function refresh()
 		labels.team.Text = "Marche sur le cercle vert d'une base libre"
 		labels.vault.Text = ""
 		labels.research.Text = ""
-		menuButtons.Rebirth.BackgroundColor3 = Theme.PanelLight
+		Widgets.paint(menuButtons.Rebirth, Theme.PanelLight)
 		return
 	end
 	local techId = State.get("ResearchCurrent")
@@ -228,7 +297,7 @@ local function refresh()
 	else
 		labels.team.Text = "Base " .. tostring(State.get("PlotId")) .. " — " .. team
 	end
-	menuButtons.Rebirth.BackgroundColor3 = if State.get("CanRebirth") == true then Theme.Gold else Theme.PanelLight
+	Widgets.paint(menuButtons.Rebirth, if State.get("CanRebirth") == true then Theme.Gold else Theme.PanelLight)
 end
 Hud.refresh = refresh
 
@@ -365,12 +434,12 @@ function Hud.init()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -MARGIN, 0, MARGIN),
 		Size = UDim2.fromOffset(STATS_WIDTH, TOP_HEIGHT),
-		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.06,
 		Parent = gui,
 	}, {
-		Widgets.corner(12),
-		Widgets.stroke(Theme.Accent, 1.5, 0.5),
+		Widgets.corner(16),
+		Widgets.stroke(Theme.Stroke, 2.5, 0),
 		Widgets.list(0),
 		new("UIPadding", { PaddingTop = UDim.new(0, 4) }),
 	})
@@ -404,7 +473,7 @@ function Hud.init()
 	labels.research = Widgets.label({
 		Name = "Research",
 		Text = "",
-		TextColor3 = Color3.fromRGB(140, 235, 255),
+		TextColor3 = Theme.Info,
 		Size = UDim2.new(1, -16, 0, 19),
 		MaxTextSize = 15,
 		LayoutOrder = 4,
@@ -424,17 +493,17 @@ function Hud.init()
 		Name = "Flag",
 		AnchorPoint = Vector2.new(1, 0),
 		Size = UDim2.fromOffset(STATS_WIDTH, FLAG_HEIGHT),
-		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.06,
 		ClipsDescendants = true,
 		Parent = gui,
-	}, { Widgets.corner(10), Widgets.stroke(Theme.Gold, 1.5, 0.5) })
+	}, { Widgets.corner(12), Widgets.stroke(Theme.Stroke, 2, 0) })
 	Hud.scaled(flagFrame)
 	flagFill = new("Frame", {
 		Name = "Progress",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Theme.Accent,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Parent = flagFrame,
 	}, { Widgets.corner(10) })
@@ -465,14 +534,13 @@ function Hud.init()
 		}),
 	})
 	Hud.scaled(travelFrame)
-	for index, entry in { { key = "base", color = Theme.Accent }, { key = "shop", color = Color3.fromRGB(200, 80, 180) } } do
+	for index, entry in { { key = "base", color = Theme.Accent }, { key = "shop", color = Theme.Pink } } do
 		local button = Widgets.button(TRAVEL_TEXT[entry.key], entry.color, {
 			Name = "Travel_" .. entry.key,
 			Size = UDim2.new(0, 124, 1, 0),
 			LayoutOrder = index,
 			Parent = travelFrame,
 		})
-		Widgets.stroke(Theme.Text, 1, 0.6).Parent = button
 		-- texte plus petit et marges fines : boutons compacts
 		local constraint = button:FindFirstChildOfClass("UITextSizeConstraint")
 		if constraint then
@@ -492,14 +560,13 @@ function Hud.init()
 	end
 
 	-- Vengeance (sous les boutons de téléportation) : produit Robux, foudroie son dernier tueur
-	revengeButton = Widgets.button("⚡ Se venger", Color3.fromRGB(150, 60, 230), {
+	revengeButton = Widgets.button("⚡ Se venger", Theme.Accent, {
 		Name = "Revenge",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromOffset(330, REVENGE_HEIGHT),
 		Visible = false,
 		Parent = gui,
 	})
-	Widgets.stroke(Color3.fromRGB(255, 230, 90), 2, 0.2).Parent = revengeButton
 	Hud.scaled(revengeButton)
 	Widgets.onClick(revengeButton, function()
 		local product = Monetization.productByKey("Revenge")
@@ -556,7 +623,6 @@ function Hud.init()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = menu,
 		})
-		Widgets.stroke(Theme.Accent, 1.5, 0.5).Parent = button
 		Widgets.onClick(button, function()
 			Hud.toggle(entry.key)
 		end)
@@ -570,11 +636,11 @@ function Hud.init()
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -16),
 		Size = UDim2.fromOffset(560, 44),
-		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.06,
 		Visible = false,
 		Parent = gui,
-	}, { Widgets.corner(22), Widgets.stroke(Theme.Gold, 1.5, 0.4) })
+	}, { Widgets.corner(22), Widgets.stroke(Theme.Stroke, 2.5, 0) })
 	Hud.scaled(hintFrame)
 	hintLabel = Widgets.label({
 		Text = "",

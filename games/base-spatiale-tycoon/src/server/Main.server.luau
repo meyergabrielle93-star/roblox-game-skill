@@ -36,6 +36,7 @@ local TitleService = require(Services.TitleService)
 local RewardService = require(Services.RewardService)
 local EventService = require(Services.EventService)
 local SeasonService = require(Services.SeasonService)
+local PreviewModels = require(Services.PreviewModels)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -84,6 +85,11 @@ ResearchService.init(plots, {
 	notify = notify,
 })
 TitleService.init()
+-- aperçus 3D des récompenses pour les menus (ReplicatedStorage.Previews)
+local previewsOk, previewsErr = pcall(PreviewModels.publish)
+if not previewsOk then
+	warn("[PreviewModels] " .. tostring(previewsErr))
+end
 RewardService.init({
 	BaseService = BaseService,
 	PlotService = PlotService,

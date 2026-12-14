@@ -108,6 +108,21 @@ local function popBuilding(itemId: string)
 	end
 end
 
+local INK = Color3.fromRGB(75, 61, 120)
+
+-- Contour encre autour des textes colorés des bannières (style doux de l'interface).
+local function outlineText(label: TextLabel, color: Color3)
+	if color == INK then
+		return
+	end
+	local outline = Instance.new("UIStroke")
+	outline.Color = INK
+	outline.Thickness = 2
+	outline.LineJoinMode = Enum.LineJoinMode.Round
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	outline.Parent = label
+end
+
 local function flash(color: Color3)
 	local gui = player:FindFirstChild("PlayerGui")
 	if not gui then
@@ -150,7 +165,7 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.42)
 	frame.Size = UDim2.fromOffset(360, 200)
-	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+	frame.BackgroundColor3 = Color3.fromRGB(255, 248, 240)
 	frame.BackgroundTransparency = 0.05
 	frame.Parent = screen
 	local corner = Instance.new("UICorner")
@@ -164,11 +179,11 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 	scale.Scale = 0.4
 	scale.Parent = frame
 	local lines = {
-		{ text = if isNew then "✨ NOUVEAU DANS LA COLLECTION ! ✨" else pack.name, size = 0.13, y = 0.05, color = Color3.fromRGB(240, 245, 255) },
+		{ text = if isNew then "✨ NOUVEAU DANS LA COLLECTION ! ✨" else pack.name, size = 0.13, y = 0.05, color = INK },
 		{ text = "👩‍🔬 " .. kind.name, size = 0.22, y = 0.2, color = color },
-		{ text = kind.title, size = 0.12, y = 0.43, color = Color3.fromRGB(200, 210, 235) },
+		{ text = kind.title, size = 0.12, y = 0.43, color = Color3.fromRGB(110, 98, 160) },
 		{ text = string.upper(rarity.name) .. " (" .. rarity.chance .. " %)  ·  " .. Research.speedText(kind.speed) .. " PR/s", size = 0.16, y = 0.58, color = color },
-		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.11, y = 0.82, color = Color3.fromRGB(160, 175, 210) },
+		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.11, y = 0.82, color = Color3.fromRGB(138, 127, 179) },
 	}
 	for _, line in lines do
 		local label = Instance.new("TextLabel")
@@ -180,6 +195,7 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 		label.TextColor3 = line.color
 		label.Text = line.text
 		label.Parent = frame
+		outlineText(label, line.color)
 	end
 	screen.Parent = gui
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -201,7 +217,7 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Position = UDim2.fromScale(0.5, 0.3)
 		frame.Size = UDim2.fromOffset(420, 90)
-		frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+		frame.BackgroundColor3 = Color3.fromRGB(255, 248, 240)
 		frame.Parent = screen
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 16)
@@ -215,7 +231,7 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 		scale.Parent = frame
 		for _, line in {
 			{ text = "🎁 LARGAGE offert par " .. giver .. " !", y = 0.08, h = 0.46, color = Color3.fromRGB(255, 210, 70) },
-			{ text = "+" .. Format.credits(amount) .. " pour ta base", y = 0.56, h = 0.36, color = Color3.fromRGB(240, 245, 255) },
+			{ text = "+" .. Format.credits(amount) .. " pour ta base", y = 0.56, h = 0.36, color = INK },
 		} do
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
@@ -226,6 +242,7 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 			label.TextColor3 = line.color
 			label.Text = line.text
 			label.Parent = frame
+			outlineText(label, line.color)
 		end
 		screen.Parent = gui
 		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -291,7 +308,7 @@ function Effects.banner(title: string, subtitle: string, color: Color3, duration
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.32)
 	frame.Size = UDim2.fromOffset(520, 104)
-	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+	frame.BackgroundColor3 = Color3.fromRGB(255, 248, 240)
 	frame.BackgroundTransparency = 0.1
 	frame.Parent = screen
 	local corner = Instance.new("UICorner")
@@ -306,7 +323,7 @@ function Effects.banner(title: string, subtitle: string, color: Color3, duration
 	scale.Parent = frame
 	for _, line in {
 		{ text = title, y = 0.08, h = 0.5, color = color },
-		{ text = subtitle, y = 0.6, h = 0.3, color = Color3.fromRGB(240, 245, 255) },
+		{ text = subtitle, y = 0.6, h = 0.3, color = INK },
 	} do
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
@@ -317,6 +334,7 @@ function Effects.banner(title: string, subtitle: string, color: Color3, duration
 		label.TextColor3 = line.color
 		label.Text = line.text
 		label.Parent = frame
+		outlineText(label, line.color)
 	end
 	screen.Parent = gui
 	local life = duration or 4

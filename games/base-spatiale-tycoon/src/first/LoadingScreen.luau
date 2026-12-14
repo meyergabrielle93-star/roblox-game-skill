@@ -37,7 +37,7 @@ LoadingScreen.Tips = {
 }
 
 -- Saison de Noël (mêmes dates que shared/Season.luau : ce module ne peut pas le charger).
-LoadingScreen.Christmas = { startsAt = 1796083200, endsAt = 1799712000 }
+LoadingScreen.Christmas = { startsAt = 1796083200, endsAt = 1801440000 }
 LoadingScreen.ChristmasTips = {
 	"🎄 Saison Noël Galactique : gagne des étoiles avec les défis du menu 🎄 Saison !",
 	"🎁 Pendant la saison, l'Arène accueille la Livraison du Père Noël : vole les cadeaux des autres !",

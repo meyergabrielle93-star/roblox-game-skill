@@ -1,7 +1,7 @@
 --[[
 	Season — passe de saison (logique pure, testée hors de Roblox).
 
-	Saison 1 : « Noël Galactique » (du 1er décembre 2026 au 11 janvier 2027 inclus, UTC).
+	Saison 1 : « Noël Galactique » (du 1er décembre 2026 au 31 janvier 2027 inclus, UTC).
 
 	  - 30 paliers. Chaque palier coûte 250 ⭐ Étoiles de Noël.
 	  - On gagne des étoiles en jouant (2 par minute de jeu) et surtout avec les défis :
@@ -56,12 +56,13 @@ Season.DAY = 86400
 
 Season.Current = {
 	id = "noel2026",
+	number = 1,
 	name = "Noël Galactique",
 	icon = "🎄",
 	starName = "Étoiles de Noël",
 	story = "Le Père Noël spatial fait sa tournée des bases dans son traîneau-fusée tiré par des rennes-robots !",
 	startsAt = 1796083200, -- 1er décembre 2026, 00:00 UTC
-	endsAt = 1799712000, -- 12 janvier 2027, 00:00 UTC (la saison dure jusqu'au 11 janvier inclus)
+	endsAt = 1801440000, -- 1er février 2027, 00:00 UTC (la saison dure jusqu'au 31 janvier inclus)
 	claimGrace = 7 * 86400, -- récompenses encore récupérables 7 jours après la fin
 	tiers = 30,
 	starsPerTier = 250,
@@ -73,14 +74,14 @@ Season.Current = {
 -- kind : theme (thème de base), armorSkin, jetpackSkin, trail, title.
 
 Season.Cosmetics = {
-	snowTrail = { kind = "trail", name = "Traînée de flocons", icon = "❄️" },
-	xmasTheme = { kind = "theme", name = "Thème Noël Galactique", icon = "🎄", theme = "xmas" },
-	workshopTheme = { kind = "theme", name = "Skin de base « Atelier du Père Noël »", icon = "🎁", theme = "workshop" },
-	sleighJetpack = { kind = "jetpackSkin", name = "Jet pack traîneau", icon = "🛷" },
-	santaArmor = { kind = "armorSkin", name = "Armure du Père Noël spatial", icon = "🎅" },
-	titleExplorer = { kind = "title", name = "Titre « ❄️ Explorateur d'hiver »", icon = "❄️", text = "❄️ Explorateur d'hiver", color = { 170, 220, 255 } },
-	titleElf = { kind = "title", name = "Titre « 🎅 Lutin de l'espace »", icon = "🎅", text = "🎅 Lutin de l'espace", color = { 255, 110, 110 } },
-} :: { [string]: { kind: string, name: string, icon: string, theme: string?, text: string?, color: { number }? } }
+	snowTrail = { kind = "trail", name = "Traînée de flocons", short = "Flocons", icon = "❄️" },
+	xmasTheme = { kind = "theme", name = "Thème Noël Galactique", short = "Thème Noël", icon = "🎄", theme = "xmas" },
+	workshopTheme = { kind = "theme", name = "Skin de base « Atelier du Père Noël »", short = "Atelier", icon = "🎁", theme = "workshop" },
+	sleighJetpack = { kind = "jetpackSkin", name = "Jet pack traîneau", short = "Traîneau", icon = "🛷" },
+	santaArmor = { kind = "armorSkin", name = "Armure du Père Noël spatial", short = "Armure", icon = "🎅" },
+	titleExplorer = { kind = "title", name = "Titre « ❄️ Explorateur d'hiver »", short = "Titre", icon = "❄️", text = "❄️ Explorateur d'hiver", color = { 170, 220, 255 } },
+	titleElf = { kind = "title", name = "Titre « 🎅 Lutin de l'espace »", short = "Titre", icon = "🎅", text = "🎅 Lutin de l'espace", color = { 255, 110, 110 } },
+} :: { [string]: { kind: string, name: string, short: string?, icon: string, theme: string?, text: string?, color: { number }? } }
 
 -- Emplacements d'équipement (un objet porté par emplacement)
 Season.Slots = { "title", "armorSkin", "jetpackSkin", "trail" }

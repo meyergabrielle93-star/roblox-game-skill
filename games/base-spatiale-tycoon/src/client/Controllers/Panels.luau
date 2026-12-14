@@ -433,7 +433,6 @@ local function renderRebirth()
 	local launch = Widgets.button(if ready then "🚀  LANCER LA FUSÉE" else "Fusée pas encore construite", Theme.Gold, {
 		Size = UDim2.new(1, 0, 0, 56),
 		LayoutOrder = 4,
-		TextColor3 = Theme.Background,
 		Parent = rebirthContent,
 	})
 	Widgets.setEnabled(launch, ready)
@@ -794,7 +793,7 @@ local function renderResearch()
 			status = "🔒 Après : " .. table.concat(needs, ", ")
 		end
 		if isCurrent then
-			line.BackgroundColor3 = Color3.fromRGB(30, 70, 95)
+			line.BackgroundColor3 = Theme.tint(Theme.Info, 0.82)
 		end
 		Widgets.label({
 			Text = (if isDone then "✅ " elseif isCurrent then "🔬 " else "") .. tech.name,
@@ -893,7 +892,7 @@ local function renderRecruit()
 		local cost = Research.packCost(pack, rebirths)
 		local color = Color3.fromRGB(pack.color[1], pack.color[2], pack.color[3])
 		local frame, button = card(recruitContent, nextOrder(), "🧪 " .. pack.name, pack.description)
-		frame.BackgroundColor3 = Color3.fromRGB(30, 34, 56)
+		frame.BackgroundColor3 = Theme.PanelLight
 		new("UIStroke", { Color = color, Thickness = 2, Parent = frame })
 		button.Text = if atShop then "Ouvrir · " .. Format.cost(cost) else Format.cost(cost)
 		Widgets.setEnabled(button, atShop and credits >= cost)

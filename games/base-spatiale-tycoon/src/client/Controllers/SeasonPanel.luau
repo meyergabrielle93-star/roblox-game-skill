@@ -24,6 +24,7 @@ local Research = require(Shared.Research)
 local Season = require(Shared.Season)
 
 local UI = script.Parent.Parent.UI
+local Preview = require(UI.Preview)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
@@ -34,18 +35,35 @@ local player = Players.LocalPlayer
 
 local SeasonPanel = {}
 
-local PREMIUM_COLOR = Color3.fromRGB(255, 200, 70)
-local XMAS_RED = Color3.fromRGB(215, 70, 80)
+-- Couleurs de l'écran du passe (style doux)
+local PREMIUM_TINT = Color3.fromRGB(255, 241, 236) -- cases premium (pêche très clair)
+local PREMIUM_LINE = Color3.fromRGB(242, 183, 163)
+local FREE_LINE = Color3.fromRGB(185, 172, 236)
+local ZONE = Color3.fromRGB(244, 239, 255)
+local ZONE_LINE = Color3.fromRGB(226, 218, 249)
+local SILHOUETTE_BG = Color3.fromRGB(236, 230, 255)
+local BADGE = {
+	claimed = Color3.fromRGB(127, 214, 173),
+	claimable = Color3.fromRGB(255, 143, 171),
+	locked = Color3.fromRGB(255, 212, 121),
+}
 
-local headerText: TextLabel
+local WIDTH, HEIGHT = 880, 540
+local CARD_W, CARD_H, GAP = 84, 104, 12
+
+local timerText: TextLabel
+local levelText: TextLabel
 local progressText: TextLabel
 local progressFill: Frame
-local premiumText: TextLabel
 local buyButton: TextButton
 local giftButton: TextButton
 local tiersButton: TextButton
 local giftList: Frame
 local claimButton: TextButton
+local trackScroll: ScrollingFrame
+local grandFree: ViewportFrame
+local grandPremium: ViewportFrame
+local grandCaption: TextLabel
 local calendarTitle: TextLabel
 local calendarButton: TextButton
 local calendarCards: { Frame } = {}
@@ -53,6 +71,10 @@ local questRows: { daily: { Frame }, weekly: { Frame } } = { daily = {}, weekly 
 local tierRows: { Frame } = {}
 local wardrobeRows: { [string]: Frame } = {}
 local wardrobeEmpty: TextLabel
+local pages: { [string]: GuiObject } = {}
+local tabs: { [string]: TextButton } = {}
+local currentPage = "Pass"
+local lastTier = -1
 local badge: Frame? = nil
 local priceCache: { [number]: number } = {}
 
@@ -190,7 +212,7 @@ local function refreshGiftList()
 	for _, other in Players:GetPlayers() do
 		if other ~= player and other:GetAttribute("SeasonPremium") ~= true then
 			count += 1
-			local button = Widgets.button("🎁 " .. other.DisplayName, XMAS_RED, {
+			local button = Widgets.button("🎁 " .. other.DisplayName, Theme.Peach, {
 				Name = "Gift_" .. other.UserId,
 				Size = UDim2.new(1, 0, 0, 32),
 				LayoutOrder = count,
@@ -207,52 +229,112 @@ local function refreshGiftList()
 	end
 end
 
+-- État d'une case de la piste : claimed (✓), claimable (!), locked (🔒 premium sans passe),
+-- reached (atteint, rien à faire) ou future (pas encore atteint : silhouette).
+local function cardState(data: Season.Data, track: string, index: number, tier: number): string
+	if Season.isClaimed(data, track, index) then
+		return "claimed"
+	elseif index > tier then
+		return "future"
+	elseif track == "premium" and not data.premium then
+		return "locked"
+	end
+	return "claimable"
+end
+
+local function paintCard(card: Frame, track: string, state: string, reward: Season.Reward?)
+	card:SetAttribute("State", state)
+	local preview = card:FindFirstChild("Preview") :: ViewportFrame
+	local caption = card:FindFirstChild("Caption") :: TextLabel
+	local badgeFrame = card:FindFirstChild("Badge") :: TextLabel
+	local outline = card:FindFirstChild("Outline") :: UIStroke
+	local future = state == "future"
+	Preview.set(preview, Preview.keyFor(reward), future)
+	caption.Text = if future then "?" else Preview.caption(reward)
+	caption.TextColor3 = if future then Theme.TextDim else Theme.Ink
+	card.BackgroundColor3 = if future then SILHOUETTE_BG elseif track == "premium" then PREMIUM_TINT else Theme.PanelLight
+	outline.Color = if state == "claimable" then BADGE.claimable elseif future then FREE_LINE elseif track == "premium" then PREMIUM_LINE else FREE_LINE
+	outline.Thickness = if state == "claimable" then 3.5 else 2.5
+	outline.Transparency = if future then 0.3 else 0
+	preview.ImageTransparency = if state == "claimed" then 0.45 else 0
+	badgeFrame.Visible = state ~= "future" and state ~= "reached"
+	badgeFrame.Text = if state == "claimed" then "✓" elseif state == "claimable" then "!" else "🔒"
+	badgeFrame.BackgroundColor3 = BADGE[state] or BADGE.locked
+end
+
+local function showPage(name: string)
+	currentPage = name
+	for pageName, page in pages do
+		page.Visible = pageName == name
+	end
+	for tabName, tab in tabs do
+		Widgets.paint(tab, if tabName == name then Theme.Accent else Theme.PanelLight)
+	end
+end
+SeasonPanel.showPage = showPage
+
+function SeasonPanel.currentPage(): string
+	return currentPage
+end
+
 local function refresh()
 	local time = now()
 	local data = SeasonPanel.data()
 	local tier, into = Season.tierOf(data.stars)
 	local active = Season.isActive(time)
+	local tiers = Season.Current.tiers
 	-- en-tête
 	if active then
-		headerText.Text = Season.Current.icon .. " " .. Season.Current.name .. " · se termine dans " .. durationText(Season.secondsLeft(time))
+		timerText.Text = "❄ encore " .. durationText(Season.secondsLeft(time))
 	elseif time < Season.Current.startsAt then
-		headerText.Text = Season.Current.icon .. " " .. Season.Current.name .. " · commence dans " .. durationText(Season.Current.startsAt - time)
+		timerText.Text = "❄ dans " .. durationText(Season.Current.startsAt - time)
 	else
-		headerText.Text = Season.Current.icon .. " " .. Season.Current.name .. " · saison terminée"
+		timerText.Text = "❄ saison terminée"
 	end
 	-- progression
-	if tier >= Season.Current.tiers then
-		progressText.Text = "Palier " .. tier .. " / " .. Season.Current.tiers .. " · passe terminé, bravo !"
+	levelText.Text = tostring(tier)
+	if tier >= tiers then
+		progressText.Text = "Terminé ! ⭐"
 		progressFill.Size = UDim2.fromScale(1, 1)
 	else
-		progressText.Text = "Palier " .. tier .. " / " .. Season.Current.tiers .. " · " .. math.floor(into) .. " / " .. Season.Current.starsPerTier .. " ⭐ pour le palier " .. (tier + 1)
+		progressText.Text = math.floor(into) .. " / " .. Season.Current.starsPerTier .. " ⭐"
 		progressFill.Size = UDim2.fromScale(math.clamp(into / Season.Current.starsPerTier, 0, 1), 1)
 	end
-	-- passe premium
+	-- boutons d'achat
 	local passProduct = product("SeasonPass")
 	local giftProduct = product("SeasonGift")
 	local tiersProduct = product("SeasonTiers")
-	if data.premium then
-		premiumText.Text = "⭐ Passe premium actif : toutes les récompenses premium sont à toi !"
-		premiumText.TextColor3 = PREMIUM_COLOR
-	elseif passProduct then
-		premiumText.Text = "⭐ Le passe premium débloque la deuxième récompense de chaque palier, même celles déjà atteintes."
-		premiumText.TextColor3 = Theme.TextDim
-	else
-		premiumText.Text = "⭐ Passe premium bientôt disponible."
-		premiumText.TextColor3 = Theme.TextDim
-	end
 	buyButton.Visible = not data.premium and passProduct ~= nil and active
-	buyButton.Text = "⭐ Passe premium · " .. priceText(passProduct, "")
+	buyButton.Text = "Débloquer · " .. priceText(passProduct, "")
 	giftButton.Visible = giftProduct ~= nil and active
-	giftButton.Text = "🎁 Offrir · " .. priceText(giftProduct, "")
-	tiersButton.Visible = tiersProduct ~= nil and active and tier < Season.Current.tiers
-	tiersButton.Text = "⏩ +" .. Season.Current.tierSkip .. " paliers · " .. priceText(tiersProduct, "")
-	-- tout récupérer
+	giftButton.Text = "🎁 Offrir"
+	tiersButton.Visible = tiersProduct ~= nil and active and tier < tiers
+	tiersButton.Text = "⏩ +" .. Season.Current.tierSkip .. " · " .. priceText(tiersProduct, "")
 	local claimable = Season.claimable(data)
 	local canClaim = Season.canClaim(time)
-	claimButton.Text = if #claimable > 0 then "🎁 Tout récupérer (" .. #claimable .. ")" else "Rien à récupérer pour l'instant"
+	claimButton.Text = if #claimable > 0 then "Récupérer (" .. #claimable .. ")" else "Rien à récupérer"
 	Widgets.setEnabled(claimButton, #claimable > 0 and canClaim)
+	-- piste des paliers
+	for index, column in tierRows do
+		local node = column:FindFirstChild("Node") :: TextLabel
+		local nodeOutline = node:FindFirstChildOfClass("UIStroke") :: UIStroke
+		node.BackgroundColor3 = if index == tier then Color3.fromRGB(255, 179, 199) elseif index < tier then Color3.fromRGB(201, 189, 251) else Theme.PanelLight
+		node.TextColor3 = if index <= tier then Theme.TextOnColor else Theme.Ink
+		nodeOutline.Color = if index == tier then Theme.Ink else Theme.Stroke
+		for _, track in { "free", "premium" } do
+			local card = column:FindFirstChild(if track == "free" then "Free" else "Premium") :: Frame
+			paintCard(card, track, cardState(data, track, index, tier), Season.rewardAt(track, index))
+		end
+	end
+	if tier ~= lastTier then
+		lastTier = tier
+		trackScroll.CanvasPosition = Vector2.new(math.max(0, (tier - 2) * (CARD_W + GAP)), 0)
+	end
+	-- grand prix (dernier palier) : en ombre tant qu'il n'est pas atteint
+	local finalReached = tier >= tiers
+	Preview.set(grandFree, Preview.keyFor(Season.rewardAt("free", tiers)), not finalReached)
+	Preview.set(grandPremium, Preview.keyFor(Season.rewardAt("premium", tiers)), not finalReached)
+	grandCaption.Text = if finalReached then "Ils sont à toi ! 🎉" else "Devine ce qui t'attend…"
 	-- calendrier des 12 jours
 	local today = Season.calendarDay(time)
 	local startsIn = Season.Calendar.startDay * Season.DAY - time
@@ -266,50 +348,48 @@ local function refresh()
 	for day, card in calendarCards do
 		local opened = data.calendar[tostring(day)] == true
 		local isToday = day == today
-		card.BackgroundColor3 = if isToday and not opened then Theme.PanelLight else Theme.Background
-		card.BackgroundTransparency = if opened or (today ~= nil and day < today) then 0.5 else 0
+		card.BackgroundColor3 = if isToday and not opened then Color3.fromRGB(255, 228, 236) else Theme.PanelLight
+		card.BackgroundTransparency = if opened or (today ~= nil and day < today) then 0.45 else 0
 		local check = card:FindFirstChild("Check") :: TextLabel
 		check.Visible = opened
 		local stroke = card:FindFirstChildOfClass("UIStroke")
 		if stroke then
-			stroke.Color = if isToday then PREMIUM_COLOR else Theme.Stroke
-			stroke.Transparency = if isToday then 0 else 0.6
+			stroke.Color = if isToday then BADGE.claimable else FREE_LINE
+			stroke.Thickness = if isToday then 3.5 else 2.5
 		end
 	end
 	local canOpen = today ~= nil and not data.calendar[tostring(today)]
 	calendarButton.Visible = today ~= nil
 	calendarButton.Text = if canOpen then "🎁 Ouvrir le cadeau du jour " .. today else "Cadeau du jour ouvert : reviens demain !"
 	Widgets.setEnabled(calendarButton, canOpen and State.plot ~= nil)
+	local calendarDot = tabs.Calendar and tabs.Calendar:FindFirstChild("Dot")
+	if calendarDot and calendarDot:IsA("GuiObject") then
+		calendarDot.Visible = canOpen and canClaim
+	end
 	-- défis
 	local list = quests()
+	local dailyDone = 0
 	for _, period in { "daily", "weekly" } do
 		local views = (list :: any)[period] :: { QuestView }
 		for index, row in (questRows :: any)[period] :: { Frame } do
 			local view = views[index]
 			row.Visible = view ~= nil
 			if view then
+				if period == "daily" and view.done then
+					dailyDone += 1
+				end
 				local text = row:FindFirstChild("Text") :: TextLabel
 				local status = row:FindFirstChild("Status") :: TextLabel
 				local fill = (row:FindFirstChild("Bar") :: Frame):FindFirstChild("Fill") :: Frame
 				text.Text = (if view.done then "✅ " else "") .. view.text
 				status.Text = if view.done then "+" .. view.stars .. " ⭐ ✓" else view.progress .. " / " .. view.target .. " · " .. view.stars .. " ⭐"
-				status.TextColor3 = if view.done then Theme.Success else PREMIUM_COLOR
+				status.TextColor3 = if view.done then Theme.Success else Theme.Gold
 				fill.Size = UDim2.fromScale(math.clamp(view.progress / math.max(1, view.target), 0, 1), 1)
 			end
 		end
 	end
-	-- paliers
-	for index, row in tierRows do
-		local reached = index <= tier
-		row.BackgroundTransparency = if reached then 0 else 0.45
-		for _, track in { "free", "premium" } do
-			local cell = row:FindFirstChild(if track == "free" then "Free" else "Premium") :: TextLabel
-			local claimed = Season.isClaimed(data, track, index)
-			local locked = track == "premium" and not data.premium
-			local prefix = if claimed then "✓ " elseif reached and not locked then "🎁 " elseif locked then "🔒 " else ""
-			cell.Text = prefix .. SeasonPanel.describe(Season.rewardAt(track, index))
-			cell.TextTransparency = if claimed then 0.45 else 0
-		end
+	if tabs.Quests then
+		tabs.Quests.Text = "☀ Défis " .. dailyDone .. "/" .. #list.daily
 	end
 	-- objets de saison
 	local anyOwned = false
@@ -322,6 +402,10 @@ local function refresh()
 		if button and cosmetic.kind ~= "theme" then
 			local worn = player:GetAttribute("Equip_" .. cosmetic.kind) == id
 			button.Text = if worn then "Retirer" else "Porter"
+			Widgets.paint(button, if worn then Theme.PanelLight else Theme.Accent)
+		end
+		if owned then
+			Preview.set(row:FindFirstChild("Preview") :: ViewportFrame, "cosmetic_" .. id, false)
 		end
 	end
 	wardrobeEmpty.Visible = not anyOwned
@@ -341,102 +425,180 @@ local function refreshBadge()
 end
 SeasonPanel.refreshBadge = refreshBadge
 
+-- Petit texte rond (pastille) en coin.
+local function pill(parent: Instance, props: { [string]: any }): TextLabel
+	local base: { [string]: any } = {
+		Name = "Badge",
+		Font = Theme.FontBold,
+		TextColor3 = Theme.TextOnColor,
+		BackgroundTransparency = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.new(1, -4, 0, 4),
+		MaxTextSize = 16,
+		ZIndex = 14,
+		Parent = parent,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	local label = Widgets.label(base)
+	Widgets.corner(14).Parent = label
+	Widgets.stroke(Theme.Ink, 2.5, 0).Parent = label
+	return label
+end
+
+-- Case d'une récompense (aperçu 3D + légende + pastille d'état).
+local function rewardCard(parent: Instance, name: string, position: UDim2): Frame
+	local card = new("Frame", {
+		Name = name,
+		Size = UDim2.fromOffset(CARD_W, CARD_H),
+		Position = position,
+		BackgroundColor3 = Theme.PanelLight,
+		ZIndex = 12,
+		Parent = parent,
+	}, { Widgets.corner(20) })
+	new("UIStroke", { Name = "Outline", Color = FREE_LINE, Thickness = 2.5, Parent = card })
+	Preview.new({
+		Size = UDim2.new(1, -8, 0, CARD_H - 30),
+		Position = UDim2.fromOffset(4, 4),
+		ZIndex = 12,
+		Parent = card,
+	})
+	Widgets.label({
+		Name = "Caption",
+		Text = "",
+		Font = Theme.FontBold,
+		Size = UDim2.new(1, -8, 0, 20),
+		Position = UDim2.new(0, 4, 1, -24),
+		MaxTextSize = 13,
+		ZIndex = 13,
+		Parent = card,
+	})
+	pill(card, { Visible = false })
+	return card
+end
+
 function SeasonPanel.init()
-	local _, content = Hud.createModal("Season", "🎄 Saison", 600)
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
+	local modal, defaultContent = Hud.createModal("Season", "SAISON " .. tostring(Season.Current.number or 1), HEIGHT, WIDTH)
+	defaultContent.Visible = false
+	-- un peu décalée vers la droite et le bas : le menu de gauche et l'encart des crédits restent visibles
+	modal.Position = UDim2.new(0.5, 40, 0.5, 22)
+	local title = modal:FindFirstChild("Title") :: TextLabel
+	title.Size = UDim2.fromOffset(200, 50)
+	title.Position = UDim2.fromOffset(22, 12)
+	title.Rotation = -2.5
+	local titleSize = title:FindFirstChildOfClass("UITextSizeConstraint")
+	if titleSize then
+		titleSize.MaxTextSize = 46
 	end
-	local function sectionLabel(text: string, color: Color3?): TextLabel
-		return Widgets.label({
-			Text = text,
-			Font = Theme.FontBold,
-			TextColor3 = color or Theme.Gold,
-			Size = UDim2.new(1, 0, 0, 26),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			MaxTextSize = 19,
-			LayoutOrder = nextOrder(),
-			Parent = content,
-		})
-	end
-	local function note(text: string, color: Color3?): TextLabel
-		return Widgets.label({
-			Text = text,
-			TextScaled = false,
-			TextSize = 15,
-			TextWrapped = true,
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Size = UDim2.new(1, 0, 0, 0),
-			TextColor3 = color or Theme.TextDim,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = nextOrder(),
-			Parent = content,
-		})
-	end
-	local function bar(parent: Instance, height: number, color: Color3): (Frame, Frame)
-		local back = new("Frame", {
-			Name = "Bar",
-			Size = UDim2.new(1, 0, 0, height),
-			BackgroundColor3 = Theme.Background,
-			Parent = parent,
-		}, { Widgets.corner(height // 2) })
-		local fill = new("Frame", {
-			Name = "Fill",
-			Size = UDim2.fromScale(0, 1),
-			BackgroundColor3 = color,
-			Parent = back,
-		}, { Widgets.corner(height // 2) })
-		return back, fill
-	end
-
-	-- En-tête et progression
-	headerText = sectionLabel("", XMAS_RED)
-	note(Season.Current.story .. " Gagne des ⭐ " .. Season.Current.starName .. " en jouant (" .. Season.Current.starsPerMinute
-		.. " par minute) et avec les défis : chaque palier coûte " .. Season.Current.starsPerTier .. " ⭐.")
-	progressText = note("", Theme.Text)
-	local progressBar
-	progressBar, progressFill = bar(content, 14, XMAS_RED)
-	progressBar.LayoutOrder = nextOrder()
-
-	-- Passe premium
-	premiumText = note("")
-	local buttons = new("Frame", {
-		Name = "PremiumButtons",
-		Size = UDim2.new(1, 0, 0, 38),
+	local root = new("Frame", {
+		Name = "Content",
 		BackgroundTransparency = 1,
-		LayoutOrder = nextOrder(),
-		Parent = content,
-	}, { Widgets.list(6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center) })
-	buyButton = Widgets.button("⭐ Passe premium", PREMIUM_COLOR, {
-		Name = "BuyPass",
-		Size = UDim2.new(0.4, -4, 1, 0),
-		LayoutOrder = 1,
-		Parent = buttons,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 11,
+		Parent = modal,
 	})
-	Widgets.onClick(buyButton, function()
-		local pass = product("SeasonPass")
-		if pass then
-			MarketplaceService:PromptProductPurchase(player, pass.id)
-		end
-	end)
-	giftButton = Widgets.button("🎁 Offrir", XMAS_RED, {
-		Name = "GiftPass",
-		Size = UDim2.new(0.3, -4, 1, 0),
-		LayoutOrder = 2,
-		Parent = buttons,
+	defaultContent.Name = "UnusedContent"
+
+	-- En-tête : nom de la saison, histoire, temps restant
+	Widgets.label({
+		Name = "Header",
+		Text = Season.Current.name,
+		Font = Theme.FontBold,
+		Size = UDim2.fromOffset(420, 30),
+		Position = UDim2.fromOffset(236, 14),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 28,
+		ZIndex = 12,
+		Parent = root,
 	})
-	Widgets.onClick(giftButton, function()
-		giftList.Visible = not giftList.Visible
-		if giftList.Visible then
-			refreshGiftList()
-		end
-	end)
-	tiersButton = Widgets.button("⏩ +5 paliers", Theme.Accent, {
+	Widgets.label({
+		Name = "Story",
+		Text = "Gagne des ⭐ " .. Season.Current.starName .. " en jouant et avec les défis pour ouvrir les cadeaux",
+		TextColor3 = Theme.TextDim,
+		Size = UDim2.fromOffset(440, 20),
+		Position = UDim2.fromOffset(236, 44),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 15,
+		ZIndex = 12,
+		Parent = root,
+	})
+	timerText = Widgets.label({
+		Name = "Timer",
+		Text = "",
+		Font = Theme.FontBold,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(233, 226, 255),
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(190, 34),
+		Position = UDim2.new(1, -46, 0, 20),
+		MaxTextSize = 16,
+		ZIndex = 12,
+		Parent = root,
+	})
+	Widgets.corner(17).Parent = timerText
+	Widgets.stroke(Theme.Stroke, 2.5, 0).Parent = timerText
+
+	-- Progression : palier, barre, étoiles, +5 paliers
+	levelText = Widgets.title({
+		Name = "Level",
+		Text = "0",
+		TextColor3 = Theme.TextOnColor,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(255, 179, 199),
+		Size = UDim2.fromOffset(58, 58),
+		Position = UDim2.fromOffset(22, 74),
+		MaxTextSize = 30,
+		StrokeThickness = 2,
+		ZIndex = 12,
+		Parent = root,
+	})
+	Widgets.corner(29).Parent = levelText
+	new("UIStroke", { Color = Theme.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = levelText })
+	local bar = new("Frame", {
+		Name = "ProgressBar",
+		BackgroundColor3 = Color3.fromRGB(239, 233, 255),
+		Size = UDim2.new(1, -360, 0, 22),
+		Position = UDim2.fromOffset(96, 92),
+		ClipsDescendants = true,
+		ZIndex = 12,
+		Parent = root,
+	}, { Widgets.corner(11), Widgets.stroke(Theme.Stroke, 2.5, 0) })
+	progressFill = new("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = Color3.fromRGB(255, 159, 184),
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = 12,
+		Parent = bar,
+	}, { Widgets.corner(11) })
+	new("Frame", { -- reflet
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.45,
+		Size = UDim2.new(1, -12, 0, 5),
+		Position = UDim2.fromOffset(6, 3),
+		ZIndex = 13,
+		Parent = progressFill,
+	}, { Widgets.corner(3) })
+	progressText = Widgets.label({
+		Name = "Progress",
+		Text = "",
+		Font = Theme.FontBold,
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(130, 28),
+		Position = UDim2.new(1, -144, 0, 89),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 19,
+		ZIndex = 12,
+		Parent = root,
+	})
+	tiersButton = Widgets.button("⏩ +5", Theme.Accent, {
 		Name = "BuyTiers",
-		Size = UDim2.new(0.3, -4, 1, 0),
-		LayoutOrder = 3,
-		Parent = buttons,
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(124, 36),
+		Position = UDim2.new(1, -20, 0, 85),
+		ZIndex = 12,
+		Parent = root,
 	})
 	Widgets.onClick(tiersButton, function()
 		local tiers = product("SeasonTiers")
@@ -444,214 +606,409 @@ function SeasonPanel.init()
 			MarketplaceService:PromptProductPurchase(player, tiers.id)
 		end
 	end)
-	giftList = new("Frame", {
-		Name = "GiftList",
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Visible = false,
-		LayoutOrder = nextOrder(),
-		Parent = content,
-	}, { Widgets.list(4) })
-	Widgets.label({
-		Name = "Empty",
-		Text = "Personne à qui offrir le passe sur ce serveur pour l'instant.",
-		TextColor3 = Theme.TextDim,
-		Size = UDim2.new(1, 0, 0, 24),
-		MaxTextSize = 15,
-		LayoutOrder = 0,
-		Parent = giftList,
-	})
 
-	claimButton = Widgets.button("🎁 Tout récupérer", Theme.Success, {
-		Name = "ClaimAll",
-		Size = UDim2.new(1, 0, 0, 40),
-		LayoutOrder = nextOrder(),
-		Parent = content,
-	})
-	Widgets.onClick(claimButton, function()
-		Net.get("SeasonAction"):FireServer("claimAll")
-	end)
-
-	-- Calendrier des 12 jours de Noël
-	calendarTitle = sectionLabel("📅 Les 12 jours de Noël")
-	note("Du 24 décembre au 4 janvier : un cadeau par jour, à ouvrir le jour même.")
-	local calendar = new("Frame", {
-		Name = "Calendar",
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+	-- Pages (au milieu)
+	local pageArea = new("Frame", {
+		Name = "Pages",
 		BackgroundTransparency = 1,
-		LayoutOrder = nextOrder(),
-		Parent = content,
-	}, {
-		new("UIGridLayout", {
-			CellSize = UDim2.new(1 / 6, -5, 0, 44),
-			CellPadding = UDim2.fromOffset(5, 5),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
+		Size = UDim2.new(1, -40, 0, 318),
+		Position = UDim2.fromOffset(20, 140),
+		ZIndex = 12,
+		Parent = root,
 	})
-	for day = 1, #Season.Calendar.rewards do
-		local card = new("Frame", {
-			Name = "Day" .. day,
-			BackgroundColor3 = Theme.Background,
-			LayoutOrder = day,
-			Parent = calendar,
-		}, { Widgets.corner(8), Widgets.stroke(Theme.Stroke, 1.5, 0.6) })
-		Widgets.label({
-			Text = "🎁 " .. day,
-			Font = Theme.FontBold,
-			Size = UDim2.new(1, -4, 1, -4),
-			Position = UDim2.fromOffset(2, 2),
-			MaxTextSize = 16,
-			Parent = card,
-		})
-		Widgets.label({
-			Name = "Check",
-			Text = "✓",
-			Font = Theme.FontBlack,
-			TextColor3 = Theme.Success,
-			AnchorPoint = Vector2.new(1, 0),
-			Size = UDim2.fromOffset(16, 16),
-			Position = UDim2.new(1, -2, 0, 2),
-			MaxTextSize = 14,
+	local function page(name: string): Frame
+		local frame = new("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
 			Visible = false,
-			Parent = card,
+			ZIndex = 12,
+			Parent = pageArea,
 		})
-		table.insert(calendarCards, card)
+		pages[name] = frame
+		return frame
 	end
-	calendarButton = Widgets.button("🎁 Ouvrir le cadeau du jour", XMAS_RED, {
-		Name = "OpenCalendar",
-		Size = UDim2.new(1, 0, 0, 36),
-		LayoutOrder = nextOrder(),
-		Parent = content,
-	})
-	Widgets.onClick(calendarButton, function()
-		Net.get("SeasonAction"):FireServer("calendar")
-	end)
+	local function zone(parent: Instance, size: UDim2, position: UDim2, color: Color3?, line: Color3?): Frame
+		return new("Frame", {
+			Size = size,
+			Position = position,
+			BackgroundColor3 = color or ZONE,
+			ZIndex = 12,
+			Parent = parent,
+		}, { Widgets.corner(24), Widgets.stroke(line or ZONE_LINE, 2.5, 0) })
+	end
 
-	-- Défis
-	local function questSection(title: string, period: string, count: number)
-		sectionLabel(title)
+	-- Page « Passe » : piste horizontale des 30 paliers + grand prix
+	local passPage = page("Pass")
+	local track = zone(passPage, UDim2.new(1, -242, 1, 0), UDim2.fromOffset(0, 0))
+	track.Name = "Track"
+	track.ClipsDescendants = true
+	for _, info in { { text = "PASSE", sub = "premium", y = 44, color = Color3.fromRGB(255, 143, 171) }, { text = "GRATUIT", sub = "pour tous", y = 200, color = Color3.fromRGB(127, 214, 173) } } do
+		Widgets.title({
+			Text = info.text,
+			TextColor3 = info.color,
+			Size = UDim2.fromOffset(84, 26),
+			Position = UDim2.fromOffset(12, info.y),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			MaxTextSize = 22,
+			StrokeThickness = 1.5,
+			ZIndex = 13,
+			Parent = track,
+		})
+		Widgets.label({
+			Text = info.sub,
+			Font = Theme.FontBold,
+			TextColor3 = Theme.TextDim,
+			Size = UDim2.fromOffset(84, 18),
+			Position = UDim2.fromOffset(12, info.y + 26),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			MaxTextSize = 14,
+			ZIndex = 13,
+			Parent = track,
+		})
+	end
+	trackScroll = new("ScrollingFrame", {
+		Name = "Tiers",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -108, 1, -8),
+		Position = UDim2.fromOffset(102, 4),
+		CanvasSize = UDim2.fromOffset(Season.Current.tiers * (CARD_W + GAP) + 20, 0),
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Theme.Stroke,
+		ZIndex = 12,
+		Parent = track,
+	})
+	new("Frame", { -- chemin qui relie les paliers
+		Name = "Path",
+		BackgroundColor3 = Color3.fromRGB(201, 189, 251),
+		BorderSizePixel = 0,
+		Size = UDim2.new(0, Season.Current.tiers * (CARD_W + GAP), 0, 5),
+		Position = UDim2.fromOffset(CARD_W // 2, 153),
+		ZIndex = 12,
+		Parent = trackScroll,
+	}, { Widgets.corner(3) })
+	for index = 1, Season.Current.tiers do
+		local column = new("Frame", {
+			Name = "Tier" .. index,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(CARD_W, 320),
+			Position = UDim2.fromOffset((index - 1) * (CARD_W + GAP) + 6, 0),
+			ZIndex = 12,
+			Parent = trackScroll,
+		})
+		rewardCard(column, "Premium", UDim2.fromOffset(0, 12))
+		local node = Widgets.label({
+			Name = "Node",
+			Text = tostring(index),
+			Font = Theme.FontBold,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Theme.PanelLight,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.fromOffset(CARD_W // 2, 155),
+			MaxTextSize = 17,
+			ZIndex = 13,
+			Parent = column,
+		})
+		Widgets.corner(19).Parent = node
+		Widgets.stroke(Theme.Stroke, 2.5, 0).Parent = node
+		rewardCard(column, "Free", UDim2.fromOffset(0, 196))
+		table.insert(tierRows, column)
+	end
+
+	local grand = zone(passPage, UDim2.fromOffset(230, 318), UDim2.new(1, -230, 0, 0), Color3.fromRGB(255, 242, 246), Color3.fromRGB(242, 183, 198))
+	grand.Name = "GrandPrize"
+	Widgets.title({
+		Text = "PALIER " .. Season.Current.tiers,
+		TextColor3 = Color3.fromRGB(255, 212, 121),
+		Size = UDim2.new(1, -20, 0, 32),
+		Position = UDim2.fromOffset(10, 14),
+		MaxTextSize = 26,
+		ZIndex = 13,
+		Parent = grand,
+	})
+	Widgets.label({
+		Text = "Les grands cadeaux de la saison",
+		Font = Theme.FontBold,
+		TextColor3 = Theme.TextDim,
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 48),
+		MaxTextSize = 14,
+		ZIndex = 13,
+		Parent = grand,
+	})
+	local function grandBox(x: number, label: string): ViewportFrame
+		local box = new("Frame", {
+			BackgroundColor3 = Theme.PanelLight,
+			Size = UDim2.fromOffset(100, 180),
+			Position = UDim2.fromOffset(x, 74),
+			ZIndex = 13,
+			Parent = grand,
+		}, { Widgets.corner(18), Widgets.stroke(FREE_LINE, 2.5, 0) })
+		local viewport = Preview.new({ Size = UDim2.new(1, -8, 1, -32), Position = UDim2.fromOffset(4, 4), ZIndex = 13, Parent = box })
+		Widgets.label({
+			Text = label,
+			Font = Theme.FontBold,
+			Size = UDim2.new(1, -8, 0, 20),
+			Position = UDim2.new(0, 4, 1, -26),
+			MaxTextSize = 14,
+			ZIndex = 14,
+			Parent = box,
+		})
+		pill(box, {
+			Text = "?",
+			Font = Theme.FontBlack,
+			TextColor3 = Theme.TextOnColor,
+			BackgroundColor3 = BADGE.locked,
+			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.new(1, -6, 0, 6),
+		})
+		return viewport
+	end
+	grandFree = grandBox(10, "Gratuit")
+	grandPremium = grandBox(120, "Premium")
+	grandCaption = Widgets.label({
+		Name = "Guess",
+		Text = "",
+		Font = Theme.FontBold,
+		TextColor3 = Theme.TextDim,
+		Size = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.fromOffset(10, 266),
+		MaxTextSize = 16,
+		ZIndex = 13,
+		Parent = grand,
+	})
+
+	-- Page « Défis »
+	local questPage = page("Quests")
+	local questScroll = new("ScrollingFrame", {
+		Name = "QuestList",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Theme.Stroke,
+		ZIndex = 12,
+		Parent = questPage,
+	}, { Widgets.list(8), new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4) }) })
+	local questOrder = 0
+	local function questSection(text: string, period: string, count: number)
+		questOrder += 1
+		Widgets.label({
+			Text = text,
+			Font = Theme.FontBold,
+			TextColor3 = Theme.Gold,
+			Size = UDim2.new(1, 0, 0, 26),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			MaxTextSize = 19,
+			LayoutOrder = questOrder,
+			ZIndex = 12,
+			Parent = questScroll,
+		})
 		for index = 1, count do
+			questOrder += 1
 			local row = new("Frame", {
 				Name = period .. index,
-				Size = UDim2.new(1, 0, 0, 44),
-				BackgroundColor3 = Theme.Background,
-				LayoutOrder = nextOrder(),
-				Parent = content,
-			}, { Widgets.corner(8) })
+				Size = UDim2.new(1, -6, 0, 50),
+				BackgroundColor3 = Theme.PanelLight,
+				LayoutOrder = questOrder,
+				ZIndex = 12,
+				Parent = questScroll,
+			}, { Widgets.corner(16), Widgets.stroke(FREE_LINE, 2, 0) })
 			Widgets.label({
 				Name = "Text",
 				Text = "",
-				Size = UDim2.new(1, -150, 0, 22),
-				Position = UDim2.fromOffset(10, 3),
+				Size = UDim2.new(1, -190, 0, 22),
+				Position = UDim2.fromOffset(14, 5),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				MaxTextSize = 15,
+				MaxTextSize = 16,
+				ZIndex = 13,
 				Parent = row,
 			})
 			Widgets.label({
 				Name = "Status",
 				Text = "",
 				Font = Theme.FontBold,
-				Size = UDim2.fromOffset(136, 22),
-				Position = UDim2.new(1, -142, 0, 3),
+				Size = UDim2.fromOffset(160, 22),
+				Position = UDim2.new(1, -174, 0, 5),
 				TextXAlignment = Enum.TextXAlignment.Right,
-				MaxTextSize = 15,
+				MaxTextSize = 16,
+				ZIndex = 13,
 				Parent = row,
 			})
-			local back = bar(row, 8, PREMIUM_COLOR)
-			back.Size = UDim2.new(1, -20, 0, 8)
-			back.Position = UDim2.fromOffset(10, 30)
+			local back = new("Frame", {
+				Name = "Bar",
+				BackgroundColor3 = Color3.fromRGB(239, 233, 255),
+				Size = UDim2.new(1, -28, 0, 10),
+				Position = UDim2.fromOffset(14, 32),
+				ZIndex = 13,
+				Parent = row,
+			}, { Widgets.corner(5) })
+			new("Frame", {
+				Name = "Fill",
+				BackgroundColor3 = Color3.fromRGB(255, 212, 121),
+				Size = UDim2.fromScale(0, 1),
+				ZIndex = 13,
+				Parent = back,
+			}, { Widgets.corner(5) })
 			table.insert((questRows :: any)[period], row)
 		end
 	end
-	questSection("✅ Défis du jour (nouveaux à minuit)", "daily", Season.QuestsPerDay)
+	questSection("☀ Défis du jour (nouveaux à minuit)", "daily", Season.QuestsPerDay)
 	questSection("🏆 Défis de la semaine (nouveaux le lundi)", "weekly", Season.QuestsPerWeek)
 
-	-- Paliers
-	sectionLabel("🎄 Paliers · gratuit  |  ⭐ premium")
-	for index = 1, Season.Current.tiers do
-		local row = new("Frame", {
-			Name = "Tier" .. index,
-			Size = UDim2.new(1, 0, 0, 40),
-			BackgroundColor3 = Theme.Background,
-			LayoutOrder = nextOrder(),
-			Parent = content,
-		}, { Widgets.corner(8) })
+	-- Page « Calendrier » (12 jours de Noël)
+	local calendarPage = page("Calendar")
+	calendarTitle = Widgets.label({
+		Name = "CalendarTitle",
+		Text = "",
+		Font = Theme.FontBold,
+		TextColor3 = Theme.Gold,
+		Size = UDim2.new(1, 0, 0, 26),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 19,
+		ZIndex = 12,
+		Parent = calendarPage,
+	})
+	Widgets.label({
+		Text = "Du 24 décembre au 4 janvier : un cadeau par jour, à ouvrir le jour même.",
+		TextColor3 = Theme.TextDim,
+		Size = UDim2.new(1, 0, 0, 20),
+		Position = UDim2.fromOffset(0, 28),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 15,
+		ZIndex = 12,
+		Parent = calendarPage,
+	})
+	local calendar = new("Frame", {
+		Name = "CalendarGrid",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 196),
+		Position = UDim2.fromOffset(0, 58),
+		ZIndex = 12,
+		Parent = calendarPage,
+	}, {
+		new("UIGridLayout", {
+			CellSize = UDim2.new(1 / 6, -10, 0, 90),
+			CellPadding = UDim2.fromOffset(10, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for day = 1, #Season.Calendar.rewards do
+		local card = new("Frame", {
+			Name = "Day" .. day,
+			BackgroundColor3 = Theme.PanelLight,
+			LayoutOrder = day,
+			ZIndex = 12,
+			Parent = calendar,
+		}, { Widgets.corner(18), Widgets.stroke(FREE_LINE, 2.5, 0) })
 		Widgets.label({
-			Name = "Number",
-			Text = tostring(index),
-			Font = Theme.FontBlack,
-			TextColor3 = XMAS_RED,
-			Size = UDim2.fromOffset(34, 32),
-			Position = UDim2.fromOffset(4, 4),
-			MaxTextSize = 18,
-			Parent = row,
+			Text = "🎁",
+			Size = UDim2.new(1, 0, 0, 44),
+			Position = UDim2.fromOffset(0, 8),
+			MaxTextSize = 36,
+			ZIndex = 13,
+			Parent = card,
 		})
 		Widgets.label({
-			Name = "Free",
-			Text = "",
-			Size = UDim2.new(0.5, -26, 1, -6),
-			Position = UDim2.fromOffset(40, 3),
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			MaxTextSize = 13,
-			Parent = row,
+			Text = "Jour " .. day,
+			Font = Theme.FontBold,
+			Size = UDim2.new(1, -8, 0, 22),
+			Position = UDim2.new(0, 4, 1, -30),
+			MaxTextSize = 16,
+			ZIndex = 13,
+			Parent = card,
 		})
-		Widgets.label({
-			Name = "Premium",
-			Text = "",
-			TextColor3 = PREMIUM_COLOR,
-			Size = UDim2.new(0.5, -26, 1, -6),
-			Position = UDim2.new(0.5, 18, 0, 3),
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			MaxTextSize = 13,
-			Parent = row,
+		pill(card, {
+			Name = "Check",
+			Text = "✓",
+			BackgroundColor3 = BADGE.claimed,
+			Visible = false,
 		})
-		table.insert(tierRows, row)
+		table.insert(calendarCards, card)
 	end
+	calendarButton = Widgets.button("🎁 Ouvrir le cadeau du jour", Theme.Pink, {
+		Name = "OpenCalendar",
+		Size = UDim2.new(0.6, 0, 0, 46),
+		Position = UDim2.new(0.2, 0, 0, 266),
+		ZIndex = 12,
+		Parent = calendarPage,
+	})
+	Widgets.onClick(calendarButton, function()
+		Net.get("SeasonAction"):FireServer("calendar")
+	end)
 
-	-- Objets de saison
-	sectionLabel("🎅 Mes objets de saison")
-	wardrobeEmpty = note("Tu n'as pas encore d'objet de saison : ils arrivent avec les paliers.")
+	-- Page « Objets » (mes objets de saison)
+	local wardrobePage = page("Wardrobe")
+	local wardrobeScroll = new("ScrollingFrame", {
+		Name = "WardrobeList",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Theme.Stroke,
+		ZIndex = 12,
+		Parent = wardrobePage,
+	}, { Widgets.list(8), new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4) }) })
+	wardrobeEmpty = Widgets.label({
+		Name = "Empty",
+		Text = "Tu n'as pas encore d'objet de saison : ils arrivent avec les paliers.",
+		TextColor3 = Theme.TextDim,
+		Size = UDim2.new(1, 0, 0, 30),
+		MaxTextSize = 17,
+		LayoutOrder = 0,
+		ZIndex = 12,
+		Parent = wardrobeScroll,
+	})
 	local ids = {}
 	for id in Season.Cosmetics do
 		table.insert(ids, id)
 	end
 	table.sort(ids)
-	for _, id in ids do
+	for index, id in ids do
 		local cosmetic = Season.Cosmetics[id]
 		local row = new("Frame", {
 			Name = "Wardrobe_" .. id,
-			Size = UDim2.new(1, 0, 0, 38),
-			BackgroundColor3 = Theme.Background,
+			Size = UDim2.new(1, -6, 0, 64),
+			BackgroundColor3 = Theme.PanelLight,
 			Visible = false,
-			LayoutOrder = nextOrder(),
-			Parent = content,
-		}, { Widgets.corner(8) })
+			LayoutOrder = index,
+			ZIndex = 12,
+			Parent = wardrobeScroll,
+		}, { Widgets.corner(16), Widgets.stroke(FREE_LINE, 2, 0) })
+		Preview.new({ Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(6, 4), ZIndex = 13, Parent = row })
 		Widgets.label({
-			Text = cosmetic.icon .. " " .. cosmetic.name,
-			Size = UDim2.new(1, -140, 1, -8),
-			Position = UDim2.fromOffset(10, 4),
+			Text = cosmetic.name,
+			Font = Theme.FontBold,
+			Size = UDim2.new(1, -220, 0, 30),
+			Position = UDim2.fromOffset(72, 17),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			MaxTextSize = 15,
+			MaxTextSize = 17,
+			ZIndex = 13,
 			Parent = row,
 		})
 		if cosmetic.kind == "theme" then
 			Widgets.label({
 				Text = "Boutique 🛒 > Thèmes",
 				TextColor3 = Theme.TextDim,
-				Size = UDim2.fromOffset(126, 28),
-				Position = UDim2.new(1, -132, 0, 5),
-				MaxTextSize = 13,
+				Size = UDim2.fromOffset(132, 30),
+				Position = UDim2.new(1, -142, 0, 17),
+				MaxTextSize = 14,
+				ZIndex = 13,
 				Parent = row,
 			})
 		else
 			local button = Widgets.button("Porter", Theme.Accent, {
 				Name = "Toggle",
-				Size = UDim2.fromOffset(120, 28),
-				Position = UDim2.new(1, -126, 0, 5),
+				Size = UDim2.fromOffset(120, 38),
+				Position = UDim2.new(1, -132, 0, 13),
+				ZIndex = 13,
 				Parent = row,
 			})
 			Widgets.onClick(button, function()
@@ -662,8 +1019,138 @@ function SeasonPanel.init()
 		wardrobeRows[id] = row
 	end
 	if Season.Cosmetics.santaArmor then
-		note("Les skins d'armure et de jet pack s'affichent quand ta base a débloqué l'armure ou le jet pack par la recherche.")
+		Widgets.label({
+			Text = "Les skins d'armure et de jet pack s'affichent quand ta base a débloqué l'armure ou le jet pack par la recherche.",
+			TextColor3 = Theme.TextDim,
+			TextScaled = false,
+			TextSize = 14,
+			TextWrapped = true,
+			Size = UDim2.new(1, 0, 0, 40),
+			LayoutOrder = #ids + 1,
+			ZIndex = 12,
+			Parent = wardrobeScroll,
+		})
 	end
+
+	-- Barre du bas : onglets (gauche) et boutons d'achat (droite)
+	local tabBar = new("Frame", {
+		Name = "Tabs",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(410, 52),
+		Position = UDim2.new(0, 20, 1, -68),
+		ZIndex = 12,
+		Parent = root,
+	}, { Widgets.list(8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left) })
+	for index, entry in {
+		{ key = "Pass", text = "🎁 Passe" },
+		{ key = "Quests", text = "☀ Défis" },
+		{ key = "Calendar", text = "📅 Calendrier" },
+		{ key = "Wardrobe", text = "🎅 Objets" },
+	} do
+		local tab = Widgets.button(entry.text, Theme.PanelLight, {
+			Name = "Tab_" .. entry.key,
+			Size = UDim2.fromOffset(96, 52),
+			LayoutOrder = index,
+			ZIndex = 12,
+			Parent = tabBar,
+		})
+		local constraint = tab:FindFirstChildOfClass("UITextSizeConstraint")
+		if constraint then
+			constraint.MaxTextSize = 16
+		end
+		if entry.key == "Calendar" then
+			pill(tab, {
+				Name = "Dot",
+				Text = "1",
+				BackgroundColor3 = BADGE.claimable,
+				Size = UDim2.fromOffset(22, 22),
+				Visible = false,
+			})
+		end
+		Widgets.onClick(tab, function()
+			showPage(entry.key)
+		end)
+		tabs[entry.key] = tab
+	end
+
+	local actions = new("Frame", {
+		Name = "Actions",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(412, 52),
+		Position = UDim2.new(1, -20, 1, -68),
+		ZIndex = 12,
+		Parent = root,
+	}, { Widgets.list(8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right) })
+	buyButton = Widgets.button("Débloquer le passe", Theme.Accent, {
+		Name = "BuyPass",
+		Size = UDim2.fromOffset(176, 52),
+		LayoutOrder = 1,
+		ZIndex = 12,
+		Parent = actions,
+	})
+	Widgets.onClick(buyButton, function()
+		local pass = product("SeasonPass")
+		if pass then
+			MarketplaceService:PromptProductPurchase(player, pass.id)
+		end
+	end)
+	giftButton = Widgets.button("🎁 Offrir", Theme.Peach, {
+		Name = "GiftPass",
+		Size = UDim2.fromOffset(92, 52),
+		LayoutOrder = 2,
+		ZIndex = 12,
+		Parent = actions,
+	})
+	Widgets.onClick(giftButton, function()
+		giftList.Visible = not giftList.Visible
+		if giftList.Visible then
+			refreshGiftList()
+		end
+	end)
+	claimButton = Widgets.button("Récupérer", Theme.Mint, {
+		Name = "ClaimAll",
+		Size = UDim2.fromOffset(128, 52),
+		LayoutOrder = 3,
+		ZIndex = 12,
+		Parent = actions,
+	})
+	Widgets.onClick(claimButton, function()
+		Net.get("SeasonAction"):FireServer("claimAll")
+	end)
+	for _, button in { buyButton, giftButton, claimButton } do
+		local constraint = button:FindFirstChildOfClass("UITextSizeConstraint")
+		if constraint then
+			constraint.MaxTextSize = 18
+		end
+	end
+
+	-- Liste « offrir à qui ? » (au-dessus du bouton Offrir)
+	giftList = new("Frame", {
+		Name = "GiftList",
+		BackgroundColor3 = Theme.Panel,
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(250, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.new(1, -160, 1, -80),
+		Visible = false,
+		ZIndex = 20,
+		Parent = root,
+	}, { Widgets.list(6), Widgets.padding(10), Widgets.corner(18), Widgets.stroke(Theme.Stroke, 2.5, 0) })
+	Widgets.label({
+		Name = "Empty",
+		Text = "Personne à qui offrir le passe sur ce serveur pour l'instant.",
+		TextColor3 = Theme.TextDim,
+		TextScaled = false,
+		TextSize = 14,
+		TextWrapped = true,
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = 0,
+		ZIndex = 21,
+		Parent = giftList,
+	})
+
+	showPage("Pass")
 
 	-- pastille sur le bouton du menu
 	local menuButton = Hud.menuButtons and Hud.menuButtons.Season
@@ -701,6 +1188,19 @@ function SeasonPanel.init()
 			end
 		end)
 	end
+	-- les aperçus 3D arrivent du serveur (ReplicatedStorage.Previews) : on rafraîchit quand ils sont là
+	task.spawn(function()
+		local previews = ReplicatedStorage:WaitForChild("Previews", 60)
+		if previews then
+			for _, viewport in modal:GetDescendants() do
+				if viewport:IsA("ViewportFrame") then
+					viewport:SetAttribute("PreviewState", nil)
+				end
+			end
+			lastTier = -1
+			refresh()
+		end
+	end)
 	refresh()
 	refreshBadge()
 	task.spawn(function()

@@ -568,6 +568,21 @@ local friend = {
 local fakeRemote = { OnClientEvent = stubSignal, FireServer = function() end }
 local tweenStub = { Play = function() end, Completed = stubSignal }
 
+-- aperçus 3D des récompenses (construits comme par le serveur dans ReplicatedStorage.Previews)
+local previewFolder = RealInstance.new("Folder")
+previewFolder.Name = "Previews"
+step("aperçus 3D des récompenses", function()
+	local PreviewModels = serverLoad("server/Services/PreviewModels")
+	local keys = PreviewModels.keys()
+	for _, key in keys do
+		local model = PreviewModels.build(key)
+		assert(model, "aperçu manquant : " .. key)
+		model.Name = key
+		model.Parent = previewFolder
+	end
+	assert(#keys >= 15, "au moins 15 aperçus (" .. #keys .. ")")
+end)
+
 local clientLoad = makeLoader({
 	Players = {
 		LocalPlayer = localPlayer,
@@ -584,8 +599,13 @@ local clientLoad = makeLoader({
 		WaitForChild = function(_, name)
 			if name == "Remotes" then
 				return { WaitForChild = function() return fakeRemote end }
+			elseif name == "Previews" then
+				return wrap(previewFolder)
 			end
 			return moduleProxy("shared")
+		end,
+		FindFirstChild = function(_, name)
+			return if name == "Previews" then wrap(previewFolder) else nil
 		end,
 	},
 	RunService = { IsServer = function() return false end, Heartbeat = stubSignal },
@@ -1108,23 +1128,34 @@ step("passe de saison et ambiance de Noël", function()
 	local modal = gui:FindFirstChild("Season")
 	assert(modal, "fenêtre Saison absente")
 	local content = modal:FindFirstChild("Content")
+	local function find(name: string): any
+		local found = content:FindFirstChild(name, true)
+		assert(found, "élément du passe absent : " .. name)
+		return found
+	end
 	for tier = 1, Season.Current.tiers do
-		local row = content:FindFirstChild("Tier" .. tier)
-		assert(row and row:FindFirstChild("Free") and row:FindFirstChild("Premium"), "palier " .. tier .. " affiché")
+		local column = find("Tier" .. tier)
+		for _, cardName in { "Free", "Premium" } do
+			local card = column:FindFirstChild(cardName)
+			assert(card and card:FindFirstChild("Preview") and card:FindFirstChild("Caption") and card:FindFirstChild("Badge"), "palier " .. tier .. " : case " .. cardName)
+		end
 	end
 	for index = 1, Season.QuestsPerDay do
-		assert(content:FindFirstChild("daily" .. index), "défi du jour " .. index)
+		find("daily" .. index)
 	end
 	for index = 1, Season.QuestsPerWeek do
-		assert(content:FindFirstChild("weekly" .. index), "défi de la semaine " .. index)
+		find("weekly" .. index)
 	end
 	local calendarCards = 0
-	for _, child in content:FindFirstChild("Calendar"):GetChildren() do
+	for _, child in find("CalendarGrid"):GetChildren() do
 		if string.match(child.Name, "^Day%d+$") then
 			calendarCards += 1
 		end
 	end
 	assert(calendarCards == #Season.Calendar.rewards, "12 jours dans le calendrier de Noël")
+	for _, pageName in { "Pass", "Quests", "Calendar", "Wardrobe" } do
+		assert(find("Tab_" .. pageName), "onglet " .. pageName)
+	end
 	-- état du joueur : 3 paliers, palier 1 gratuit récupéré, un défi terminé, traînée de flocons portée
 	attributes.SeasonStars = Season.Current.starsPerTier * 3 + 10
 	attributes.SeasonPremium = false
@@ -1143,25 +1174,70 @@ step("passe de saison et ambiance de Noël", function()
 	attributes.Cosmetic_snowTrail = true
 	attributes.Equip_trail = "snowTrail"
 	SeasonPanel.refresh()
-	local claim = content:FindFirstChild("ClaimAll")
+	local claim = find("ClaimAll")
 	assert(string.find(claim.Text, "(2)", 1, true), "deux récompenses gratuites à récupérer (" .. claim.Text .. ")")
 	assert(SeasonPanel.hasClaimable(), "pastille : récompense disponible")
-	local tier1 = content:FindFirstChild("Tier1")
-	assert(string.sub(tier1:FindFirstChild("Free").Text, 1, 3) == "✓", "palier 1 gratuit coché")
-	assert(string.find(tier1:FindFirstChild("Premium").Text, "🔒", 1, true), "premium verrouillé sans le passe")
-	assert(string.find(content:FindFirstChild("Tier2"):FindFirstChild("Free").Text, "🎁", 1, true), "palier 2 à récupérer")
-	assert(content:FindFirstChild("daily1"):FindFirstChild("Status").Text == "+60 ⭐ ✓", "défi terminé affiché")
-	assert(string.find(content:FindFirstChild("daily2"):FindFirstChild("Status").Text, "1 / 3", 1, true), "progression d'un défi")
-	assert(content:FindFirstChild("weekly1").Visible and not content:FindFirstChild("weekly2").Visible, "défis de la semaine affichés selon les données")
-	local trailRow = content:FindFirstChild("Wardrobe_snowTrail")
+	local function state(tier: number, cardName: string): string
+		return find("Tier" .. tier):FindFirstChild(cardName):GetAttribute("State")
+	end
+	assert(state(1, "Free") == "claimed", "palier 1 gratuit coché")
+	assert(find("Tier1"):FindFirstChild("Free"):FindFirstChild("Badge").Text == "✓", "pastille ✓")
+	assert(state(1, "Premium") == "locked", "premium verrouillé sans le passe")
+	assert(state(2, "Free") == "claimable", "palier 2 à récupérer")
+	assert(state(4, "Free") == "future" and state(4, "Premium") == "future", "palier 4 pas encore atteint")
+	-- les récompenses à venir s'affichent en ombre (silhouette), les autres en couleur
+	local futurePreview = find("Tier4"):FindFirstChild("Free"):FindFirstChild("Preview")
+	assert(string.find(futurePreview:GetAttribute("PreviewState"), "#sil", 1, true), "silhouette pour un palier à venir")
+	assert(futurePreview:FindFirstChildOfClass("Model"), "modèle 3D de la silhouette")
+	for _, part in futurePreview:FindFirstChildOfClass("Model"):GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			assert(part.Color == roblox.Color3.new(1, 1, 1), "silhouette : pièces unies")
+		end
+	end
+	local reachedPreview = find("Tier2"):FindFirstChild("Free"):FindFirstChild("Preview")
+	assert(not string.find(reachedPreview:GetAttribute("PreviewState"), "#sil", 1, true), "palier atteint en couleur")
+	assert(find("Tier4"):FindFirstChild("Free"):FindFirstChild("Caption").Text == "?", "légende cachée pour un palier à venir")
+	-- grand prix : skin Atelier (gratuit) et Père Noël Quantique (premium) en ombre
+	local grand = find("GrandPrize")
+	local grandStates = {}
+	for _, viewport in grand:GetDescendants() do
+		if viewport:IsA("ViewportFrame") then
+			table.insert(grandStates, viewport:GetAttribute("PreviewState"))
+		end
+	end
+	table.sort(grandStates)
+	assert(grandStates[1] == "cosmetic_workshopTheme#sil" and grandStates[2] == "scientist_santa#sil", "grand prix en ombre : " .. table.concat(grandStates, ", "))
+	-- défis et objets
+	assert(find("daily1"):FindFirstChild("Status").Text == "+60 ⭐ ✓", "défi terminé affiché")
+	assert(string.find(find("daily2"):FindFirstChild("Status").Text, "1 / 3", 1, true), "progression d'un défi")
+	assert(find("weekly1").Visible and not find("weekly2").Visible, "défis de la semaine affichés selon les données")
+	assert(string.find(find("Tab_Quests").Text, "1/3", 1, true), "onglet des défis : 1/3")
+	local trailRow = find("Wardrobe_snowTrail")
 	assert(trailRow.Visible and trailRow:FindFirstChild("Toggle").Text == "Retirer", "traînée de flocons portée")
-	assert(not content:FindFirstChild("Wardrobe_santaArmor").Visible, "objet pas encore obtenu caché")
+	assert(not find("Wardrobe_santaArmor").Visible, "objet pas encore obtenu caché")
+	-- onglets
+	SeasonPanel.showPage("Quests")
+	assert(find("Quests").Visible and not find("Pass").Visible, "onglet Défis affiché")
+	SeasonPanel.showPage("Pass")
+	assert(find("Pass").Visible and not find("Quests").Visible, "retour au passe")
 	attributes.SeasonPremium = true
 	SeasonPanel.refresh()
 	assert(string.find(claim.Text, "(5)", 1, true), "avec premium : 2 gratuites + 3 premium (" .. claim.Text .. ")")
+	assert(state(1, "Premium") == "claimable", "premium récupérable avec le passe")
+	assert(not find("BuyPass").Visible, "bouton d'achat masqué avec le passe")
 	attributes.SeasonClaimed = "f1,f2,f3,p1,p2,p3"
 	SeasonPanel.refresh()
 	assert(string.find(claim.Text, "Rien", 1, true) and claim:GetAttribute("Enabled") == false, "plus rien à récupérer")
+	-- tout le passe atteint : le grand prix se dévoile
+	attributes.SeasonStars = Season.Current.starsPerTier * Season.Current.tiers
+	SeasonPanel.refresh()
+	for _, viewport in grand:GetDescendants() do
+		if viewport:IsA("ViewportFrame") then
+			assert(not string.find(viewport:GetAttribute("PreviewState"), "#sil", 1, true), "grand prix dévoilé au palier 30")
+		end
+	end
+	attributes.SeasonStars = Season.Current.starsPerTier * 3 + 10
+	SeasonPanel.refresh()
 	assert(SeasonPanel.describe(Season.Premium[30]) ~= "" and string.find(SeasonPanel.describe(Season.Premium[30]), "Père Noël Quantique", 1, true), "récompense finale décrite")
 	Hud.open("Season")
 
