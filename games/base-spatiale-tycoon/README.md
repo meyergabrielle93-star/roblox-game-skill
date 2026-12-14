@@ -17,13 +17,13 @@ sur un sol lunaire en gravité réduite.
 | **Décorations** | **31 décorations** pas chères (environ 11 % du prix total des bâtiments), réparties en **8 chantiers** qui se construisent étape par étape sur un seul bouton : poste de garde (dalle → murs → fenêtres → toit → enseigne), navette, **remparts avec baies vitrées** tout autour de la base, jardin avec fontaine, statue, observatoire, hangar à drones, phare et hologramme. Elles ne rapportent rien et ne changent pas le combat (les tirs les traversent) : elles donnent quelque chose à acheter entre deux gros bâtiments. |
 | **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition** et la **boutique de scientifiques** sont des **zones sûres**. |
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
-| **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
+| **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les armures, le jet pack, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
-| **Durée** | ~1 h 40 pour finir une première base en solo (tour et décorations comprises), sans game pass ni drapeau ; plus rapide en duo. Toutes les avancées : ~3 h 25 (elles sont **conservées** après un saut hyperespace). |
+| **Durée** | ~1 h 40 pour finir une première base en solo (tour et décorations comprises), sans game pass ni drapeau ; plus rapide en duo. Toutes les avancées : ~4 h 30 (elles sont **conservées** après un saut hyperespace). |
 
 ### Scientifiques et avancées
 
@@ -65,16 +65,21 @@ Les nombres sont des **points de recherche par seconde** (PR/s).
 
 | Avancée | Coût (PR) | Débloque |
 |---|---|---|
-| Automatisation | 150 | +10 % de revenus |
-| Optique laser | 300 | Pistolet laser |
-| Champs de force | 600 | Barrière laser (entrée) |
-| Robotique de combat | 2 500 | Tours de contrôle Alpha et Bêta |
-| Plasma contrôlé | 6 000 | Fusil à plasma |
-| Fusion froide | 12 000 | +15 % de revenus |
-| Bouclier de coffre | 20 000 | Barrière laser du coffre |
-| Physique des ions | 40 000 | Canon à ions |
-| IA de visée | 70 000 | Tours de contrôle Gamma et Delta |
-| Électromagnétisme | 120 000 | Fusil à rail |
+| Automatisation | 1 800 | +10 % de revenus |
+| Optique laser | 3 600 | Pistolet laser |
+| Champs de force | 7 200 | Barrière laser (entrée) |
+| Alliages légers | 14 400 | 🦺 Combinaison renforcée |
+| Robotique de combat | 30 000 | Tours de contrôle Alpha et Bêta |
+| Plasma contrôlé | 72 000 | Fusil à plasma |
+| Métallurgie du titane | 108 000 | 🦺 Armure en titane |
+| Propulsion ionique | 120 000 | 🚀 Jet pack |
+| Fusion froide | 144 000 | +15 % de revenus |
+| Bouclier de coffre | 240 000 | Barrière laser du coffre |
+| Exosquelettes | 360 000 | 🦺 Exo-armure |
+| Physique des ions | 480 000 | Canon à ions |
+| IA de visée | 840 000 | Tours de contrôle Gamma et Delta |
+| Blindage quantique | 1 080 000 | 🦺 Armure quantique |
+| Électromagnétisme | 1 440 000 | Fusil à rail |
 
 ### Armes et défenses
 
@@ -85,6 +90,22 @@ Les nombres sont des **points de recherche par seconde** (PR/s).
 | Fusil à plasma | Avancée *Plasma contrôlé* | Tir automatique (maintenir le clic) |
 | Canon à ions | Avancée *Physique des ions* | Dégâts de zone, détruit vite les tours |
 | Fusil à rail | Avancée *Électromagnétisme* | Très longue portée |
+
+**Armures** : chaque membre de l'équipe porte automatiquement la meilleure armure débloquée par la
+recherche de sa base (plastron et épaulières visibles sur le personnage).
+
+| Armure | Avancée | Dégâts reçus | Points de vie |
+|---|---|---|---|
+| Combinaison renforcée | *Alliages légers* | -10 % | 100 |
+| Armure en titane | *Métallurgie du titane* | -15 % | 115 |
+| Exo-armure | *Exosquelettes* | -20 % | 130 |
+| Armure quantique | *Blindage quantique* | -25 % | 150 |
+
+**Jet pack 🚀** (avancée *Propulsion ionique*) : en l'air, **maintiens Saut** (Espace, bouton de saut sur
+mobile, A à la manette) pour voler. 3 s de carburant, recharge en 2,5 s au sol ; une jauge s'affiche en bas
+de l'écran. On vole jusqu'à 20 studs de haut, **sous le haut des murs** des bases : on entre toujours par le
+portail, et les barrières laser couvrent toute la hauteur des murs. **Pas de vol avec un butin** sur soi
+(argent ou science volée) : il faut le ramener à pied. Réglages : `src/shared/Gear.luau`.
 
 Les défenses ci-dessous apparaissent comme boutons d'achat une fois l'avancée correspondante terminée.
 
@@ -198,6 +219,7 @@ Les rapports s'affichent dans la fenêtre *Sortie*, du plus récent au plus anci
 | Changer la gravité, la vitesse, le bonus duo, les météorites… | `src/shared/Config.luau` |
 | Régler le coffre, le pillage, le drapeau, la carte | `src/shared/Config.luau` (sections *Coffre*, *Combat*, *Arène*, *Monde*) |
 | Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
+| Changer les armures (réduction, points de vie, couleurs) ou le jet pack (carburant, vitesse, altitude) | `src/shared/Gear.luau` ; leurs modèles 3D : `src/server/Services/GearModels.luau` |
 | Changer les paquets, leurs prix, les 25 scientifiques, les chances, les avancées | `src/shared/Research.luau` |
 | Déplacer ou agrandir la boutique de scientifiques | `src/shared/Config.luau` (`Config.Shop`) |
 | Changer la recharge ou les règles de la téléportation | `src/shared/Config.luau` (`Config.Travel`) |
@@ -246,6 +268,7 @@ src/
 │   ├── Config.luau          réglages généraux
 │   ├── Items.luau           catalogue des 52 constructions (dont défenses et tour), des 31 décorations + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
+│   ├── Gear.luau            armures et jet pack (et les avancées qui les débloquent)
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
 │   ├── Reports.luau         règles des rapports de bugs (longueur, délais, types)
 │   ├── Themes.luau          thèmes de base (game passes décoratifs)
@@ -269,6 +292,8 @@ src/
 │       ├── BaseService      achats, crédits, coffre, saut hyperespace
 │       ├── CombatService    règles du combat (équipes, zone sûre, dégâts, éliminations, vengeance)
 │       ├── WeaponService    armes des joueurs, tirs vérifiés par le serveur
+│       ├── GearService      armures (points de vie) et jet pack (flammes) portés par les joueurs
+│       ├── GearModels       modèles 3D des armures et du jet pack
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
@@ -286,7 +311,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, SkyController (ciel animé)
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), SkyController (ciel animé)
     └── UI/                  Theme, Widgets
 ```
 
@@ -320,9 +345,9 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (230+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (280+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,
-  drapeau, barrières, tours, armes, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
+  drapeau, barrières, tours, armes, armures, jet pack, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

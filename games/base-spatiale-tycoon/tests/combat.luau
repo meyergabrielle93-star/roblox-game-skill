@@ -203,6 +203,7 @@ end
 
 local function makePlayer(name: string, userId: number)
 	local attributes = {}
+	local attributeSignals = {}
 	local backpack = RealInstance.new("Folder")
 	backpack.Name = "Backpack"
 	local player = {
@@ -219,7 +220,18 @@ local function makePlayer(name: string, userId: number)
 		return attributes[key]
 	end
 	function player:SetAttribute(key, value)
+		local changed = attributes[key] ~= value
 		attributes[key] = value
+		if changed and attributeSignals[key] then
+			attributeSignals[key].fire()
+		end
+	end
+	function player:GetAttributeChangedSignal(key)
+		if not attributeSignals[key] then
+			local signal, fire = newSignal()
+			attributeSignals[key] = { signal = signal, fire = fire }
+		end
+		return attributeSignals[key].signal
 	end
 	function player:FindFirstChild()
 		return nil
@@ -769,6 +781,7 @@ end
 DefenseService.attach(plotA)
 check(plotA.defense.towers.tower_1 ~= nil, "tour enregistrée")
 check(#plotA.defense.barriers == 1, "barrière enregistrée")
+check(plotA.defense.barriers[1].half.Y * 2 >= load("shared/Config").WallHeight, "la barrière couvre toute la hauteur des murs (pas de saut en jet pack)")
 
 -- Bob traverse la barrière de l'entrée ; Alice aussi (elle ne doit rien prendre)
 bob.Character = makeCharacter(local2world(plotA, 0, -77))
@@ -1456,6 +1469,115 @@ clock += 3
 adminRemote(alice, "delete", victim)
 check(stored[1].id ~= victim, "Alice supprime un rapport traité")
 check(Reports.sanitize("Bonjour\0 \27[31m le monde") == "Bonjour [31m le monde", "caractères de contrôle retirés")
+
+-- Armures et jet pack ----------------------------------------------------------------------------------------
+section("Armures et jet pack")
+local Gear = load("shared/Gear")
+local GearService = load("server/Services/GearService")
+GearService.init()
+local doneB = plotB.base.research.done
+for _, id in { "alloys", "titanium", "exoskeleton", "quantumarmor", "propulsion" } do
+	doneB[id] = nil
+end
+local function freshBob()
+	bob.Character = makeCharacter(local2world(plotA, 0, -100))
+	alice.Character = makeCharacter(local2world(plotA, 0, -110))
+	WeaponService.syncPlayer(bob)
+	return bob.Character.humanoid
+end
+local hum = freshBob()
+eq(bob:GetAttribute("ArmorId"), "", "sans recherche : pas d'armure")
+eq(bob:GetAttribute("Jetpack"), false, "sans recherche : pas de jet pack")
+eq(hum.MaxHealth, 100, "100 PV sans armure")
+CombatService.damage(bob, 20, { player = alice, label = "test" })
+eq(hum.Health, 80, "dégâts entiers sans armure")
+
+doneB.alloys = true
+hum = freshBob()
+eq(bob:GetAttribute("ArmorId"), "suit", "Alliages : combinaison renforcée")
+CombatService.damage(bob, 20, { player = alice, label = "test" })
+eq(hum.Health, 82, "la combinaison retire 10 % des dégâts")
+
+doneB.titanium = true
+hum = freshBob()
+eq(bob:GetAttribute("ArmorId"), "titanium", "la meilleure armure est portée")
+eq(hum.MaxHealth, 115, "titane : +15 PV")
+eq(hum.Health, 115, "le joueur reçoit les PV en plus")
+CombatService.damage(bob, 20, { player = alice, label = "test" })
+eq(hum.Health, 98, "le titane retire 15 % des dégâts")
+
+-- débloquée en pleine partie : la proportion de vie est gardée
+doneB.titanium = nil
+hum = freshBob()
+hum.Health = 50
+doneB.titanium = true
+WeaponService.syncPlayer(bob)
+eq(hum.MaxHealth, 115, "PV max mis à jour en cours de partie")
+eq(hum.Health, 57.5, "proportion de vie gardée")
+
+-- l'armure de Bob ne protège pas les autres, et Carl (sans base) n'a rien
+WeaponService.syncPlayer(carl)
+eq(carl:GetAttribute("ArmorId"), "", "pas d'armure sans base")
+eq(Gear.reduce(20, nil), 20, "sans armure : aucun effet")
+
+-- jet pack
+doneB.propulsion = true
+freshBob()
+eq(bob:GetAttribute("Jetpack"), true, "Propulsion ionique : jet pack")
+local flame = { Enabled = false }
+function flame:IsA(className)
+	return className == "ParticleEmitter"
+end
+local characterFind = bob.Character.FindFirstChild
+local packDestroyed = false
+local pack = {
+	GetDescendants = function()
+		return { flame }
+	end,
+	Destroy = function()
+		packDestroyed = true
+		bob.Character.FindFirstChild = characterFind
+	end,
+}
+bob.Character.FindFirstChild = function(self, name)
+	if name == "Jetpack" then
+		return pack
+	end
+	return characterFind(self, name)
+end
+clock += 1
+remotes.JetpackThrust.fire(bob, true)
+check(flame.Enabled, "les flammes s'allument")
+clock += 1
+remotes.JetpackThrust.fire(bob, false)
+check(not flame.Enabled, "les flammes s'éteignent")
+clock += 1
+remotes.JetpackThrust.fire(bob, "oui")
+check(not flame.Enabled, "valeur invalide ignorée")
+clock += 1
+remotes.JetpackThrust.fire(bob, true)
+bob:SetAttribute("Loot", 500)
+check(not flame.Enabled, "ramasser un butin coupe les réacteurs")
+clock += 1
+remotes.JetpackThrust.fire(bob, true)
+check(not flame.Enabled, "pas de vol avec un butin")
+bob:SetAttribute("Loot", 0)
+bob:SetAttribute("LootResearch", 40)
+clock += 1
+remotes.JetpackThrust.fire(bob, true)
+check(not flame.Enabled, "pas de vol avec de la science volée")
+bob:SetAttribute("LootResearch", 0)
+doneB.propulsion = nil
+WeaponService.syncPlayer(bob)
+eq(bob:GetAttribute("Jetpack"), false, "jet pack retiré sans l'avancée")
+check(packDestroyed, "le modèle du jet pack est retiré")
+clock += 1
+remotes.JetpackThrust.fire(bob, true)
+check(not flame.Enabled, "pas de flammes sans jet pack")
+for _, id in { "alloys", "titanium" } do
+	doneB[id] = nil
+end
+WeaponService.syncPlayer(bob)
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Gear = require(Shared.Gear)
 local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
@@ -129,6 +130,9 @@ function CombatService.damage(victim: Player, amount: number, source: Source): b
 	if not humanoid then
 		return false
 	end
+	-- l'armure de la victime (recherche de sa base) réduit les dégâts
+	local victimPlot = CombatService.teamOf(victim)
+	amount = Gear.reduce(amount, Gear.armorFor(if victimPlot and victimPlot.base then victimPlot.base.research.done else nil))
 	lastHit[victim] = { source = source, time = os.clock() }
 	humanoid:TakeDamage(amount)
 	return true

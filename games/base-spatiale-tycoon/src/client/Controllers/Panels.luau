@@ -17,6 +17,7 @@ local Monetization = require(Shared.Monetization)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Research = require(Shared.Research)
+local Gear = require(Shared.Gear)
 local Themes = require(Shared.Themes)
 
 local UI = script.Parent.Parent.UI
@@ -553,6 +554,32 @@ local function renderCombat()
 			detail = "Débloquée par : " .. (if source then source.name else "?")
 		end
 		statusRow(combatContent, nextOrder(), weapon.name, detail, unlocked)
+	end
+
+	section(combatContent, "Équipement", nextOrder())
+	local bestArmor = Gear.armorFor(techs)
+	for _, armor in Gear.Armors do
+		local unlocked = techs[armor.tech] == true
+		local detail: string
+		if unlocked then
+			detail = armor.description .. (if bestArmor == armor then "  ·  portée" else "  ·  remplacée par mieux")
+		else
+			local tech = Research.TechById[armor.tech]
+			detail = "Recherche nécessaire : " .. (if tech then tech.name else armor.tech)
+		end
+		statusRow(combatContent, nextOrder(), "🦺 " .. armor.name, detail, unlocked)
+	end
+	do
+		local jetpack = Gear.Jetpack
+		local unlocked = Gear.hasJetpack(techs)
+		local detail: string
+		if unlocked then
+			detail = jetpack.description .. " Impossible avec un butin sur soi."
+		else
+			local tech = Research.TechById[jetpack.tech]
+			detail = "Recherche nécessaire : " .. (if tech then tech.name else jetpack.tech)
+		end
+		statusRow(combatContent, nextOrder(), "🚀 " .. jetpack.name, detail, unlocked)
 	end
 
 	section(combatContent, "Défenses de la base", nextOrder())

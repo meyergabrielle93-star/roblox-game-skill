@@ -124,10 +124,12 @@ function DefenseService.refresh(plot: any)
 			end
 		elseif item.kind == "barrier" and item.zone then
 			local zone = item.zone
+			-- la zone monte jusqu'en haut des murs : on ne passe pas par-dessus en jet pack
+			local height = math.max(zone.height, Config.WallHeight)
 			table.insert(barriers, {
 				item = item,
-				cf = o * CFrame.new(zone.x, zone.height / 2, zone.z),
-				half = Vector3.new(zone.sx / 2, zone.height / 2 + 2, zone.sz / 2),
+				cf = o * CFrame.new(zone.x, height / 2, zone.z),
+				half = Vector3.new(zone.sx / 2, height / 2 + 2, zone.sz / 2),
 				nextHit = {},
 			})
 		end

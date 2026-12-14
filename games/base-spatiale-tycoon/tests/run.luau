@@ -46,6 +46,7 @@ local Config = loadShared("Config")
 local Monetization = loadShared("Monetization")
 local Weapons = loadShared("Weapons")
 local Research = loadShared("Research")
+local Gear = loadShared("Gear")
 
 local passed, failed = 0, 0
 local function check(condition: boolean, message: string)
@@ -554,6 +555,45 @@ check(dirty.nextId > 4, "identifiants suivants après les anciens")
 check(type(Research.sanitize(nil).scientists) == "table" and type(Research.sanitize(nil).discovered) == "table", "sauvegarde absente")
 
 -- Économie ---------------------------------------------------------------------------------------------------
+print("Équipement")
+do
+	local previous = nil
+	for index, armor in Gear.Armors do
+		local tech = Research.TechById[armor.tech]
+		check(tech ~= nil, armor.id .. " : avancée " .. armor.tech .. " inconnue")
+		check(armor.reduction > 0 and armor.reduction < 0.5, armor.id .. " : réduction raisonnable")
+		check(Gear.ArmorById[armor.id] == armor, armor.id .. " : index")
+		if previous then
+			check(armor.reduction > previous.reduction and armor.health > previous.health, armor.id .. " : meilleure que la précédente")
+			check(tech and Research.TechById[previous.tech] and tech.cost > Research.TechById[previous.tech].cost, armor.id .. " : avancée plus chère que la précédente")
+		end
+		-- la meilleure armure débloquée est choisie, même si les précédentes sont absentes
+		eq(Gear.armorFor({ [armor.tech] = true }), armor, armor.id .. " : seule avancée")
+		local all = {}
+		for i = 1, index do
+			all[Gear.Armors[i].tech] = true
+		end
+		eq(Gear.armorFor(all), armor, armor.id .. " : meilleure armure")
+		previous = armor
+	end
+	eq(Gear.armorFor(nil), nil, "pas d'armure sans base")
+	eq(Gear.armorFor({}), nil, "pas d'armure sans recherche")
+	eq(Gear.reduce(20, Gear.ArmorById.suit), 18, "réduction -10 %")
+	eq(Gear.reduce(33, Gear.ArmorById.quantum), 24.8, "réduction arrondie au dixième")
+	-- jet pack
+	local jet = Gear.Jetpack
+	check(Research.TechById[jet.tech] ~= nil, "jet pack : avancée connue")
+	check(Gear.hasJetpack({ [jet.tech] = true }) and not Gear.hasJetpack({}) and not Gear.hasJetpack(nil), "jet pack débloqué par la recherche")
+	-- altitude maximale : même au sommet de l'élan (v² / 2g) le haut du personnage reste sous le haut des murs
+	local overshoot = jet.climbSpeed ^ 2 / (2 * 196.2)
+	check(jet.maxHeight + overshoot + 3 < Config.WallHeight, string.format("le jet pack ne passe pas au-dessus des murs (%.1f < %d)", jet.maxHeight + overshoot + 3, Config.WallHeight))
+	-- les armures et le jet pack sont annoncés dans la description de leur avancée
+	for _, armor in Gear.Armors do
+		check(string.find(Research.TechById[armor.tech].description, armor.name, 1, true) ~= nil, armor.id .. " : citée par son avancée")
+	end
+	check(string.find(Research.TechById[jet.tech].description, jet.name, 1, true) ~= nil, "jet pack cité par son avancée")
+end
+
 print("Économie")
 local owned = {}
 local first = Economy.nextSuggestion(owned)

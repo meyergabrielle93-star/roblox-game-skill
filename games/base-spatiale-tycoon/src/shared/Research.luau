@@ -174,6 +174,7 @@ end
 -- Ce que débloque une avancée est décrit ici et appliqué ailleurs :
 --   armes      -> Weapons.luau (champ `tech`)
 --   défenses   -> Items.luau (champ `tech`)
+--   armures, jet pack -> Gear.luau (champ `tech`)
 --   `incomeBonus` -> multiplicateur de revenus (Economy.teamMultiplier)
 
 export type Tech = {
@@ -209,6 +210,13 @@ Research.Techs = {
 		requires = {},
 	},
 	{
+		id = "alloys",
+		name = "Alliages légers",
+		description = "Débloque la Combinaison renforcée (-10 % de dégâts).",
+		cost = 1200,
+		requires = {},
+	},
+	{
 		id = "robotics",
 		name = "Robotique de combat",
 		description = "Débloque les Tours de contrôle Alpha et Bêta.",
@@ -221,6 +229,20 @@ Research.Techs = {
 		description = "Débloque le Fusil à plasma.",
 		cost = 6000,
 		requires = { "optics" },
+	},
+	{
+		id = "titanium",
+		name = "Métallurgie du titane",
+		description = "Débloque l'Armure en titane (-15 % de dégâts, +15 PV).",
+		cost = 9000,
+		requires = { "alloys" },
+	},
+	{
+		id = "propulsion",
+		name = "Propulsion ionique",
+		description = "Débloque le Jet pack.",
+		cost = 10000,
+		requires = { "alloys" },
 	},
 	{
 		id = "coldfusion",
@@ -238,6 +260,13 @@ Research.Techs = {
 		requires = { "forcefields" },
 	},
 	{
+		id = "exoskeleton",
+		name = "Exosquelettes",
+		description = "Débloque l'Exo-armure (-20 % de dégâts, +30 PV).",
+		cost = 30000,
+		requires = { "titanium", "robotics" },
+	},
+	{
 		id = "ions",
 		name = "Physique des ions",
 		description = "Débloque le Canon à ions.",
@@ -250,6 +279,13 @@ Research.Techs = {
 		description = "Débloque les Tours de contrôle Gamma et Delta.",
 		cost = 70000,
 		requires = { "robotics" },
+	},
+	{
+		id = "quantumarmor",
+		name = "Blindage quantique",
+		description = "Débloque l'Armure quantique (-25 % de dégâts, +50 PV).",
+		cost = 90000,
+		requires = { "exoskeleton" },
 	},
 	{
 		id = "railgun",

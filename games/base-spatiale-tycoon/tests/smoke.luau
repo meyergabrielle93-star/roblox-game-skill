@@ -563,7 +563,19 @@ local clientLoad = makeLoader({
 	Debris = { AddItem = function() end },
 	TextChatService = {},
 	StarterGui = { SetCoreGuiEnabled = function() end },
-	UserInputService = { VREnabled = false, GamepadEnabled = false, KeyboardEnabled = true, TouchEnabled = false },
+	UserInputService = {
+		VREnabled = false,
+		GamepadEnabled = false,
+		KeyboardEnabled = true,
+		TouchEnabled = false,
+		JumpRequest = stubSignal,
+		IsKeyDown = function()
+			return false
+		end,
+		IsGamepadButtonDown = function()
+			return false
+		end,
+	},
 	HttpService = {
 		JSONDecode = function(_, text)
 			return serde.decode("json", text)
@@ -597,6 +609,7 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Weapons").init()
 	clientLoad("client/Controllers/SkyController").init()
 	clientLoad("client/Controllers/ReportPanel").init()
+	clientLoad("client/Controllers/Jetpack").init()
 end)
 
 local function openAll(label: string)
@@ -846,6 +859,99 @@ step("ciel animé : vaisseaux et étoiles filantes", function()
 		end
 	end
 	assert(trails >= 7, "traînées des réacteurs absentes")
+end)
+
+step("armures et jet pack sur un vrai personnage", function()
+	local Gear = serverLoad("shared/Gear")
+	local GearModels = serverLoad("server/Services/GearModels")
+	local function character(r15: boolean)
+		local model = RealInstance.new("Model")
+		local function limb(name: string, size, y: number, x: number)
+			local p = RealInstance.new("Part")
+			p.Name = name
+			p.Size = size
+			p.CFrame = roblox.CFrame.new(x, y, 0)
+			p.Parent = model
+			return p
+		end
+		if r15 then
+			limb("UpperTorso", roblox.Vector3.new(2, 1.6, 1), 4, 0)
+			limb("LeftUpperArm", roblox.Vector3.new(1, 1.2, 1), 4, -1.5)
+			limb("RightUpperArm", roblox.Vector3.new(1, 1.2, 1), 4, 1.5)
+		else
+			limb("Torso", roblox.Vector3.new(2, 2, 1), 4, 0)
+			limb("Left Arm", roblox.Vector3.new(1, 2, 1), 4, -1.5)
+			limb("Right Arm", roblox.Vector3.new(1, 2, 1), 4, 1.5)
+		end
+		return model
+	end
+	for _, r15 in { true, false } do
+		for _, armor in Gear.Armors do
+			local model = character(r15)
+			local built = GearModels.armor(model, armor)
+			assert(built and built.Parent == model and built:GetAttribute("ArmorId") == armor.id, "armure " .. armor.id .. " construite")
+			local parts = 0
+			for _, child in built:GetDescendants() do
+				if child:IsA("BasePart") then
+					parts += 1
+					assert(not child.CanCollide and child.Massless and not child.CanQuery, "pièce d'armure sans collision ni masse")
+					assert(child:FindFirstChildOfClass("WeldConstraint"), "pièce d'armure soudée")
+				end
+			end
+			assert(parts >= 8, "armure complète avec épaulières (" .. parts .. " pièces)")
+		end
+		local model = character(r15)
+		local pack = GearModels.jetpack(model)
+		assert(pack and pack.Name == "Jetpack" and pack.Parent == model, "jet pack construit")
+		local flames = 0
+		for _, child in pack:GetDescendants() do
+			if child:IsA("ParticleEmitter") then
+				flames += 1
+				assert(not child.Enabled, "flammes éteintes au départ")
+			elseif child:IsA("BasePart") then
+				assert(not child.CanCollide and child.Massless, "pièce de jet pack sans collision ni masse")
+			end
+		end
+		assert(flames == 2, "deux tuyères")
+	end
+	assert(GearModels.armor(RealInstance.new("Model"), Gear.Armors[1]) == nil, "pas d'armure sans torse")
+	-- vol côté client
+	local Jetpack = clientLoad("client/Controllers/Jetpack")
+	local config = Gear.Jetpack
+	local gauge = playerGui:FindFirstChild("JetpackGauge")
+	assert(gauge and gauge:FindFirstChild("Gauge"), "jauge de carburant créée")
+	Jetpack.update(0.1)
+	assert(not gauge:FindFirstChild("Gauge").Visible, "jauge cachée sans jet pack")
+	local base = { fuel = config.fuel, held = true, airborne = true, altitude = 5, allowed = true }
+	local fuel, thrust = Jetpack.step(base, 0.5)
+	assert(thrust and math.abs(fuel - (config.fuel - 0.5)) < 1e-6, "la poussée consomme du carburant")
+	local function with(changes)
+		local state = table.clone(base)
+		for key, value in changes do
+			state[key] = value
+		end
+		return state
+	end
+	assert(not select(2, Jetpack.step(with({ held = false }), 0.1)), "pas de poussée sans Saut")
+	assert(not select(2, Jetpack.step(with({ allowed = false }), 0.1)), "pas de poussée avec un butin")
+	assert(not select(2, Jetpack.step(with({ fuel = 0 }), 0.1)), "pas de poussée sans carburant")
+	assert(not select(2, Jetpack.step(with({ altitude = config.maxHeight }), 0.1)), "plafond d'altitude")
+	assert(not select(2, Jetpack.step(with({ airborne = false }), 0.1)), "pas de poussée au sol (le saut décolle)")
+	local refill = Jetpack.step(with({ fuel = 0, airborne = false, held = false }), config.recharge / 2)
+	assert(math.abs(refill - config.fuel / 2) < 1e-6, "recharge au sol")
+	assert(Jetpack.step(with({ fuel = config.fuel, airborne = false, held = false }), 10) == config.fuel, "réservoir plafonné")
+	assert(Jetpack.step(with({ fuel = 1, held = false }), 1) == 1, "pas de recharge en l'air")
+	-- vol complet : jamais plus de `fuel` secondes de poussée d'affilée
+	local state = with({})
+	local burned = 0
+	for _ = 1, 400 do
+		local nextFuel, on = Jetpack.step(state, 1 / 60)
+		state.fuel = nextFuel
+		if on then
+			burned += 1 / 60
+		end
+	end
+	assert(math.abs(burned - config.fuel) < 0.05, "durée de vol = réservoir")
 end)
 
 step("écran de chargement", function()

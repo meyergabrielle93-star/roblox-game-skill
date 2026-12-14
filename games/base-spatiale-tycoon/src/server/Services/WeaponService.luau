@@ -19,6 +19,7 @@ local Weapons = require(Shared.Weapons)
 
 local CombatService = require(script.Parent.CombatService)
 local DefenseService = require(script.Parent.DefenseService)
+local GearService = require(script.Parent.GearService)
 
 local WeaponService = {}
 
@@ -106,6 +107,7 @@ end
 
 -- Donne/retire les armes d'un joueur selon la base de son équipe.
 function WeaponService.syncPlayer(player: Player)
+	GearService.syncPlayer(player) -- armure et jet pack suivent les mêmes déblocages
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then
 		return

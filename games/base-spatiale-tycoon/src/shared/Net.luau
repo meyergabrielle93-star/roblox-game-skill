@@ -4,7 +4,8 @@
 	Sens des échanges :
 	  Serveur -> client : Notify, Effect, InviteReceived, ReportList, Shot (non fiable : effets de tir)
 	  Client -> serveur : InviteSend, InviteRespond, TeamLeave, TeamKick, RequestRebirth, SetSetting,
-	                      WeaponFire, RollScientist, SetResearch, Travel, SetTheme, SubmitReport, ReportAdmin
+	                      WeaponFire, RollScientist, SetResearch, Travel, SetTheme, SubmitReport, ReportAdmin,
+	                      JetpackThrust
 	Toute donnée venant du client est vérifiée côté serveur (type, valeur, droits, fréquence).
 ]]
 
@@ -31,6 +32,7 @@ Net.Names = {
 	"SubmitReport",
 	"ReportAdmin",
 	"ReportList",
+	"JetpackThrust",
 }
 
 -- Événements "non fiables" : rapides, mais un message peut se perdre (parfait pour les effets visuels).

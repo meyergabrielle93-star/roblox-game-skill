@@ -24,6 +24,7 @@ local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
+local Gear = require(Shared.Gear)
 local Weapons = require(Shared.Weapons)
 
 local CombatService = require(script.Parent.CombatService)
@@ -153,6 +154,14 @@ local function unlockText(techId: string): string
 		if item.tech == techId then
 			table.insert(parts, "🛡️ " .. item.name)
 		end
+	end
+	for _, armor in Gear.Armors do
+		if armor.tech == techId then
+			table.insert(parts, "🦺 " .. armor.name)
+		end
+	end
+	if Gear.Jetpack.tech == techId then
+		table.insert(parts, "🚀 " .. Gear.Jetpack.name)
 	end
 	local tech = Research.TechById[techId]
 	if tech and tech.incomeBonus then
