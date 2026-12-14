@@ -246,7 +246,7 @@ function Hud.setTutorialMode(on: boolean)
 	if not gui then
 		return
 	end
-	for _, name in { "Menu", "Credits", "Travel" } do
+	for _, name in { "Menu", "Credits", "Travel", "EventBanner" } do
 		local frame = gui:FindFirstChild(name)
 		if frame and frame:IsA("GuiObject") then
 			frame.Visible = not on

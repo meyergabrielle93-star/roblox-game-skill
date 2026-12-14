@@ -404,6 +404,9 @@ function TutorialController.render(gui: ScreenGui, state: { step: string, credit
 	diploma.Visible = graduating
 	nova.Visible = not graduating
 	goal.Visible = not graduating
+	wallet.Visible = not graduating
+	local skip = gui:FindFirstChild("Skip") :: TextButton
+	skip.Visible = not graduating
 	if graduating then
 		local commander = diploma:FindFirstChild("Commander") :: TextLabel
 		commander.Text = "Commandant " .. player.DisplayName

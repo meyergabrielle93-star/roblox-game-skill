@@ -21,7 +21,8 @@ sur un sol lunaire en gravité réduite.
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante** (plus **Livraison du Père Noël** pendant la saison). L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
 | **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
-| **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 11 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
+| **Premiers pas** | À la connexion, une **cinématique de 13 s** annonce la saison (une fois par saison). Un **nouveau joueur** enchaîne avec le **tutoriel** sur sa propre **station d'entraînement**, loin de la carte des autres (voir plus bas). |
+| **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 31 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
@@ -179,6 +180,37 @@ Menu **🎄 Saison** (en haut du menu de gauche, avec une pastille quand une ré
 
 Pour la saison suivante, il suffit de changer `Season.Current` (identifiant, dates, histoire) et les listes
 de récompenses dans `src/shared/Season.luau` : la progression repart de zéro, les objets gagnés restent.
+
+### Cinématique de saison et tutoriel
+
+**Cinématique** : juste après l'écran de chargement, bandes noires de cinéma, vol de caméra au-dessus de la
+carte, le traîneau du Père Noël suivi de près, puis les deux grands prix de la saison **en silhouette**
+(environ 13 s, bouton « Passer » après 1,5 s). Elle n'est montrée qu'une fois par saison et par joueur.
+
+**Tutoriel** (nouveaux joueurs uniquement, c'est-à-dire ceux qui n'ont encore rien construit) :
+- Le joueur arrive sur **sa propre station d'entraînement**, en orbite loin de la carte : personne ne peut
+  l'y déranger. **NOVA**, l'IA de la station, le guide en bas de l'écran ; l'objectif en cours, des
+  pastilles de progression et les crédits d'entraînement s'affichent en haut, et une **flèche** rebondit
+  au-dessus de ce qu'il faut faire.
+- Il fait les **5 premières constructions du vrai jeu** (mêmes machines, mêmes prix), avec des crédits
+  d'entraînement qui tombent **5 fois plus vite**. Entre deux constructions : **vider son coffre**,
+  **repousser un drone pillard** qui vide le coffre, et ouvrir un **paquet de bienvenue** (scientifique
+  Rare ou mieux, avec l'animation d'ouverture).
+- À la 5e construction : **diplôme**. La station est démontée et le joueur atterrit à la station
+  d'apparition. Sa **prime de diplôme** (de quoi reconstruire ses 5 constructions + le scientifique du paquet)
+  l'attend dans la première base qu'il revendique.
+- **Passer le tutoriel** est possible à tout moment (bouton en haut à gauche, à confirmer), sans prime.
+  Les menus, la téléportation et les événements de l'Arène sont désactivés pendant le tutoriel.
+- **Refaire le tutoriel** : menu ⚙️ *Réglages* (sans nouvelle prime).
+
+Réglages : `src/shared/Tutorial.luau` (étapes, textes de NOVA, vitesse des crédits, drone).
+
+### Style des menus
+
+Style doux validé ensemble : panneaux **crème** aux contours **lilas**, neige sur le haut des fenêtres,
+boutons pastel avec un petit rebord, titres en police épaisse. Les récompenses du passe sont montrées avec
+un **aperçu 3D** de l'objet, et celles qui ne sont pas encore atteintes en **silhouette** à deviner.
+Couleurs et polices : `src/client/UI/Theme.luau`.
 
 ### Récompenses de fidélité
 
@@ -386,6 +418,7 @@ src/
 │       ├── ThemeDecor       décor ajouté par un thème (Atelier du Père Noël)
 │       ├── CosmeticService  Traînée cosmique et traînée de flocons
 │       ├── ResearchService  recrutement, recherche, vol de science
+│       ├── TutorialService  stations d'entraînement du tutoriel, drone pillard, diplôme
 │       ├── ReportService    rapports de bugs et suggestions (vérification, droits)
 │       ├── ReportStore      enregistrement des rapports (DataStore), lecture dans Studio
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
@@ -396,7 +429,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
+    ├── Controllers/         State, Hud, Panels, SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
     └── UI/                  Theme, Widgets
 ```
 
@@ -426,13 +459,13 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 14 900+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+- ✅ 14 950+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (460+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (520+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,
-  drapeau, barrières, tours, armes, armures, jet pack, événements de l'Arène, Livraison du Père Noël, passe de saison (défis, paliers, achats, cadeaux, fin de saison), récompenses et parrainage, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
+  drapeau, barrières, tours, armes, armures, jet pack, événements de l'Arène, Livraison du Père Noël, passe de saison (défis, paliers, achats, cadeaux, fin de saison), récompenses et parrainage, tutoriel complet (étapes, coffre, drone, paquet, diplôme, prime unique), cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.
