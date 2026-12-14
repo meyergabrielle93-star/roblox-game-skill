@@ -13,10 +13,12 @@ export type Theme = {
 	id: string,
 	name: string,
 	passKey: string?, -- game pass requis (nil = gratuit)
+	cosmetic: string?, -- ou objet de saison requis (Season.Cosmetics), jamais en vente ensuite
 	description: string,
 	accent: { number }?, -- couleur des néons (nil = couleur de l'équipe)
 	floorColor: { number },
 	floorMaterial: string, -- nom d'un Enum.Material
+	decor: string?, -- décor ajouté à la base (ThemeDecor), en plus des couleurs
 }
 
 Themes.List = {
@@ -56,6 +58,25 @@ Themes.List = {
 		floorColor = { 70, 35, 28 },
 		floorMaterial = "CrackedLava",
 	},
+	{
+		id = "xmas",
+		name = "Thème Noël Galactique",
+		cosmetic = "xmasTheme",
+		description = "Exclusif de la saison 1 : lumières rouges de Noël et sol enneigé.",
+		accent = { 205, 60, 60 },
+		floorColor = { 228, 234, 242 },
+		floorMaterial = "Snow",
+	},
+	{
+		id = "workshop",
+		name = "Atelier du Père Noël",
+		cosmetic = "workshopTheme",
+		description = "Récompense gratuite de la saison 1 : parquet de l'atelier, guirlandes lumineuses, sucres d'orge, couronnes et piles de cadeaux.",
+		accent = { 70, 170, 95 },
+		floorColor = { 128, 84, 52 },
+		floorMaterial = "WoodPlanks",
+		decor = "workshop",
+	},
 } :: { Theme }
 
 Themes.ById = {} :: { [string]: Theme }
@@ -65,11 +86,15 @@ end
 
 Themes.Default = "default"
 
--- Le joueur (ou l'équipe) a-t-il le droit d'appliquer ce thème ? `hasPass(key)` dit si un pass est possédé.
-function Themes.canUse(themeId: string, hasPass: (key: string) -> boolean): boolean
+-- Le joueur (ou l'équipe) a-t-il le droit d'appliquer ce thème ?
+-- `hasPass(key)` dit si un pass est possédé, `hasCosmetic(id)` si un objet de saison l'est.
+function Themes.canUse(themeId: string, hasPass: (key: string) -> boolean, hasCosmetic: ((id: string) -> boolean)?): boolean
 	local theme = Themes.ById[themeId]
 	if not theme then
 		return false
+	end
+	if theme.cosmetic then
+		return hasCosmetic ~= nil and hasCosmetic(theme.cosmetic)
 	end
 	return theme.passKey == nil or hasPass(theme.passKey)
 end

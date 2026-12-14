@@ -114,6 +114,11 @@ function State.hasPass(key: string): boolean
 	return player:GetAttribute("Pass_" .. key) == true
 end
 
+-- Objet de saison possédé (Season.Cosmetics) ?
+function State.hasCosmetic(id: string): boolean
+	return player:GetAttribute("Cosmetic_" .. id) == true
+end
+
 function State.isHost(): boolean
 	return State.plot ~= nil and State.get("HostUserId") == player.UserId
 end

@@ -255,7 +255,8 @@ function ResearchService.roll(player: Player, packId: unknown)
 	end
 	local pack = Research.PackById[packId]
 	local plot = memberPlot(player)
-	if not pack or not plot then
+	-- seuls les paquets de la Boutique s'achètent (pas ceux des scientifiques exclusifs de saison)
+	if not pack or not table.find(Research.Packs, pack) or not plot then
 		return
 	end
 	local root = CombatService.rootOf(player)
@@ -273,6 +274,7 @@ function ResearchService.roll(player: Player, packId: unknown)
 	plot.slot.model:SetAttribute("Credits", base.credits)
 	BaseService.updateLeaderstats(plot)
 	ResearchService.recruit(plot, player, Research.rollScientist(pack, rng:NextNumber()), math.floor(cost * Research.dismissRefund))
+	DataService.bumpStat(player, "packs")
 end
 
 -- Ajoute un scientifique au labo d'une base (paquet, pack de départ...).

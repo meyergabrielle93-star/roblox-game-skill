@@ -23,7 +23,7 @@ export type Product = {
 	name: string,
 	description: string,
 	suggestedPrice: number,
-	kind: "credits" | "boost" | "starter" | "airdrop" | "revenge",
+	kind: "credits" | "boost" | "starter" | "airdrop" | "revenge" | "seasonPass" | "seasonGift" | "seasonTiers",
 	incomeSeconds: number?, -- crédits, largage, compensation de la vengeance : X secondes de revenus
 	minimum: number?,
 	onePerPlayer: boolean?, -- pack de départ : une seule fois par joueur
@@ -135,6 +135,34 @@ Monetization.Products = {
 		description = "Revenus doublés pendant 15 minutes pour toute l'équipe (cumulable).",
 		suggestedPrice = 79,
 		kind = "boost",
+	},
+	-- Passe de saison (voir Season.luau) : un produit par saison, car le passe ne dure qu'une saison.
+	{
+		key = "SeasonPass",
+		id = 0,
+		name = "Passe de saison premium",
+		description = "Débloque les récompenses premium des 30 paliers de la saison : thème de Noël, "
+			.. "armure du Père Noël, jet pack traîneau, traînée de flocons, titre et le Père Noël Quantique !",
+		suggestedPrice = 249,
+		kind = "seasonPass",
+	},
+	{
+		key = "SeasonGift",
+		id = 0,
+		name = "Offrir le passe de saison",
+		description = "Offre le passe de saison premium à un ami du serveur (même s'il quitte le jeu entre-temps).",
+		suggestedPrice = 249,
+		kind = "seasonGift",
+	},
+	{
+		key = "SeasonTiers",
+		id = 0,
+		name = "+5 paliers de saison",
+		description = "Avance tout de suite de 5 paliers dans le passe de saison.",
+		suggestedPrice = 49,
+		kind = "seasonTiers",
+		incomeSeconds = 20 * 60, -- si le passe est déjà terminé : 20 min de revenus à la place
+		minimum = 5000,
 	},
 } :: { Product }
 

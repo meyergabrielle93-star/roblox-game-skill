@@ -311,10 +311,7 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	base.credits -= Economy.itemCost(item, base.rebirths)
 	base.owned[itemId] = true
 
-	local profile = DataService.getProfile(player)
-	if profile then
-		profile.Data.stats.purchases += 1
-	end
+	DataService.bumpStat(player, "purchases")
 
 	local model = ModelLibrary.buildItem(plot.slot.buildings, plot.slot.origin, item, ThemeService.accent(plot))
 	BaseService.refreshPads(plot)

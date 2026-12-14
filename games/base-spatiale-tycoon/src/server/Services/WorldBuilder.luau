@@ -1054,6 +1054,7 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	local gateZ = Items.Layout.Gate.z
 	for _, side in { -1, 1 } do
 		part(static, {
+			Name = "GatePillar",
 			Size = Vector3.new(2.5, 14, 2.5),
 			CFrame = o * CFrame.new(side * 14, 7, gateZ),
 			Color = Color3.fromRGB(110, 116, 128),

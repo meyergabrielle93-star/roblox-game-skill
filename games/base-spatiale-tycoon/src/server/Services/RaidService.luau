@@ -136,10 +136,7 @@ local function deposit(player: Player, plot: any, carrier: Carrier)
 		local tech = Research.TechById[carrier.researchTo]
 		scienceText = " et +" .. carrier.research .. " PR pour « " .. (if tech then tech.name else "?") .. " »"
 	end
-	local profile = DataService.getProfile(player)
-	if profile then
-		profile.Data.stats.raids += 1
-	end
+	DataService.bumpStat(player, "raids")
 	BaseService.effect(plot, "raidSuccess", carrier.amount)
 	for _, member in plot.members do
 		notify(member, "💰 Pillage réussi : +" .. Format.credits(carrier.amount) .. scienceText .. " pour ton équipe !", "success")

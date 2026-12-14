@@ -18,6 +18,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Items = require(ReplicatedStorage:WaitForChild("Shared").Items)
 local Research = require(ReplicatedStorage:WaitForChild("Shared").Research)
+local Season = require(ReplicatedStorage:WaitForChild("Shared").Season)
 local Themes = require(ReplicatedStorage:WaitForChild("Shared").Themes)
 local ProfileStore = require(ServerScriptService:WaitForChild("Server").Packages.ProfileStore)
 
@@ -61,6 +62,8 @@ local PLAYER_TEMPLATE = {
 		scientists = 0,
 		eventWins = 0,
 		events = 0,
+		packs = 0, -- paquets ouverts à la Boutique
+		gifts = 0, -- cadeaux livrés (Livraison du Père Noël)
 	},
 	settings = {
 		music = true,
@@ -78,6 +81,8 @@ local PLAYER_TEMPLATE = {
 	playtime = { day = -1, seconds = 0, claimed = 0 },
 	referrals = { invited = {}, count = 0, welcomed = false },
 	pendingRewards = {} :: { any }, -- récompenses en attente d'une base (parrainage)
+	season = Season.newData(), -- passe de saison en cours (voir shared/Season.luau)
+	wardrobe = { owned = {}, equipped = {} }, -- objets de saison possédés et portés (permanents)
 }
 
 local DUO_TEMPLATE = {
@@ -171,6 +176,32 @@ end
 
 function DataService.getProfile(player: Player): any
 	return profiles[player]
+end
+
+-- Statistiques : `bumpStat` ajoute `amount` à une statistique du joueur et prévient les abonnés
+-- (`onStat`, ex. les défis du passe de saison). Renvoie la nouvelle valeur (nil sans sauvegarde).
+local statListeners: { (player: Player, stat: string, amount: number) -> () } = {}
+
+function DataService.onStat(callback: (player: Player, stat: string, amount: number) -> ())
+	table.insert(statListeners, callback)
+end
+
+function DataService.bumpStat(player: Player, stat: string, amount: number?): number?
+	local delta = amount or 1
+	local profile = profiles[player]
+	local value: number? = nil
+	if profile and profile.Data and type(profile.Data.stats) == "table" then
+		local stats = profile.Data.stats
+		stats[stat] = (if type(stats[stat]) == "number" then stats[stat] else 0) + delta
+		value = stats[stat]
+	end
+	for _, callback in statListeners do
+		local ok, err = pcall(callback, player, stat, delta)
+		if not ok then
+			warn("[DataService] " .. tostring(err))
+		end
+	end
+	return value
 end
 
 function DataService.isLoaded(player: Player): boolean

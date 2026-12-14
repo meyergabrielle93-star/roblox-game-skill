@@ -36,6 +36,32 @@ LoadingScreen.Tips = {
 	"Invite tes amis : chaque ami qui rejoint te rapporte un Paquet Ingénieur.",
 }
 
+-- Saison de Noël (mêmes dates que shared/Season.luau : ce module ne peut pas le charger).
+LoadingScreen.Christmas = { startsAt = 1796083200, endsAt = 1799712000 }
+LoadingScreen.ChristmasTips = {
+	"🎄 Saison Noël Galactique : gagne des étoiles avec les défis du menu 🎄 Saison !",
+	"🎁 Pendant la saison, l'Arène accueille la Livraison du Père Noël : vole les cadeaux des autres !",
+	"🎅 Le passe premium débloque l'armure du Père Noël, le jet pack traîneau et le Père Noël Quantique.",
+	"📅 Du 24 décembre au 4 janvier : un cadeau par jour dans le calendrier des 12 jours de Noël.",
+	"💝 Tu peux offrir le passe de saison à un ami depuis le menu 🎄 Saison.",
+}
+
+function LoadingScreen.isChristmas(time: number): boolean
+	return time >= LoadingScreen.Christmas.startsAt and time < LoadingScreen.Christmas.endsAt
+end
+
+-- Astuces affichées : celles de Noël d'abord pendant la saison.
+function LoadingScreen.tipsFor(time: number): { string }
+	if not LoadingScreen.isChristmas(time) then
+		return LoadingScreen.Tips
+	end
+	local list = table.clone(LoadingScreen.ChristmasTips)
+	for _, tip in LoadingScreen.Tips do
+		table.insert(list, tip)
+	end
+	return list
+end
+
 local GOLD = Color3.fromRGB(235, 200, 130)
 local TEXT = Color3.fromRGB(225, 230, 240)
 local MUTED = Color3.fromRGB(150, 158, 175)
@@ -182,7 +208,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	})
 	label(center, {
 		Name = "Subtitle",
-		Text = "T  Y  C  O  O  N",
+		Text = if LoadingScreen.isChristmas(os.time()) then "🎄  T Y C O O N  ·  É D I T I O N   N O Ë L  🎄" else "T  Y  C  O  O  N",
 		Font = Enum.Font.GothamBold,
 		TextColor3 = MUTED,
 		Position = UDim2.fromScale(0.5, 0.39),
@@ -267,7 +293,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	end
 
 	function screen:showTip(index: number)
-		local tips = LoadingScreen.Tips
+		local tips = LoadingScreen.tipsFor(os.time())
 		tip.Text = "💡 " .. tips[(index - 1) % #tips + 1]
 		tip.TextTransparency = 1
 		TweenService:Create(tip, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
@@ -378,7 +404,7 @@ function LoadingScreen.run()
 	local screen = LoadingScreen.create(player:WaitForChild("PlayerGui"))
 	local started = os.clock()
 	local shown = 0
-	local tipIndex = math.random(1, #LoadingScreen.Tips)
+	local tipIndex = if LoadingScreen.isChristmas(os.time()) then 1 else math.random(1, #LoadingScreen.Tips)
 	local nextTip = 0
 	local skipped = false
 	local lastDone = -1

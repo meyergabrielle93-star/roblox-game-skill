@@ -506,6 +506,17 @@ function Effects.init()
 		elseif kind == "reward" and typeof(a) == "string" and typeof(b) == "string" then
 			Effects.playSound("Purchase", 0.7)
 			Effects.banner("🎁 " .. a, b, Color3.fromRGB(90, 230, 140), 3.5)
+		elseif kind == "seasonTier" and typeof(a) == "number" then
+			Effects.playSound("Purchase", 0.8)
+			Effects.banner("🎄 Palier " .. a .. " atteint !", "Récupère ta récompense dans le menu 🎄 Saison", Color3.fromRGB(230, 80, 90), 3.5)
+		elseif kind == "seasonPremium" and typeof(a) == "string" then
+			Effects.playSound("RareScientist", 0.8)
+			Effects.banner(
+				"⭐ Passe de saison premium !",
+				if a ~= "" then "Offert par " .. a .. " · Joyeux Noël !" else "Toutes les récompenses premium sont débloquées",
+				Color3.fromRGB(255, 205, 80),
+				4.5
+			)
 		end
 	end)
 

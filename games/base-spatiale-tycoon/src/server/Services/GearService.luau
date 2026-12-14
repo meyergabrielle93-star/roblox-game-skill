@@ -66,15 +66,20 @@ function GearService.syncPlayer(player: Player)
 	if not character or not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	-- skins de saison portés (purement visuels)
+	local armorSkin = player:GetAttribute("Equip_armorSkin")
+	armorSkin = if typeof(armorSkin) == "string" then armorSkin else ""
+	local jetpackSkin = player:GetAttribute("Equip_jetpackSkin")
+	jetpackSkin = if typeof(jetpackSkin) == "string" then jetpackSkin else ""
 	-- armure : modèle et points de vie
 	local current = character:FindFirstChild("Armor")
 	local currentId = current and current:GetAttribute("ArmorId")
-	if currentId ~= (if armor then armor.id else nil) then
+	if currentId ~= (if armor then armor.id else nil) or (current and current:GetAttribute("Skin") ~= armorSkin) then
 		if current then
 			current:Destroy()
 		end
 		if armor then
-			GearModels.armor(character, armor)
+			GearModels.armor(character, armor, armorSkin)
 		end
 	end
 	local maxHealth = BASE_HEALTH + (if armor then armor.health else 0)
@@ -85,10 +90,12 @@ function GearService.syncPlayer(player: Player)
 	end
 	-- jet pack
 	local pack = character:FindFirstChild("Jetpack")
-	if jetpack and not pack then
-		GearModels.jetpack(character)
-	elseif not jetpack and pack then
+	if pack and (not jetpack or pack:GetAttribute("Skin") ~= jetpackSkin) then
 		pack:Destroy()
+		pack = nil
+	end
+	if jetpack and not pack then
+		GearModels.jetpack(character, jetpackSkin)
 	end
 end
 

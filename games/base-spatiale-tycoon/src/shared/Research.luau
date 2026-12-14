@@ -169,6 +169,33 @@ for _, pack in Research.Packs do
 	end)
 end
 
+-- Scientifiques exclusifs de saison (passe de saison) : jamais dans les paquets de la Boutique,
+-- et pas plus rapides qu'un Légendaire du Paquet Prix Nobel (rien de payant ne fait gagner).
+-- Leur « paquet » ne sert qu'à la couleur du chapeau et de la carte.
+Research.SeasonPacks = {
+	{
+		id = "noel",
+		name = "Saison Noël Galactique",
+		description = "Scientifiques exclusifs de la saison 1.",
+		cost = 0,
+		color = { 200, 45, 55 },
+		scientists = {},
+	},
+} :: { Pack }
+
+Research.SeasonScientists = {
+	{ id = "lutin", name = "Lutin Ingénieur", title = "Fabricant de jouets spatiaux", pack = "noel", rarity = "epic", speed = 10 },
+	{ id = "santa", name = "Père Noël Quantique", title = "Livre toutes les bases en une nuit", pack = "noel", rarity = "mythic", speed = 32 },
+} :: { ScientistType }
+
+for _, pack in Research.SeasonPacks do
+	Research.PackById[pack.id] = pack
+end
+for _, scientist in Research.SeasonScientists do
+	Research.ScientistById[scientist.id] = scientist
+	table.insert(Research.PackById[scientist.pack].scientists, scientist)
+end
+
 -- Arbre des avancées ---------------------------------------------------------------------------
 -- `cost` en points de recherche. `requires` : avancées à terminer avant.
 -- Ce que débloque une avancée est décrit ici et appliqué ailleurs :

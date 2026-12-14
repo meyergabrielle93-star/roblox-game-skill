@@ -25,6 +25,7 @@ export type Event = {
 	description: string,
 	title: string, -- titre des champions
 	scoreUnit: string,
+	season: string?, -- seulement pendant cette saison (Season.Current.id)
 }
 
 Events.interval = 30 * 60 -- un événement toutes les 30 minutes
@@ -44,6 +45,18 @@ Events.GoldFlag = { pickupRadius = 6, dropCooldown = 2, pointsPerSecond = 1 }
 Events.Crystals = { every = 1.2, maxActive = 24, bigChance = 0.12, bigValue = 3, pickupRadius = 5, spawnRadius = 66 }
 Events.Zone = { radius = 11, moveEvery = 25, spawnRadius = 56, pointsPerSecond = 1 }
 Events.Melee = { pointsPerKill = 1 }
+-- Livraison du Père Noël (saison de Noël) : cadeaux à rapporter dans la cheminée de son équipe
+Events.Delivery = {
+	every = 1.6, -- un cadeau lâché par le traîneau toutes les 1,6 s...
+	maxActive = 10, -- ... tant qu'il y en a moins de 10 au sol
+	goldChance = 0.15,
+	goldValue = 3,
+	pickupRadius = 5,
+	deliverRadius = 7,
+	spawnRadius = 52,
+	dropDelay = 1.5, -- un cadeau lâché (porteur éliminé) se ramasse après ce délai
+	chimneyDistance = 8, -- cheminées à cette distance du bord de l'Arène, du côté de chaque base
+}
 
 Events.List = {
 	{
@@ -78,6 +91,15 @@ Events.List = {
 		title = "🎯 Rois de la zone",
 		scoreUnit = "pts",
 	},
+	{
+		id = "delivery",
+		name = "Livraison du Père Noël",
+		icon = "🎁",
+		description = "Le traîneau du Père Noël lâche des cadeaux dans l'Arène : ramasses-en un et rapporte-le dans la cheminée de ton équipe (1 point, 3 pour un cadeau doré). Élimine un porteur pour lui voler son cadeau !",
+		title = "🎅 Livreurs du Père Noël",
+		scoreUnit = "cadeaux",
+		season = "noel2026",
+	},
 } :: { Event }
 
 Events.ById = {} :: { [string]: Event }
@@ -90,11 +112,17 @@ function Events.nextStart(now: number): number
 	return (math.floor(now / Events.interval) + 1) * Events.interval
 end
 
+-- L'événement peut-il avoir lieu ? (les événements de saison seulement pendant leur saison)
+function Events.isAvailable(event: Event, season: string?): boolean
+	return event.season == nil or event.season == season
+end
+
 -- Choisit le prochain événement (jamais le même que `lastId`). `roll` dans [0, 1[.
-function Events.pick(lastId: string?, roll: number): Event
+-- `season` : saison en cours (Season.Current.id) ou nil.
+function Events.pick(lastId: string?, roll: number, season: string?): Event
 	local choices = {}
 	for _, event in Events.List do
-		if event.id ~= lastId then
+		if event.id ~= lastId and Events.isAvailable(event, season) then
 			table.insert(choices, event)
 		end
 	end

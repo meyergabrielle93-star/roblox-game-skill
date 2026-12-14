@@ -297,20 +297,31 @@ local function renderShop()
 		local pass = Monetization.passByKey(passKey)
 		themesOnSale = themesOnSale or (pass ~= nil and pass.id ~= 0)
 	end
-	if themesOnSale then
+	-- thèmes de saison possédés (récompenses du passe de saison)
+	local seasonThemes = false
+	for _, theme in Themes.List do
+		seasonThemes = seasonThemes or (theme.cosmetic ~= nil and State.hasCosmetic(theme.cosmetic))
+	end
+	if themesOnSale or seasonThemes then
 		section(shopContent, "🎨 Thèmes de base", nextOrder())
 	end
 	local activeTheme = State.get("Theme") or Themes.Default
 	for _, theme in Themes.List do
 		local pass = theme.passKey and Monetization.passByKey(theme.passKey)
-		if not themesOnSale or (theme.passKey and (not pass or pass.id == 0)) then
+		if theme.cosmetic then
+			if not State.hasCosmetic(theme.cosmetic) then
+				continue -- thème de saison pas obtenu
+			end
+		elseif not themesOnSale and not (theme.passKey == nil and seasonThemes) then
+			continue -- aucun thème en vente : on ne montre rien (sauf Standard, pour revenir en arrière)
+		elseif theme.passKey and (not pass or pass.id == 0) then
 			continue -- thème pas encore en vente
 		end
 		local _, button = card(shopContent, nextOrder(), theme.name, theme.description)
 		if activeTheme == theme.id and State.plot then
 			button.Text = "Actif ✓"
 			Widgets.setEnabled(button, false)
-		elseif Themes.canUse(theme.id, State.hasPass) then
+		elseif Themes.canUse(theme.id, State.hasPass, State.hasCosmetic) then
 			button.Text = "Appliquer"
 			Widgets.setEnabled(button, State.plot ~= nil)
 			Widgets.onClick(button, function()
@@ -561,8 +572,13 @@ local function renderCombat()
 	if typeof(championId) == "string" and Events.ById[championId] and typeof(championNames) == "string" and championNames ~= "" then
 		paragraph(combatContent, "👑 Champions actuels : " .. championNames .. " (" .. Events.ById[championId].title .. ")", nextOrder(), Theme.Gold)
 	end
+	local seasonAttribute = Workspace:GetAttribute("Season")
+	local currentSeason = if typeof(seasonAttribute) == "string" and seasonAttribute ~= "" then seasonAttribute else nil
 	for _, event in Events.List do
-		paragraph(combatContent, event.icon .. " " .. event.name .. " — " .. event.description, nextOrder())
+		if Events.isAvailable(event, currentSeason) then
+			local tag = if event.season then " (saison de Noël)" else ""
+			paragraph(combatContent, event.icon .. " " .. event.name .. tag .. " — " .. event.description, nextOrder())
+		end
 	end
 	if player:GetAttribute("IsAdmin") == true then
 		local admin = Widgets.button("🛠️ Lancer un événement maintenant (créateur)", Theme.Gold, {
@@ -574,6 +590,17 @@ local function renderCombat()
 		Widgets.onClick(admin, function()
 			Net.get("EventAdmin"):FireServer("start")
 		end)
+		if currentSeason then
+			local delivery = Widgets.button("🛠️ Lancer la Livraison du Père Noël (créateur)", Theme.Gold, {
+				Name = "StartDelivery",
+				Size = UDim2.new(1, 0, 0, 38),
+				LayoutOrder = nextOrder(),
+				Parent = combatContent,
+			})
+			Widgets.onClick(delivery, function()
+				Net.get("EventAdmin"):FireServer("start", "delivery")
+			end)
+		end
 	end
 
 	section(combatContent, "Armes", nextOrder())

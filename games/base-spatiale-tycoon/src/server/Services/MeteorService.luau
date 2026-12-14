@@ -98,10 +98,7 @@ local function spawnMeteor(plot: any)
 		collected = true
 		local value = Economy.meteorValue(plot.incomePerSec)
 		addCredits(plot, value)
-		local profile = DataService.getProfile(player)
-		if profile then
-			profile.Data.stats.meteors += 1
-		end
+		DataService.bumpStat(player, "meteors")
 		effect(plot, "meteor", rock.Position, value, player.DisplayName)
 		rock:Destroy()
 	end)

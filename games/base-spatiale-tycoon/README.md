@@ -19,8 +19,9 @@ sur un sol lunaire en gravité réduite.
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
 | **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les armures, le jet pack, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
-| **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante**. L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
+| **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante** (plus **Livraison du Père Noël** pendant la saison). L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
 | **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
+| **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 11 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
@@ -140,6 +141,7 @@ revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages
 | ⚔️ Mêlée de l'Arène | 1 point par élimination d'un adversaire. |
 | 💎 Pluie de cristaux | Ramasser les cristaux qui tombent du ciel (les dorés valent 3 points). |
 | 🎯 Zone mouvante | 1 point par seconde passée **seul** dans la zone, qui se déplace toutes les 25 s. |
+| 🎁 Livraison du Père Noël *(saison de Noël uniquement)* | Le traîneau lâche des cadeaux dans l'Arène : on les ramasse et on les porte à la cheminée de son équipe (1 point, 3 pour un cadeau doré). Le porteur éliminé lâche son cadeau, que les autres peuvent voler. |
 
 **Récompenses** : l'équipe gagnante reçoit **10 min de revenus**, **+25 % de revenus** et le **titre** de
 l'événement (ex. « ⚔️ Gladiateurs de l'Arène ») au-dessus de la tête et dans le chat, **jusqu'au prochain
@@ -147,6 +149,36 @@ l'événement (ex. « ⚔️ Gladiateurs de l'Arène ») au-dessus de la tête e
 Il faut au moins **2 équipes** connectées (1 dans Studio, pour tester). Pour tester sans attendre :
 connecté avec ton compte créateur, menu ⚔️ *Combat* → **Lancer un événement maintenant**.
 Réglages : `src/shared/Events.luau`.
+
+### Passe de saison — Saison 1 « Noël Galactique »
+
+Active du **1er décembre 2026 au 11 janvier 2027** (les récompenses restent récupérables 7 jours de plus).
+Menu **🎄 Saison** (en haut du menu de gauche, avec une pastille quand une récompense attend).
+
+- **30 paliers** gagnés avec des **⭐ étoiles de Noël** : 2 étoiles par minute de jeu, **3 défis du jour**
+  et **3 défis de la semaine** (construire, piller, éliminer, gagner un événement, ouvrir des paquets…).
+  Un joueur qui joue 30 min par jour finit le passe en ~25 jours.
+- **Piste gratuite** : de toutes petites surprises à chaque palier (quelques minutes de revenus, Surcharge
+  de 5 à 10 min, Paquets Laboratoire, titre « ❄️ Explorateur d'hiver »), puis au **dernier palier** le
+  **skin de base « Atelier du Père Noël » 🎁** : parquet de l'atelier, néons verts, guirlandes lumineuses
+  sur la clôture, sucres d'orge, couronnes sur le portail et piles de cadeaux.
+- **Piste premium** (passe à 249 R$) : traînée de flocons, thème « Noël Galactique » (sol enneigé),
+  titre « 🎅 Lutin de l'espace », jet pack traîneau, armure du Père Noël spatial, le scientifique exclusif
+  **Lutin Ingénieur** (palier 20) et, au palier 30, le **Père Noël Quantique**, plus des crédits, Surcharges
+  et paquets. Le passe est rétroactif : on récupère tous les paliers premium déjà atteints.
+- **Rien de payant ne fait gagner les combats** : les skins d'armure et de jet pack sont purement visuels
+  (ils s'affichent une fois l'armure ou le jet pack débloqués par la recherche), et les scientifiques
+  exclusifs ne sont pas plus rapides qu'un Légendaire du Paquet Prix Nobel.
+- **Offrir le passe** à un joueur du serveur (même prix) ; **+5 paliers** (49 R$).
+- **Calendrier des 12 jours de Noël** (24 décembre → 4 janvier) : un cadeau par jour, en plus de la
+  connexion quotidienne.
+- **Ambiance** pendant la saison : neige, sapin hologramme dans la station, rochers enneigés, traîneau du
+  Père Noël dans le ciel, astuces de Noël à l'écran de chargement, et le mini-jeu **Livraison du Père Noël**.
+- Les objets gagnés restent pour toujours (menu Saison → *Mes objets de saison*) mais ne seront plus
+  jamais disponibles ensuite.
+
+Pour la saison suivante, il suffit de changer `Season.Current` (identifiant, dates, histoire) et les listes
+de récompenses dans `src/shared/Season.luau` : la progression repart de zéro, les objets gagnés restent.
 
 ### Récompenses de fidélité
 
@@ -212,6 +244,9 @@ Les identifiants sont à `0` : la boutique affiche « bientôt » tant qu'ils ne
    | Produit | Caisse de crédits | 10 min de revenus de la base (min. 500) | 49 R$ |
    | Produit | Coffre de crédits | 1 h de revenus de la base (min. 5 000) | 199 R$ |
    | Produit | Surcharge x2 | Revenus x2 pendant 15 min (cumulable) | 79 R$ |
+   | Produit | Passe de saison | Débloque la piste premium du passe de saison (rétroactif). Déjà premium : +5 paliers | 249 R$ |
+   | Produit | Offrir le passe de saison | Offre la piste premium à un joueur choisi sur le serveur (s'il est parti entre-temps, le cadeau l'attend) | 249 R$ |
+   | Produit | +5 paliers de saison | Avance de 5 paliers ; passe terminé : 20 min de revenus (min. 5 000) | 49 R$ |
 
 2. Copie chaque identifiant dans **`ReplicatedStorage > Shared > Monetization`** (fichier `src/shared/Monetization.luau`).
 
@@ -259,6 +294,8 @@ Les rapports s'affichent dans la fenêtre *Sortie*, du plus récent au plus anci
 | Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
 | Changer les événements de l'Arène (fréquence, durée, bonus et récompenses des champions, réglages de chaque mode) | `src/shared/Events.luau` |
 | Changer les récompenses quotidiennes, de temps de jeu, de parrainage ou le bonus entre amis | `src/shared/Rewards.luau` |
+| Changer le passe de saison (dates, paliers, récompenses, défis, calendrier, objets) ou préparer la saison suivante | `src/shared/Season.luau` ; scientifiques exclusifs : `Research.SeasonScientists` ; thèmes de saison : `src/shared/Themes.luau` |
+| Changer le décor d'un thème (guirlandes, sucres d'orge, cadeaux de l'Atelier du Père Noël) | `src/server/Services/ThemeDecor.luau` |
 | Changer les armures (réduction, points de vie, couleurs) ou le jet pack (carburant, vitesse, altitude) | `src/shared/Gear.luau` ; leurs modèles 3D : `src/server/Services/GearModels.luau` |
 | Changer les paquets, leurs prix, les 25 scientifiques, les chances, les avancées | `src/shared/Research.luau` |
 | Déplacer ou agrandir la boutique de scientifiques | `src/shared/Config.luau` (`Config.Shop`) |
@@ -338,13 +375,16 @@ src/
 │       ├── GearModels       modèles 3D des armures et du jet pack
 │       ├── EventService     événements de l'Arène toutes les 30 min (dôme, scores, champions)
 │       ├── RewardService    connexion quotidienne, temps de jeu, parrainage, bonus entre amis
-│       ├── TitleService     titre au-dessus de la tête (champions, Ambassadeur)
+│       ├── TitleService     titre au-dessus de la tête (champions, Ambassadeur, saison)
+│       ├── SeasonService    passe de saison : étoiles, défis, paliers, calendrier, objets, achats et cadeaux
+│       ├── SeasonDecor      décor de Noël sur la carte (sapin hologramme, neige sur les rochers)
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
 │       ├── TravelService    boutons de téléportation « Ma base » et « Boutique »
-│       ├── ThemeService     thèmes de base (Or, Glace, Lave)
-│       ├── CosmeticService  Traînée cosmique
+│       ├── ThemeService     thèmes de base (Or, Glace, Lave, thèmes de saison)
+│       ├── ThemeDecor       décor ajouté par un thème (Atelier du Père Noël)
+│       ├── CosmeticService  Traînée cosmique et traînée de flocons
 │       ├── ResearchService  recrutement, recherche, vol de science
 │       ├── ReportService    rapports de bugs et suggestions (vérification, droits)
 │       ├── ReportStore      enregistrement des rapports (DataStore), lecture dans Studio
@@ -356,7 +396,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SkyController (ciel animé)
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
     └── UI/                  Theme, Widgets
 ```
 
@@ -386,13 +426,13 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
 ## État actuel
 
 - ✅ Code complet, vérifié par l'analyseur de types Luau (définitions Roblox) et compilé avec Rojo.
-- ✅ 14 000+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
+- ✅ 14 900+ vérifications automatiques : économie, formatage, carte et plan sans chevauchement, armes,
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (370+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (460+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,
-  drapeau, barrières, tours, armes, armures, jet pack, événements de l'Arène, récompenses et parrainage, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
+  drapeau, barrières, tours, armes, armures, jet pack, événements de l'Arène, Livraison du Père Noël, passe de saison (défis, paliers, achats, cadeaux, fin de saison), récompenses et parrainage, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

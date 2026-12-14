@@ -532,12 +532,13 @@ function Hud.init()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(176, 8 * 56),
+		Size = UDim2.fromOffset(176, 9 * 56),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Widgets.list(10) })
 	Hud.scaled(menu)
 	local entries = {
+		{ key = "Season", text = "🎄  Saison" },
 		{ key = "Rewards", text = "🎁  Récompenses" },
 		{ key = "Team", text = "👥  Équipe" },
 		{ key = "Combat", text = "⚔️  Combat" },

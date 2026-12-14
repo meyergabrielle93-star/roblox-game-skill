@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local Themes = require(Shared.Themes)
 
 local RateLimiter = require(script.Parent.RateLimiter)
+local ThemeDecor = require(script.Parent.ThemeDecor)
 
 local ThemeService = {}
 
@@ -80,6 +81,8 @@ function ThemeService.apply(plot: any)
 	local themeId = if plot.base then plot.base.theme else Themes.Default
 	local theme = Themes.ById[themeId] or Themes.ById[Themes.Default]
 	local target = ThemeService.accentFor(plot, theme.id)
+	-- le décor du thème précédent part avant la recoloration
+	ThemeDecor.clear(plot.slot.model)
 	recolor(plot, ThemeService.accent(plot), target)
 	plot.accent = target
 	local floor = plot.slot.model.PrimaryPart
@@ -90,6 +93,7 @@ function ThemeService.apply(plot: any)
 		end)
 		floor.Material = if ok and material then material else Enum.Material.DiamondPlate
 	end
+	ThemeDecor.apply(plot.slot.model, theme.decor)
 	plot.slot.model:SetAttribute("Theme", theme.id)
 end
 
@@ -104,9 +108,14 @@ function ThemeService.choose(player: Player, themeId: unknown)
 	end
 	local allowed = Themes.canUse(themeId, function(key)
 		return player:GetAttribute("Pass_" .. key) == true
+	end, function(id)
+		return player:GetAttribute("Cosmetic_" .. id) == true
 	end)
 	if not allowed then
-		notify(player, "Tu n'as pas encore ce thème : il est dans la Boutique 🛒.", "error")
+		local theme = Themes.ById[themeId]
+		notify(player, if theme.cosmetic
+			then "Ce thème est une récompense du passe de saison 🎄."
+			else "Tu n'as pas encore ce thème : il est dans la Boutique 🛒.", "error")
 		return
 	end
 	if plot.base.theme == themeId then

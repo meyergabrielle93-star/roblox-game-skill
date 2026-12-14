@@ -250,10 +250,9 @@ local function handleDeath(victim: Player)
 		local killer = hit.source.player
 		if killer and killer.Parent == Players then
 			credited = killer
-			local profile = DataService.getProfile(killer)
-			if profile then
-				profile.Data.stats.kills += 1
-				setLeaderstat(killer, "Éliminations", profile.Data.stats.kills)
+			local kills = DataService.bumpStat(killer, "kills")
+			if kills then
+				setLeaderstat(killer, "Éliminations", kills)
 			end
 			notify(killer, "💥 Tu as éliminé " .. victim.DisplayName .. " !", "success")
 			notify(victim, killer.DisplayName .. " t'a éliminé (" .. hit.source.label .. ").", "error")

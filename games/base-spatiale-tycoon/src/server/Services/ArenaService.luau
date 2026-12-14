@@ -56,10 +56,7 @@ local function setOwner(plot: any?)
 		plot.hasFlag = true
 		BaseService.refreshStats(plot)
 		for _, member in plot.members do
-			local profile = DataService.getProfile(member)
-			if profile then
-				profile.Data.stats.captures += 1
-			end
+			DataService.bumpStat(member, "captures")
 		end
 	end
 

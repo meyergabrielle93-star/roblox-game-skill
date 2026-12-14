@@ -268,12 +268,22 @@ end
 
 -- Raycast simulé : le test choisit ce que touche le prochain rayon
 local nextRaycast: any = nil
+local workspaceAttributes: { [string]: any } = {}
 local FakeWorkspace = setmetatable({
 	Raycast = function()
 		return nextRaycast
 	end,
 	GetServerTimeNow = function()
 		return clock
+	end,
+	GetAttribute = function(_, key)
+		return workspaceAttributes[key]
+	end,
+	SetAttribute = function(_, key, value)
+		workspaceAttributes[key] = value
+	end,
+	FindFirstChild = function(_, name)
+		return RealWorkspace:FindFirstChild(name)
 	end,
 }, {
 	__index = function(_, key)
@@ -297,11 +307,30 @@ local function moduleProxy(path: string): any
 	})
 end
 
+local statListeners: { (any, string, number) -> () } = {}
 local overrides: { [string]: any } = {
 	["shared/Net"] = FakeNet,
 	["server/Services/DataService"] = {
 		getProfile = function(player)
 			return player.profile
+		end,
+		-- même comportement que le vrai DataService : statistique + abonnés (défis de saison)
+		listeners = {},
+		onStat = function(callback)
+			table.insert(statListeners, callback)
+		end,
+		bumpStat = function(player, stat, amount)
+			local delta = amount or 1
+			local stats = player.profile and player.profile.Data.stats
+			local value = nil
+			if stats then
+				stats[stat] = (stats[stat] or 0) + delta
+				value = stats[stat]
+			end
+			for _, callback in statListeners do
+				callback(player, stat, delta)
+			end
+			return value
 		end,
 		sanitizeBase = function() end,
 		isLoaded = function()
@@ -401,6 +430,11 @@ local function load(path: string): any
 		UDim2 = roblox.UDim2,
 		Enum = roblox.Enum,
 		PhysicalProperties = roblox.PhysicalProperties,
+		NumberRange = roblox.NumberRange,
+		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+		ColorSequence = roblox.ColorSequence,
+		ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
 		RaycastParams = { new = function() return {} end },
 		Random = {
 			new = function(seed)
@@ -1854,6 +1888,291 @@ advance(2)
 check(EventService.scoreOf(plotC) - zoneScore < 0.5, "zone disputée : personne ne marque")
 advance(Events.duration + Events.resultsTime + 1)
 eq(EventService.phase(), "idle", "cycle complet")
+
+-- Livraison du Père Noël (saison de Noël) ------------------------------------------------------------------
+section("Livraison du Père Noël")
+check(not Events.isAvailable(Events.ById.delivery, nil), "hors saison : pas de Livraison du Père Noël")
+check(Events.isAvailable(Events.ById.delivery, "noel2026"), "pendant la saison : Livraison possible")
+freshCharacters()
+check(EventService.announce("delivery", 1), "annonce de la Livraison du Père Noël")
+advance(1.5)
+eq(EventService.current().id, "delivery", "Livraison en cours")
+local chimneyA = EventService.debugState().chimneys[plotA]
+local chimneyB = EventService.debugState().chimneys[plotB]
+check(chimneyA ~= nil and chimneyB ~= nil, "une cheminée par équipe")
+check(chimneyA and flatDistance(chimneyA) < Config.Arena.radius and flatDistance(chimneyA) > Config.Arena.radius - 12, "cheminée au bord de l'Arène")
+check(chimneyA and (chimneyA - plotA.slot.origin.Position).Magnitude < (chimneyA - plotB.slot.origin.Position).Magnitude, "cheminée du côté de sa base")
+advance(3)
+local giftsOnGround = EventService.debugState().gifts
+check(#giftsOnGround > 0, "le traîneau lâche des cadeaux")
+-- Alice ramasse un cadeau...
+alice.Character:PivotTo(CFrame.new(giftsOnGround[1] + Vector3.new(0, 2, 0)))
+advance(0.3)
+local carried = EventService.debugState().carriers[alice]
+check(carried ~= nil and carried >= 1, "Alice porte un cadeau")
+eq(alice:GetAttribute("CarryingGift"), carried, "attribut CarryingGift")
+-- ... et ne peut pas en porter un deuxième
+local secondGift = EventService.debugState().gifts[1]
+local giftCount = #EventService.debugState().gifts
+if secondGift then
+	alice.Character:PivotTo(CFrame.new(secondGift + Vector3.new(0, 2, 0)))
+	advance(0.25)
+	check(#EventService.debugState().gifts >= giftCount, "un seul cadeau à la fois")
+end
+-- livraison dans la mauvaise cheminée : rien
+alice.Character:PivotTo(CFrame.new((chimneyB :: Vector3) + Vector3.new(0, 3, 0)))
+advance(0.3)
+eq(EventService.scoreOf(plotA), 0, "la cheminée d'une autre équipe ne compte pas")
+-- livraison dans sa cheminée
+local giftsBefore = alice.profile.Data.stats.gifts or 0
+alice.Character:PivotTo(CFrame.new((chimneyA :: Vector3) + Vector3.new(1, 3, 0)))
+advance(0.3)
+eq(EventService.scoreOf(plotA), carried, "cadeau livré : ses points pour l'équipe")
+eq(EventService.debugState().carriers[alice], nil, "plus de cadeau porté après la livraison")
+eq(alice:GetAttribute("CarryingGift"), 0, "attribut remis à zéro")
+eq((alice.profile.Data.stats.gifts or 0) - giftsBefore, carried, "statistique des cadeaux livrés")
+-- Bob ramasse un cadeau, Alice l'élimine : le cadeau tombe et Alice le vole
+advance(2)
+local target = EventService.debugState().gifts[1]
+bob.Character:PivotTo(CFrame.new(target + Vector3.new(0, 2, 0)))
+advance(0.3)
+local bobGift = EventService.debugState().carriers[bob]
+check(bobGift ~= nil, "Bob porte un cadeau")
+local groundBefore = #EventService.debugState().gifts
+local bobPosition = (CombatService.rootOf(bob) :: any).Position
+bob.Character.shield = nil
+CombatService.damage(bob, 500, { player = alice, label = "test" })
+advance(0.25)
+eq(EventService.debugState().carriers[bob], nil, "le porteur éliminé lâche son cadeau")
+check(#EventService.debugState().gifts >= groundBefore, "le cadeau lâché est au sol")
+local dropped = nil
+for _, position in EventService.debugState().gifts do
+	if flatDistance(position - bobPosition) < 8 then
+		dropped = position
+	end
+end
+check(dropped ~= nil, "le cadeau tombe là où le porteur est éliminé")
+if dropped then
+	alice.Character:PivotTo(CFrame.new(dropped + Vector3.new(0, 2, 0)))
+	advance(0.25)
+	eq(EventService.debugState().carriers[alice], nil, "un cadeau lâché ne se ramasse pas tout de suite")
+	advance(Events.Delivery.dropDelay + 0.3)
+	check(EventService.debugState().carriers[alice] ~= nil, "Alice vole le cadeau de Bob")
+end
+advance(Events.duration)
+eq(EventService.debugState().carriers[alice], nil, "fin de l'événement : plus aucun cadeau porté")
+eq(alice:GetAttribute("CarryingGift"), 0, "fin de l'événement : attribut remis à zéro")
+check(EventService.isChampion(alice), "l'équipe qui a livré le plus de cadeaux gagne")
+advance(Events.resultsTime + 0.5)
+eq(EventService.phase(), "idle", "retour au calme après la Livraison")
+
+-- Passe de saison ---------------------------------------------------------------------------------------------
+section("Passe de saison")
+local Season = load("shared/Season")
+local Monetization = load("shared/Monetization")
+local SeasonService = load("server/Services/SeasonService")
+local seasonTime = Season.Current.startsAt + 5 * 86400 + 3600 -- 6 décembre 2026, 1 h
+SeasonService.now = function()
+	return seasonTime
+end
+local giftQueue, giftPushed = {}, {}
+SeasonService.store = {
+	push = function(userId, fromName)
+		table.insert(giftPushed, { userId, fromName })
+		giftQueue[userId] = giftQueue[userId] or {}
+		table.insert(giftQueue[userId], fromName)
+	end,
+	drain = function(userId)
+		local list = giftQueue[userId] or {}
+		giftQueue[userId] = nil
+		return list
+	end,
+}
+SeasonService.init({ BaseService = BaseService, PlotService = FakePlotService, ResearchService = ResearchService, TitleService = TitleService, ThemeService = ThemeService, notify = notify })
+for _, player in { alice, bob, carl } do
+	SeasonService.setupPlayer(player, player.profile)
+end
+advance(0.1)
+eq(alice:GetAttribute("SeasonStars"), 0, "saison : 0 étoile au départ")
+eq(alice:GetAttribute("SeasonPremium"), false, "pas de premium au départ")
+local seasonA = alice.profile.Data.season
+eq(#seasonA.daily.ids, Season.QuestsPerDay, "3 défis du jour")
+eq(#seasonA.weekly.ids, Season.QuestsPerWeek, "3 défis de la semaine")
+check(string.find(alice:GetAttribute("SeasonQuests"), seasonA.daily.ids[1], 1, true) ~= nil, "défis répliqués au client")
+-- un défi avance avec les actions du joueur et donne ses étoiles une seule fois
+local quest = Season.QuestById[seasonA.daily.ids[1]]
+local stars0 = seasonA.stars
+local DataService = load("server/Services/DataService")
+DataService.bumpStat(alice, quest.stat, quest.target - 1)
+eq(seasonA.stars, stars0, "défi pas encore terminé")
+DataService.bumpStat(alice, quest.stat, 1)
+check(seasonA.daily.done[quest.id] == true, "défi terminé")
+check(seasonA.stars >= stars0 + quest.stars, "étoiles du défi données")
+local afterQuest = seasonA.stars
+DataService.bumpStat(alice, quest.stat, quest.target)
+check(seasonA.stars - afterQuest < quest.stars, "un défi ne rapporte qu'une fois")
+check(string.find(table.concat(notifications[alice.Name] or {}, "\n"), "Défi réussi", 1, true) ~= nil, "défi réussi annoncé")
+-- les défis de Bob ne bougent pas avec les actions d'Alice
+eq(bob.profile.Data.season.stars, 0, "les actions d'Alice ne comptent pas pour Bob")
+-- temps de jeu : 2 étoiles par minute
+local beforeMinute = seasonA.stars
+SeasonService.tick(60)
+check(seasonA.stars - beforeMinute >= Season.Current.starsPerMinute, "étoiles de temps de jeu")
+eq(FakeWorkspace:GetAttribute("Season"), Season.Current.id, "attribut Season pendant la saison")
+local world = RealWorkspace:FindFirstChild("World")
+check(world and world:FindFirstChild("SeasonDecor") ~= nil, "décor de Noël posé sur la carte")
+-- paliers et récompenses gratuites
+SeasonService.addStars(alice, Season.Current.starsPerTier * 10)
+check(Season.tierOf(seasonA.stars) >= 10, "palier 10 atteint")
+check(string.find(lastNotification(alice), "Palier", 1, true) ~= nil or string.find(table.concat(notifications[alice.Name] or {}, "\n"), "Palier", 1, true) ~= nil, "palier annoncé")
+local creditsBefore = plotA.base.credits
+clock += 1
+remotes.SeasonAction.fire(alice, "claimAll")
+check(seasonA.claimedFree["1"] and seasonA.claimedFree["10"], "récompenses gratuites récupérées")
+eq(seasonA.claimedPremium["1"], nil, "pas de récompense premium sans le passe")
+check(plotA.base.credits > creditsBefore, "crédits du palier 1 reçus")
+check(alice:GetAttribute("Cosmetic_titleExplorer") == true, "palier 10 : titre Explorateur d'hiver")
+eq((SeasonService.titleOf(alice)), Season.Cosmetics.titleExplorer.text, "titre de saison porté")
+eq(alice:GetAttribute("Equip_title"), "titleExplorer", "titre porté automatiquement")
+clock += 1
+remotes.SeasonAction.fire(alice, "claimAll")
+check(string.find(lastNotification(alice), "Rien", 1, true) ~= nil, "rien de plus à récupérer")
+-- sans base : les récompenses attendent
+SeasonService.addStars(carl, Season.Current.starsPerTier)
+clock += 1
+remotes.SeasonAction.fire(carl, "claimAll")
+eq(carl.profile.Data.season.claimedFree["1"], nil, "sans base : la récompense n'est pas perdue")
+-- passe premium
+local passProduct = Monetization.productByKey("SeasonPass")
+check(SeasonService.grantProduct(passProduct, alice, plotA), "achat du passe premium")
+eq(alice:GetAttribute("SeasonPremium"), true, "Alice est premium")
+clock += 1
+remotes.SeasonAction.fire(alice, "claimAll")
+check(seasonA.claimedPremium["1"] and seasonA.claimedPremium["5"], "récompenses premium déjà atteintes récupérées")
+eq(alice:GetAttribute("Cosmetic_snowTrail"), true, "traînée de flocons obtenue")
+eq(alice:GetAttribute("Cosmetic_xmasTheme"), true, "thème de Noël obtenu")
+eq(plotA.base.theme, "xmas", "thème de Noël appliqué à la base")
+eq(alice:GetAttribute("Equip_trail"), "snowTrail", "traînée portée automatiquement")
+-- porter / retirer
+clock += 1
+remotes.SeasonAction.fire(alice, "equip", "trail", "")
+eq(alice:GetAttribute("Equip_trail"), "", "traînée retirée")
+clock += 1
+remotes.SeasonAction.fire(alice, "equip", "armorSkin", "santaArmor")
+eq(alice:GetAttribute("Equip_armorSkin"), "", "on ne porte pas un objet qu'on n'a pas")
+clock += 1
+remotes.SeasonAction.fire(alice, "equip", "trail", "titleExplorer")
+eq(alice:GetAttribute("Equip_trail"), "", "un objet ne va que dans son emplacement")
+clock += 1
+remotes.SeasonAction.fire(alice, "equip", "title", "")
+eq((SeasonService.titleOf(alice)), nil, "titre de saison retiré")
+-- passe déjà possédé : +5 paliers à la place
+local premiumStars = seasonA.stars
+SeasonService.grantProduct(passProduct, alice, plotA)
+eq(seasonA.stars - premiumStars, Season.Current.tierSkip * Season.Current.starsPerTier, "passe en double : +5 paliers")
+-- +5 paliers
+local tiersProduct = Monetization.productByKey("SeasonTiers")
+local beforeSkip = seasonA.stars
+check(SeasonService.grantProduct(tiersProduct, alice, plotA), "achat de +5 paliers")
+eq(seasonA.stars - beforeSkip, Season.Current.tierSkip * Season.Current.starsPerTier, "+5 paliers")
+-- scientifique exclusif (palier 20 premium)
+SeasonService.addStars(alice, Season.Current.starsPerTier * 15)
+clock += 1
+remotes.SeasonAction.fire(alice, "claimAll")
+check(plotA.base.research.discovered.lutin == true, "palier 20 premium : Lutin Ingénieur recruté")
+check(alice:GetAttribute("Cosmetic_santaArmor") == true and alice:GetAttribute("Cosmetic_sleighJetpack") == true, "skins d'armure et de jet pack obtenus")
+-- passe terminé : +5 paliers devient des crédits
+seasonA.stars = Season.maxStars()
+local maxCredits = plotA.base.credits
+SeasonService.grantProduct(tiersProduct, alice, plotA)
+check(plotA.base.credits > maxCredits and seasonA.stars == Season.maxStars(), "passe terminé : crédits à la place")
+clock += 1
+remotes.SeasonAction.fire(alice, "claimAll")
+check(plotA.base.research.discovered.santa == true, "palier 30 premium : Père Noël Quantique")
+check(seasonA.claimedFree["30"] and seasonA.claimedPremium["30"], "tous les paliers récupérés")
+eq(alice:GetAttribute("Cosmetic_workshopTheme"), true, "palier 30 gratuit : skin Atelier du Père Noël")
+eq(plotA.base.theme, "workshop", "skin de l'atelier appliqué à la base")
+check(plotA.slot.model:FindFirstChild("ThemeDecor") ~= nil, "décor de l'atelier posé sur la base")
+-- le paquet des scientifiques exclusifs ne s'achète pas
+local scientistsBefore = #plotA.base.research.scientists
+local nextIdNoel = plotA.base.research.nextId
+local creditsNoel = plotA.base.credits
+local shopNoelX, shopNoelZ = Config.shopCenter()
+local aliceCharacterNoel = alice.Character
+alice.Character = makeCharacter(Vector3.new(shopNoelX, 3, shopNoelZ)) -- à la boutique, avec des crédits
+clock += 1
+remotes.RollScientist.fire(alice, "noel")
+alice.Character = aliceCharacterNoel
+check(#plotA.base.research.scientists == scientistsBefore and plotA.base.credits == creditsNoel and plotA.base.research.nextId == nextIdNoel, "pas d'achat de scientifique exclusif à la Boutique")
+-- offrir le passe à un ami du serveur
+clock += 1
+remotes.SeasonAction.fire(bob, "giftTarget", alice.UserId)
+eq(bob:GetAttribute("SeasonGiftTarget"), 0, "pas de cadeau à quelqu'un qui a déjà le passe")
+clock += 1
+remotes.SeasonAction.fire(bob, "giftTarget", bob.UserId)
+eq(bob:GetAttribute("SeasonGiftTarget"), 0, "pas de cadeau à soi-même")
+clock += 1
+remotes.SeasonAction.fire(bob, "giftTarget", carl.UserId)
+eq(bob:GetAttribute("SeasonGiftTarget"), carl.UserId, "cadeau pour Carl confirmé")
+local giftProduct = Monetization.productByKey("SeasonGift")
+check(SeasonService.grantProduct(giftProduct, bob, plotB), "achat du cadeau")
+eq(carl:GetAttribute("SeasonPremium"), true, "Carl reçoit le passe premium")
+eq(bob:GetAttribute("SeasonPremium"), false, "Bob ne reçoit pas le passe qu'il offre")
+check(string.find(lastNotification(carl), "Bob", 1, true) ~= nil, "Carl sait que c'est Bob qui l'offre")
+-- offrir à un ami qui quitte le serveur avant la fin de l'achat
+local gina = makePlayer("Gina", 9)
+SeasonService.setupPlayer(gina, gina.profile)
+clock += 1
+remotes.SeasonAction.fire(bob, "giftTarget", gina.UserId)
+table.remove(playerList, table.find(playerList, gina))
+SeasonService.clear(gina)
+check(SeasonService.grantProduct(giftProduct, bob, plotB), "cadeau acheté après le départ de Gina")
+eq(#giftPushed, 1, "cadeau mis de côté pour Gina")
+table.insert(playerList, gina)
+gina.profile.Data.season = nil
+SeasonService.setupPlayer(gina, gina.profile)
+advance(0.1)
+eq(gina:GetAttribute("SeasonPremium"), true, "Gina reçoit le passe à sa connexion suivante")
+-- calendrier des 12 jours de Noël
+clock += 1
+remotes.SeasonAction.fire(alice, "calendar")
+check(string.find(lastNotification(alice), "24 décembre", 1, true) ~= nil, "calendrier pas encore ouvert")
+seasonTime = Season.Calendar.startDay * 86400 + 7200 -- 24 décembre, 2 h
+clock += 1
+remotes.SeasonAction.fire(alice, "calendar")
+eq(seasonA.calendar["1"], true, "jour 1 du calendrier ouvert")
+clock += 1
+remotes.SeasonAction.fire(alice, "calendar")
+check(string.find(lastNotification(alice), "demain", 1, true) ~= nil, "un cadeau par jour")
+clock += 1
+remotes.SeasonAction.fire(carl, "calendar")
+eq(carl.profile.Data.season.calendar["1"], nil, "sans base : le cadeau du jour attend")
+-- nouveaux défis le lendemain
+local oldDay = seasonA.daily.period
+SeasonService.tick(1)
+check(seasonA.daily.period ~= oldDay, "nouveaux défis chaque jour")
+-- fin de saison
+seasonTime = Season.Current.endsAt + 3600
+local frozen = bob.profile.Data.season.stars
+SeasonService.tick(120)
+eq(bob.profile.Data.season.stars, frozen, "saison terminée : plus d'étoiles")
+local progressFrozen = serde.encode("json", bob.profile.Data.season.daily.progress)
+for _, stat in { "purchases", "meteors", "packs", "kills", "raids", "events", "eventWins", "captures", "gifts" } do
+	DataService.bumpStat(bob, stat, 5)
+end
+eq(serde.encode("json", bob.profile.Data.season.daily.progress), progressFrozen, "saison terminée : les défis n'avancent plus")
+eq(bob.profile.Data.season.stars, frozen, "saison terminée : pas d'étoiles de défi")
+eq(FakeWorkspace:GetAttribute("Season"), "", "attribut Season retiré")
+check(world == nil or world:FindFirstChild("SeasonDecor") == nil, "décor de Noël retiré")
+check(not Events.isAvailable(Events.ById.delivery, EventService.seasonId()), "plus de Livraison du Père Noël après la saison")
+SeasonService.addStars(bob, Season.Current.starsPerTier) -- (ajout direct, ex. achat en attente)
+clock += 1
+remotes.SeasonAction.fire(bob, "claimAll")
+eq(bob.profile.Data.season.claimedFree["1"], true, "récompenses encore récupérables juste après la saison")
+seasonTime = Season.Current.endsAt + Season.Current.claimGrace + 60
+clock += 1
+remotes.SeasonAction.fire(carl, "claimAll")
+check(string.find(lastNotification(carl), "terminée", 1, true) ~= nil, "plus de récompenses une semaine après la saison")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

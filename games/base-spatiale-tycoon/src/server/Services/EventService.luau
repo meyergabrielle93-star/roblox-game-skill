@@ -71,6 +71,11 @@ local flag: { model: Model?, carrier: Player?, position: Vector3, cooldownUntil:
 local crystals: { { part: BasePart, value: number, readyAt: number } } = {}
 local nextCrystal = 0
 local zone: { part: BasePart?, center: Vector3, moveAt: number } = { center = Vector3.zero, moveAt = 0 }
+-- Livraison du Père Noël
+local gifts: { { part: BasePart, value: number, readyAt: number } } = {} -- cadeaux au sol
+local carriers: { [Player]: { value: number, part: BasePart?, position: Vector3 } } = {} -- joueur -> cadeau porté
+local chimneys: { [any]: Vector3 } = {} -- base -> position de sa cheminée
+local nextGift = 0
 
 local function clock(): number
 	return Workspace:GetServerTimeNow()
@@ -102,8 +107,22 @@ function EventService.scoreOf(plot: any): number
 end
 
 -- État interne utile aux tests (position du drapeau d'or, centre de la zone, cristaux).
-function EventService.debugState(): { flagPosition: Vector3, flagCarrier: Player?, zoneCenter: Vector3, crystals: number }
-	return { flagPosition = flag.position, flagCarrier = flag.carrier, zoneCenter = zone.center, crystals = #crystals }
+function EventService.debugState(): { flagPosition: Vector3, flagCarrier: Player?, zoneCenter: Vector3, crystals: number, gifts: { Vector3 }, carriers: { [Player]: number }, chimneys: { [any]: Vector3 } }
+	local carrying = {}
+	for player, gift in carriers do
+		carrying[player] = gift.value
+	end
+	local giftPositions = {}
+	for _, gift in gifts do
+		table.insert(giftPositions, gift.part.CFrame.Position)
+	end
+	return { flagPosition = flag.position, flagCarrier = flag.carrier, zoneCenter = zone.center, crystals = #crystals, gifts = giftPositions, carriers = carrying, chimneys = chimneys }
+end
+
+-- Saison en cours (attribut Season de Workspace, tenu par SeasonService) : active les événements de saison.
+function EventService.seasonId(): string?
+	local season = Workspace:GetAttribute("Season")
+	return if typeof(season) == "string" and season ~= "" then season else nil
 end
 
 function EventService.isChampion(player: Player): boolean
@@ -471,6 +490,205 @@ local function tickZone(dt: number)
 	end
 end
 
+
+-- Livraison du Père Noël ---------------------------------------------------------------------------------
+
+local GIFT_RED = Color3.fromRGB(200, 40, 50)
+local GIFT_GREEN = Color3.fromRGB(40, 150, 80)
+
+local function giftPart(value: number): Part
+	local part = Instance.new("Part")
+	part.Name = if value > 1 then "GoldGift" else "Gift"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.Size = if value > 1 then Vector3.new(2.4, 2.4, 2.4) else Vector3.new(1.8, 1.8, 1.8)
+	part.Material = if value > 1 then Enum.Material.Foil else Enum.Material.SmoothPlastic
+	part.Color = if value > 1 then GOLD else (if rng:NextNumber() < 0.5 then GIFT_RED else GIFT_GREEN)
+	-- ruban
+	local ribbon = Instance.new("SelectionBox")
+	ribbon.Name = "Ribbon"
+	ribbon.Adornee = part
+	ribbon.LineThickness = 0.08
+	ribbon.Color3 = if value > 1 then GIFT_RED else GOLD
+	ribbon.Parent = part
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = if value > 1 then 10 else 6
+	light.Brightness = 0.8
+	light.Parent = part
+	return part
+end
+
+-- Cheminée d'une équipe, au bord de l'Arène du côté de sa base.
+local function buildChimney(parent: Instance, plot: any): Vector3
+	local origin = plot.slot.origin.Position
+	local angle = math.atan2(origin.Z, origin.X)
+	local distance = Config.Arena.radius - Events.Delivery.chimneyDistance
+	local position = Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	local model = Instance.new("Model")
+	model.Name = "Chimney_" .. plot.id
+	local function piece(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Size = size
+		p.CFrame = CFrame.new(position + offset)
+		p.Color = color
+		p.Material = material
+		p.Parent = model
+		return p
+	end
+	piece("Stack", Vector3.new(4, 6, 4), Vector3.new(0, 3, 0), Color3.fromRGB(150, 60, 50), Enum.Material.Brick)
+	piece("Snow", Vector3.new(4.6, 0.6, 4.6), Vector3.new(0, 6.3, 0), Color3.fromRGB(240, 244, 250), Enum.Material.Snow)
+	-- anneau de livraison aux couleurs de l'équipe
+	local ring = Instance.new("Part")
+	ring.Name = "DeliveryRing"
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.2, Events.Delivery.deliverRadius * 2, Events.Delivery.deliverRadius * 2)
+	ring.CFrame = CFrame.new(position + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = plot.slot.color
+	ring.Material = Enum.Material.ForceField
+	ring.Transparency = 0.3
+	ring.Parent = model
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Label"
+	gui.Size = UDim2.fromOffset(200, 40)
+	gui.StudsOffset = Vector3.new(0, 9, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 160
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = plot.slot.color
+	label.Text = "🎁 " .. teamLabel(plot)
+	label.Parent = gui
+	gui.Parent = model.PrimaryPart or model:FindFirstChild("Stack")
+	model.Parent = parent
+	return position
+end
+
+local function spawnGift(position: Vector3?, value: number?, delay: number?)
+	local giftValue = value or (if rng:NextNumber() < Events.Delivery.goldChance then Events.Delivery.goldValue else 1)
+	local ground = position or randomArenaPoint(Events.Delivery.spawnRadius)
+	if not position and ground.Magnitude < Config.Arena.captureRadius then
+		ground = Vector3.new(Config.Arena.captureRadius + 2, 0, 0)
+	end
+	local part = giftPart(giftValue)
+	part.CFrame = CFrame.new(Vector3.new(ground.X, part.Size.Y / 2 + 0.6, ground.Z)) * CFrame.Angles(0, rng:NextNumber() * math.pi, 0)
+	part.Parent = props
+	table.insert(gifts, { part = part, value = giftValue, readyAt = clock() + (delay or 0.6) })
+	if not position then
+		Net.get("Effect"):FireAllClients("crystalFall", part.CFrame.Position, part.Color)
+	end
+end
+
+local function stopCarrying(player: Player): { value: number, part: BasePart?, position: Vector3 }?
+	local gift = carriers[player]
+	if not gift then
+		return nil
+	end
+	carriers[player] = nil
+	if gift.part then
+		gift.part:Destroy()
+	end
+	player:SetAttribute("CarryingGift", 0)
+	return gift
+end
+
+local function carry(player: Player, value: number)
+	local visual: BasePart? = nil
+	local root = CombatService.rootOf(player)
+	if root and typeof(root) == "Instance" and root:IsA("BasePart") then
+		-- le cadeau flotte au-dessus de la tête du porteur (tout le monde voit qui le porte)
+		local part = giftPart(value)
+		part.Anchored = false
+		part.Size *= 0.8
+		part.CFrame = root.CFrame * CFrame.new(0, 4.2, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = props
+		visual = part
+	end
+	carriers[player] = { value = value, part = visual, position = if root then root.Position else Vector3.zero }
+	player:SetAttribute("CarryingGift", value)
+end
+
+-- Un porteur éliminé (ou qui quitte l'Arène) lâche son cadeau là où il était : n'importe qui peut le ramasser.
+local function dropGift(player: Player, position: Vector3?)
+	local gift = stopCarrying(player)
+	if gift then
+		local ground = clampToArena(position or gift.position)
+		spawnGift(Vector3.new(ground.X, 0, ground.Z), gift.value, Events.Delivery.dropDelay)
+	end
+end
+
+local function tickDelivery()
+	local time = clock()
+	if time >= nextGift and #gifts < Events.Delivery.maxActive then
+		nextGift = time + Events.Delivery.every
+		spawnGift()
+	end
+	-- ramassage
+	for index = #gifts, 1, -1 do
+		local gift = gifts[index]
+		if time < gift.readyAt then
+			continue
+		end
+		local position = gift.part.CFrame.Position
+		for player in participants do
+			if carriers[player] then
+				continue
+			end
+			local root, humanoid = CombatService.rootOf(player)
+			if root and humanoid and humanoid.Health > 0 and (root.Position - position).Magnitude <= Events.Delivery.pickupRadius then
+				gift.part:Destroy()
+				table.remove(gifts, index)
+				carry(player, gift.value)
+				notify(player, "🎁 Cadeau ramassé ! Rapporte-le dans la cheminée de ton équipe.", "success")
+				break
+			end
+		end
+	end
+	-- livraison
+	for player, gift in carriers do
+		local plot = participants[player]
+		local root, humanoid = CombatService.rootOf(player)
+		if not plot or player.Parent ~= Players or not root or not humanoid or humanoid.Health <= 0 then
+			dropGift(player, if root then root.Position else nil)
+			continue
+		end
+		gift.position = root.Position
+		local chimney = chimneys[plot]
+		if chimney then
+			local offset = root.Position - chimney
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Events.Delivery.deliverRadius then
+				stopCarrying(player)
+				scores[plot] = (scores[plot] or 0) + gift.value
+				DataService.bumpStat(player, "gifts", gift.value)
+				Net.get("Effect"):FireClient(player, "crystalPicked", chimney + Vector3.new(0, 6, 0), gift.value)
+				for member in participants do
+					if participants[member] == plot and member ~= player then
+						notify(member, "🎁 " .. player.DisplayName .. " a livré un cadeau (+" .. gift.value .. ") !", "success")
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Préparation / nettoyage de chaque événement ----------------------------------------------------------
 
 local function setupProps(event: Events.Event)
@@ -502,6 +720,18 @@ local function setupProps(event: Events.Event)
 		part.Parent = folder
 		zone.part = part
 		moveZone()
+	elseif event.id == "delivery" then
+		gifts = {}
+		carriers = {}
+		chimneys = {}
+		nextGift = 0
+		local built: { [any]: boolean } = {}
+		for _, plot in participants do
+			if not built[plot] then
+				built[plot] = true
+				chimneys[plot] = buildChimney(folder, plot)
+			end
+		end
 	end
 end
 
@@ -512,6 +742,12 @@ local function clearProps()
 	flag.model = nil
 	crystals = {}
 	zone.part = nil
+	for player in carriers do
+		stopCarrying(player)
+	end
+	gifts = {}
+	carriers = {}
+	chimneys = {}
 	if props then
 		props:Destroy()
 		props = nil
@@ -581,7 +817,7 @@ function EventService.announce(eventId: string?, delay: number?)
 	if phase ~= "idle" then
 		return false
 	end
-	current = if eventId and Events.ById[eventId] then Events.ById[eventId] else Events.pick(lastId, rng:NextNumber())
+	current = if eventId and Events.ById[eventId] then Events.ById[eventId] else Events.pick(lastId, rng:NextNumber(), EventService.seasonId())
 	local event = current :: Events.Event
 	startsAt = clock() + (delay or Events.warning)
 	endsAt = startsAt + Events.duration
@@ -616,10 +852,7 @@ local function start()
 			participants[player] = plot
 			scores[plot] = 0
 			RaidService.returnLoot(player, "événement de l'Arène")
-			local profile = DataService.getProfile(player)
-			if profile then
-				profile.Data.stats.events = (profile.Data.stats.events or 0) + 1
-			end
+			DataService.bumpStat(player, "events")
 		end
 	end
 	-- les spectateurs restés dans l'Arène en sortent avant la fermeture du dôme
@@ -669,10 +902,7 @@ local function finish()
 		table.insert(names, teamLabel(plot))
 		for _, member in plot.members do
 			champions[member.UserId] = true
-			local profile = DataService.getProfile(member)
-			if profile then
-				profile.Data.stats.eventWins = (profile.Data.stats.eventWins or 0) + 1
-			end
+			DataService.bumpStat(member, "eventWins")
 		end
 	end
 	-- récompenses
@@ -781,6 +1011,8 @@ function EventService.step(dt: number)
 			tickCrystals()
 		elseif event.id == "zone" then
 			tickZone(dt)
+		elseif event.id == "delivery" then
+			tickDelivery()
 		end
 		publishScores()
 		if time >= endsAt then
@@ -802,6 +1034,13 @@ local function onDeath(victim: Player, killer: Player?)
 		local plot = participants[killer]
 		scores[plot] = (scores[plot] or 0) + Events.Melee.pointsPerKill
 		publishScores()
+	end
+	if current.id == "delivery" and carriers[victim] then
+		local root = CombatService.rootOf(victim)
+		dropGift(victim, if root then root.Position else nil)
+		for player in participants do
+			notify(player, "🎁 " .. victim.DisplayName .. " a lâché son cadeau : vite, ramassez-le !", "info")
+		end
 	end
 	if current.id == "goldflag" and flag.carrier == victim then
 		local root = CombatService.rootOf(victim)

@@ -692,18 +692,27 @@ do
 	eq(Events.nextStart(Events.interval - 1), Events.interval, "créneau calé sur l'horloge")
 	eq(Events.nextStart(Events.interval), 2 * Events.interval, "jamais le créneau en cours")
 	check(Events.warning + Events.duration + Events.resultsTime < Events.interval, "un événement tient dans son créneau")
-	local seen = {}
-	local last = nil
+	local seen, seenSeason = {}, {}
+	local last, lastSeason = nil, nil
 	for i = 0, 99 do
 		local event = Events.pick(last, i / 100)
 		check(event.id ~= last, "jamais deux fois le même événement d'affilée")
 		seen[event.id] = true
 		last = event.id
+		local seasonal = Events.pick(lastSeason, i / 100, "noel2026")
+		seenSeason[seasonal.id] = true
+		lastSeason = seasonal.id
 	end
 	for _, event in Events.List do
-		check(seen[event.id], event.id .. " : peut être tiré")
+		if event.season then
+			check(not seen[event.id], event.id .. " : jamais hors de sa saison")
+			check(seenSeason[event.id], event.id .. " : tiré pendant sa saison")
+		else
+			check(seen[event.id] and seenSeason[event.id], event.id .. " : peut être tiré")
+		end
 		check(Events.ById[event.id] == event and event.title ~= "" and event.description ~= "", event.id .. " : complet")
 	end
+	check(Events.Delivery.spawnRadius + Events.Delivery.pickupRadius < Config.Arena.radius - Events.Delivery.chimneyDistance, "les cadeaux tombent avant les cheminées")
 	local a, b, c = {}, {}, {}
 	local winners = Events.winners({ [a] = 5, [b] = 9, [c] = 9 })
 	check(#winners == 2 and table.find(winners, b) and table.find(winners, c), "égalité : deux gagnants")
@@ -931,6 +940,212 @@ end), "thème Standard pour tous")
 check(not Themes.canUse("inconnu", function()
 	return true
 end), "thème inconnu refusé")
+
+
+-- Passe de saison --------------------------------------------------------------------------------------------
+print("Passe de saison")
+do
+	local Season = loadShared("Season")
+	local current = Season.Current
+	eq(#Season.Free, current.tiers, "une récompense gratuite par palier")
+	eq(#Season.Premium, current.tiers, "une récompense premium par palier")
+	local function name(id)
+		return id
+	end
+	for _, track in { "free", "premium" } do
+		for tier = 1, current.tiers do
+			local reward = Season.rewardAt(track, tier) :: any
+			check(reward ~= nil and Season.describe(reward, name, name) ~= "", track .. " " .. tier .. " : récompense décrite")
+			if reward.pack then
+				check(Research.PackById[reward.pack] ~= nil and table.find(Research.Packs, Research.PackById[reward.pack]) ~= nil, track .. " " .. tier .. " : paquet de la Boutique")
+			end
+			if reward.cosmetic then
+				check(Season.Cosmetics[reward.cosmetic] ~= nil, track .. " " .. tier .. " : objet de saison connu")
+			end
+			if reward.scientist then
+				check(Research.ScientistById[reward.scientist] ~= nil, track .. " " .. tier .. " : scientifique connu")
+			end
+		end
+	end
+	-- piste gratuite : de toutes petites surprises, puis le skin « Atelier du Père Noël » au dernier palier
+	local lastFree = Season.Free[current.tiers]
+	eq(lastFree.cosmetic, "workshopTheme", "dernier palier gratuit : skin Atelier du Père Noël")
+	local workshop = Themes.ById.workshop
+	check(workshop ~= nil and workshop.cosmetic == "workshopTheme" and workshop.decor == "workshop" and workshop.passKey == nil, "thème atelier : objet de saison avec décor, jamais en vente")
+	for tier = 1, current.tiers - 1 do
+		local reward = Season.Free[tier] :: any
+		check(reward.scientist == nil and (reward.pack == nil or reward.pack == "lab"), "gratuit " .. tier .. " : petite surprise (pas de gros paquet ni de scientifique)")
+		check((reward.minutes or 0) <= 10 and (reward.boost or 0) <= 10 * 60, "gratuit " .. tier .. " : petite surprise (crédits et Surcharge modestes)")
+		check(reward.cosmetic == nil or Season.Cosmetics[reward.cosmetic].kind == "title", "gratuit " .. tier .. " : le seul gros objet gratuit est au dernier palier")
+	end
+	-- chaque objet de saison est gagnable, et le thème existe
+	local reachable = {}
+	for _, list in { Season.Free, Season.Premium } do
+		for _, reward in list do
+			if reward.cosmetic then
+				reachable[reward.cosmetic] = true
+			end
+		end
+	end
+	for id, cosmetic in Season.Cosmetics do
+		check(reachable[id], id .. " : gagnable dans le passe")
+		check(cosmetic.kind == "theme" or table.find(Season.Slots, cosmetic.kind) ~= nil, id .. " : emplacement connu")
+		if cosmetic.kind == "theme" then
+			local theme = Themes.ById[cosmetic.theme]
+			check(theme ~= nil and theme.cosmetic == id, id .. " : thème de base correspondant")
+		end
+		if cosmetic.kind == "title" then
+			check(cosmetic.text ~= nil and cosmetic.color ~= nil, id .. " : texte et couleur du titre")
+		end
+	end
+	-- scientifiques exclusifs : hors Boutique, pas plus rapides qu'un Légendaire du Prix Nobel
+	local nobelLegendary = 0
+	for _, kind in Research.PackById.nobel.scientists do
+		if kind.rarity == "legendary" then
+			nobelLegendary = kind.speed
+		end
+	end
+	eq(#Research.Scientists, 25, "toujours 25 scientifiques dans les paquets de la Boutique")
+	for _, kind in Research.SeasonScientists do
+		check(Research.ScientistById[kind.id] == kind, kind.id .. " : enregistré")
+		check(not table.find(Research.Packs, Research.PackById[kind.pack]), kind.id .. " : jamais dans un paquet de la Boutique")
+		check(kind.speed <= nobelLegendary, kind.id .. " : pas plus rapide qu'un Légendaire du Prix Nobel")
+		for _, pack in Research.Packs do
+			check(not table.find(pack.scientists, kind), kind.id .. " : absent du " .. pack.name)
+		end
+	end
+	-- paliers
+	eq(select(1, Season.tierOf(0)), 0, "palier 0 au départ")
+	eq(select(1, Season.tierOf(current.starsPerTier - 1)), 0, "palier pas encore atteint")
+	eq(select(1, Season.tierOf(current.starsPerTier)), 1, "palier 1")
+	eq(select(1, Season.tierOf(Season.maxStars() + 999)), current.tiers, "palier maximum")
+	local data = Season.newData()
+	local reached = Season.addStars(data, current.starsPerTier * 2 + 10)
+	eq(#reached, 2, "deux paliers atteints d'un coup")
+	eq(data.stars, current.starsPerTier * 2 + 10, "étoiles ajoutées")
+	Season.addStars(data, Season.maxStars() * 3)
+	eq(data.stars, Season.maxStars(), "étoiles plafonnées au dernier palier")
+	data.stars = current.starsPerTier * 3
+	eq(#Season.claimable(data), 3, "sans premium : seulement les récompenses gratuites")
+	data.premium = true
+	eq(#Season.claimable(data), 6, "avec premium : gratuites + premium")
+	Season.markClaimed(data, "free", 1)
+	Season.markClaimed(data, "premium", 2)
+	eq(#Season.claimable(data), 4, "récompenses déjà récupérées exclues")
+	check(Season.isClaimed(data, "free", 1) and not Season.isClaimed(data, "premium", 1), "suivi des récompenses récupérées")
+	-- défis
+	local picked = Season.pickQuests(Season.DailyQuests, 3, 20800, 42)
+	eq(#picked, 3, "3 défis tirés")
+	check(picked[1] ~= picked[2] and picked[2] ~= picked[3] and picked[1] ~= picked[3], "défis tous différents")
+	local again = Season.pickQuests(Season.DailyQuests, 3, 20800, 42)
+	check(again[1] == picked[1] and again[3] == picked[3], "même joueur, même jour : mêmes défis")
+	local variety = {}
+	for day = 20788, 20830 do
+		for _, id in Season.pickQuests(Season.DailyQuests, 3, day, 42) do
+			variety[id] = true
+		end
+	end
+	for _, quest in Season.DailyQuests do
+		check(variety[quest.id], quest.id .. " : tiré au moins une fois pendant la saison")
+	end
+	local differs = false
+	for user = 1, 10 do
+		local other = Season.pickQuests(Season.DailyQuests, 3, 20800, user)
+		differs = differs or other[1] ~= picked[1] or other[2] ~= picked[2]
+	end
+	check(differs, "les défis changent d'un joueur à l'autre")
+	local questData = Season.newData()
+	local monday = 20801 * 86400 -- lundi 14 décembre 2026
+	Season.refreshQuests(questData, monday + 100, 42)
+	eq(questData.daily.period, 20801, "défis du jour")
+	local week = questData.weekly.period
+	check(Season.weekIndex(monday - 1) ~= week, "nouvelle semaine le lundi")
+	eq(Season.weekIndex(monday + 6 * 86400 + 86399), week, "même semaine jusqu'au dimanche soir")
+	local dailyQuest = Season.QuestById[questData.daily.ids[1]]
+	local completed = Season.progress(questData, dailyQuest.stat, dailyQuest.target + 50)
+	check(#completed >= 1 and table.find(completed, dailyQuest) ~= nil, "défi terminé")
+	eq(questData.daily.progress[dailyQuest.id], dailyQuest.target, "progression plafonnée à l'objectif")
+	local twice = Season.progress(questData, dailyQuest.stat, 5)
+	check(not table.find(twice, dailyQuest), "un défi terminé ne se termine qu'une fois")
+	Season.refreshQuests(questData, monday + 86400 + 5, 42)
+	eq(questData.daily.period, 20802, "nouveaux défis le lendemain")
+	eq(next(questData.daily.done), nil, "défis du jour remis à zéro")
+	eq(Season.questText(Season.DailyQuests[1]), string.format("Achète %d constructions ou décorations", Season.DailyQuests[1].target), "texte du défi")
+	-- dates
+	check(Season.isActive(current.startsAt) and not Season.isActive(current.startsAt - 1), "début de la saison")
+	check(not Season.isActive(current.endsAt) and Season.isActive(current.endsAt - 1), "fin de la saison")
+	check(Season.canClaim(current.endsAt + 3600) and not Season.canClaim(current.endsAt + current.claimGrace), "récompenses récupérables une semaine après")
+	eq(Season.calendarDay((Season.Calendar.startDay - 1) * 86400 + 5), nil, "23 décembre : pas de calendrier")
+	eq(Season.calendarDay(Season.Calendar.startDay * 86400), 1, "24 décembre : jour 1")
+	eq(Season.calendarDay((Season.Calendar.startDay + 11) * 86400 + 86399), 12, "4 janvier : jour 12")
+	eq(Season.calendarDay((Season.Calendar.startDay + 12) * 86400), nil, "5 janvier : calendrier terminé")
+	check(Season.Calendar.startDay * 86400 >= current.startsAt and (Season.Calendar.startDay + #Season.Calendar.rewards) * 86400 <= current.endsAt, "calendrier pendant la saison")
+	eq(Season.dayIndex(current.startsAt), 20788, "la saison commence le 1er décembre 2026")
+	-- équilibre : finissable en jouant normalement, mais pas en un jour
+	local days = (current.endsAt - current.startsAt) / 86400
+	local averageDaily = 0
+	for _, quest in Season.DailyQuests do
+		averageDaily += quest.stars / #Season.DailyQuests
+	end
+	local averageWeekly = 0
+	for _, quest in Season.WeeklyQuests do
+		averageWeekly += quest.stars / #Season.WeeklyQuests
+	end
+	-- joueur régulier : 30 min par jour, 2 défis du jour sur 3, 2 défis de la semaine sur 3
+	local regular = 30 * current.starsPerMinute + 2 * averageDaily + 2 * averageWeekly / 7
+	local finishDays = Season.maxStars() / regular
+	check(finishDays <= days - 5, string.format("passe terminé en %.0f jours par un joueur régulier (saison de %d jours)", finishDays, days))
+	check(finishDays >= 14, string.format("passe pas trop rapide : %.0f jours", finishDays))
+	-- joueur acharné : 3 h par jour et tous les défis, pendant une semaine
+	local maxWeek = 7 * (180 * current.starsPerMinute + 3 * 80) + 3 * 450
+	check(maxWeek < Season.maxStars(), "impossible de finir le passe en une semaine sans acheter de paliers")
+	print(string.format("  Passe de saison : %d paliers, fini en ~%.0f jours (30 min/jour), saison de %d jours", current.tiers, finishDays, days))
+	-- sauvegarde
+	local fresh = Season.sanitize(nil)
+	eq(fresh.id, current.id, "nouvelle saison")
+	local old = Season.sanitize({ id = "ancienne", stars = 5000, premium = true })
+	check(old.stars == 0 and not old.premium, "une autre saison repart de zéro")
+	local messy = Season.sanitize({
+		id = current.id,
+		stars = 1e12,
+		premium = "oui",
+		claimedFree = { ["1"] = true, ["99"] = true, ["abc"] = true, ["2"] = false },
+		daily = { period = 3, ids = { "d_build", "inconnu", "d_build", "w_raid" }, progress = { d_build = 999, d_meteor = "x" } },
+		calendar = { ["1"] = true, ["13"] = true },
+		playSeconds = -5,
+	})
+	eq(messy.stars, Season.maxStars(), "étoiles plafonnées au chargement")
+	eq(messy.premium, false, "premium invalide refusé")
+	check(messy.claimedFree["1"] and not messy.claimedFree["99"] and not messy.claimedFree["abc"] and not messy.claimedFree["2"], "paliers récupérés nettoyés")
+	eq(#messy.daily.ids, 1, "défis inconnus ou en double retirés")
+	eq(messy.daily.progress.d_build, Season.QuestById.d_build.target, "progression plafonnée au chargement")
+	check(messy.calendar["1"] and not messy.calendar["13"], "jours du calendrier nettoyés")
+	eq(messy.playSeconds, 0, "temps de jeu négatif corrigé")
+	local wardrobe = Season.sanitizeWardrobe({
+		owned = { snowTrail = true, inconnu = true, titleElf = true },
+		equipped = { trail = "snowTrail", title = "titleExplorer", armorSkin = "snowTrail" },
+	})
+	check(wardrobe.owned.snowTrail and not wardrobe.owned.inconnu, "objets inconnus retirés")
+	eq(wardrobe.equipped.trail, "snowTrail", "objet porté conservé")
+	eq(wardrobe.equipped.title, nil, "on ne porte pas un objet qu'on n'a pas")
+	eq(wardrobe.equipped.armorSkin, nil, "un objet ne va que dans son emplacement")
+	check(Season.needsBase({ minutes = 5 }) and not Season.needsBase({ cosmetic = "snowTrail" }) and not Season.needsBase({ stars = 10 }), "récompenses qui demandent une base")
+	-- produits Robux
+	for _, key in { "SeasonPass", "SeasonGift", "SeasonTiers" } do
+		local product = Monetization.productByKey(key)
+		check(product ~= nil and product.suggestedPrice > 0, key .. " : produit du passe de saison")
+	end
+	eq((Monetization.productByKey("SeasonPass") :: any).suggestedPrice, 249, "passe premium à 249 R$")
+	-- thème de Noël : seulement avec l'objet de saison
+	check(not Themes.canUse("xmas", function()
+		return true
+	end), "thème de Noël : pas avec un game pass")
+	check(Themes.canUse("xmas", function()
+		return false
+	end, function(id)
+		return id == "xmasTheme"
+	end), "thème de Noël avec l'objet de saison")
+end
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

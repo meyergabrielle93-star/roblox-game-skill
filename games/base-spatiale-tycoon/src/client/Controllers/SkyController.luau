@@ -4,7 +4,9 @@
 
 	  - vaisseaux qui tournent autour de la carte à différentes hauteurs ;
 	  - vaisseaux qui traversent le ciel en ligne droite, puis reviennent d'ailleurs ;
-	  - étoiles filantes régulières, et de temps en temps une pluie d'étoiles filantes.
+	  - étoiles filantes régulières, et de temps en temps une pluie d'étoiles filantes ;
+	  - pendant la saison de Noël (attribut Season de Workspace) : le traîneau du Père Noël tiré par
+	    des rennes-robots fait le tour du ciel, et de la neige tombe autour de la caméra.
 
 	Toutes les pièces sont intangibles et ignorées par les tirs (CanQuery = false).
 ]]
@@ -48,7 +50,15 @@ type Orbit = { model: Model, radius: number, height: number, speed: number, angl
 type Crosser = { model: Model, position: Vector3, direction: Vector3, height: number }
 type Star = { part: BasePart, position: Vector3, velocity: Vector3, age: number }
 
+-- Saison de Noël
+local SLEIGH = { radius = 240, height = 110, speed = 0.07 }
+local SNOW_HEIGHT = 45
+
 local folder: Folder
+local sleigh: Model? = nil
+local sleighAngle = 0
+local snowPart: BasePart? = nil
+local christmas = false
 local orbits: { Orbit } = {}
 local crossers: { Crosser } = {}
 local stars: { Star } = {}
@@ -106,9 +116,121 @@ function SkyController.spawnShootingStar()
 	table.insert(stars, { part = star, position = start, velocity = velocity, age = 0 })
 end
 
+-- Traîneau du Père Noël et ses rennes-robots (pièces sans collision, ignorées par les tirs).
+local function buildSleigh(): Model
+	local model = Instance.new("Model")
+	model.Name = "SantaSleigh"
+	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = size
+		p.CFrame = offset
+		p.Color = color
+		p.Material = material
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = model
+		return p
+	end
+	local red = Color3.fromRGB(190, 32, 42)
+	local gold = Color3.fromRGB(225, 180, 70)
+	local body = piece("Body", Vector3.new(6, 3, 10), CFrame.new(), red, Enum.Material.Metal)
+	piece("Back", Vector3.new(6, 3, 1.2), CFrame.new(0, 2.5, 4.4), red, Enum.Material.Metal)
+	piece("Sack", Vector3.new(4, 4, 4), CFrame.new(0, 3, 2.2), Color3.fromRGB(120, 80, 50), Enum.Material.Fabric, Enum.PartType.Ball)
+	for _, x in { -2.6, 2.6 } do
+		piece("Runner", Vector3.new(0.4, 0.4, 12), CFrame.new(x, -2.2, -0.5), gold, Enum.Material.Metal)
+		piece("RunnerCurl", Vector3.new(0.4, 2, 0.4), CFrame.new(x, -1.3, -6.5), gold, Enum.Material.Metal)
+	end
+	-- Père Noël (silhouette) : corps rouge, barbe blanche, bonnet
+	piece("Santa", Vector3.new(2.6, 3, 2.2), CFrame.new(0, 2.6, -1), red, Enum.Material.Fabric)
+	piece("Beard", Vector3.new(2.2, 1.4, 0.6), CFrame.new(0, 3.6, -2.2), Color3.fromRGB(245, 245, 250), Enum.Material.Fabric)
+	piece("Head", Vector3.new(1.8, 1.8, 1.8), CFrame.new(0, 4.6, -1), Color3.fromRGB(240, 200, 170), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	piece("Hat", Vector3.new(1.9, 1.2, 1.9), CFrame.new(0, 5.6, -1), red, Enum.Material.Fabric)
+	piece("Pompom", Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, 6.4, -1), Color3.fromRGB(245, 245, 250), Enum.Material.Fabric, Enum.PartType.Ball)
+	-- rennes-robots, deux par deux devant le traîneau
+	for row = 1, 2 do
+		for _, x in { -1.8, 1.8 } do
+			local z = -10 - (row - 1) * 7
+			piece("Reindeer", Vector3.new(1.6, 2, 4), CFrame.new(x, 0.5, z), Color3.fromRGB(150, 155, 170), Enum.Material.Metal)
+			piece("ReindeerHead", Vector3.new(1.2, 1.2, 1.6), CFrame.new(x, 2, z - 2.2), Color3.fromRGB(150, 155, 170), Enum.Material.Metal)
+			piece("Antler", Vector3.new(1.6, 1.4, 0.2), CFrame.new(x, 3.2, z - 2), gold, Enum.Material.Metal)
+			piece("Nose", Vector3.new(0.5, 0.5, 0.5), CFrame.new(x, 2, z - 3.1), if row == 2 then Color3.fromRGB(255, 50, 50) else Color3.fromRGB(80, 220, 255), Enum.Material.Neon, Enum.PartType.Ball)
+		end
+	end
+	model.PrimaryPart = body
+	return model
+end
+
+local function buildSnow(): Part
+	local part = Instance.new("Part")
+	part.Name = "SnowEmitter"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.new(140, 1, 140)
+	local snow = Instance.new("ParticleEmitter")
+	snow.Name = "Snow"
+	snow.Rate = 90
+	snow.Lifetime = NumberRange.new(5, 7)
+	snow.Speed = NumberRange.new(6, 9)
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.SpreadAngle = Vector2.new(15, 15)
+	snow.Acceleration = Vector3.new(1.5, 0, 0.8) -- léger vent
+	snow.Size = NumberSequence.new(0.22)
+	snow.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+	snow.LightEmission = 0.3
+	snow.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.85, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	snow.Parent = part
+	return part
+end
+
+-- Active ou retire l'ambiance de Noël (traîneau, neige).
+function SkyController.setChristmas(active: boolean)
+	christmas = active
+	if active then
+		sleigh = sleigh or buildSleigh()
+		snowPart = snowPart or buildSnow()
+		;(sleigh :: Model).Parent = folder
+		;(snowPart :: BasePart).Parent = folder
+	else
+		if sleigh then
+			sleigh.Parent = nil
+		end
+		if snowPart then
+			snowPart.Parent = nil
+		end
+	end
+end
+
+function SkyController.isChristmas(): boolean
+	return christmas
+end
+
 -- Avance toutes les animations de `dt` secondes (exposé pour les tests).
 function SkyController.step(dt: number)
 	clock += dt
+
+	if christmas and sleigh then
+		sleighAngle += SLEIGH.speed * dt
+		local a = sleighAngle
+		local position = Vector3.new(math.cos(a) * SLEIGH.radius, SLEIGH.height + math.sin(clock * 1.3) * 4, math.sin(a) * SLEIGH.radius)
+		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+		-- les rennes sont devant (-Z) : le traîneau regarde dans le sens du déplacement
+		sleigh:PivotTo(CFrame.lookAt(position, position + tangent) * CFrame.Angles(0, 0, math.rad(-8)))
+		local camera = Workspace.CurrentCamera
+		if snowPart and camera then
+			local eye = camera.CFrame.Position
+			snowPart.CFrame = CFrame.new(eye.X, eye.Y + SNOW_HEIGHT, eye.Z)
+		end
+	end
 
 	for _, orbit in orbits do
 		orbit.angle += orbit.speed * dt
@@ -196,6 +318,13 @@ function SkyController.init()
 		crosser.position += crosser.direction * (index - 1) * 600
 		table.insert(crossers, crosser)
 	end
+
+	local function updateSeason()
+		local season = Workspace:GetAttribute("Season")
+		SkyController.setChristmas(typeof(season) == "string" and season ~= "")
+	end
+	Workspace:GetAttributeChangedSignal("Season"):Connect(updateSeason)
+	updateSeason()
 
 	RunService.Heartbeat:Connect(function(dt)
 		SkyController.step(dt)

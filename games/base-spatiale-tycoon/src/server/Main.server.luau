@@ -35,6 +35,7 @@ local GearService = require(Services.GearService)
 local TitleService = require(Services.TitleService)
 local RewardService = require(Services.RewardService)
 local EventService = require(Services.EventService)
+local SeasonService = require(Services.SeasonService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -62,6 +63,7 @@ MonetizationService.init({
 	BaseService = BaseService,
 	PlayerService = PlayerService,
 	ResearchService = ResearchService,
+	SeasonService = SeasonService,
 	notify = notify,
 })
 LeaderboardService.init()
@@ -99,7 +101,19 @@ EventService.init({
 	notify = notify,
 	arena = WorldBuilder.arena,
 })
-TitleService.addProvider(RewardService.titleOf) -- après les champions (priorité plus basse)
+SeasonService.init({
+	PlotService = PlotService,
+	BaseService = BaseService,
+	ResearchService = ResearchService,
+	GearService = GearService,
+	PlayerService = PlayerService,
+	ThemeService = ThemeService,
+	TitleService = TitleService,
+	notify = notify,
+})
+-- titres : champions de l'Arène, puis titre de saison porté, puis titres de parrainage
+TitleService.addProvider(SeasonService.titleOf)
+TitleService.addProvider(RewardService.titleOf)
 
 local function onPlayerAdded(player: Player)
 	PlayerService.hookCharacter(player)
@@ -112,6 +126,7 @@ local function onPlayerAdded(player: Player)
 	PlayerService.setupPlayer(player, profile)
 	MonetizationService.loadPasses(player)
 	RewardService.setupPlayer(player, profile)
+	SeasonService.setupPlayer(player, profile)
 	notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
 end
 

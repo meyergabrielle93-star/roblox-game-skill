@@ -45,6 +45,17 @@ local stubSignal = (newSignal())
 -- Proxy autour des vraies instances : écritures validées, événements simulés ---------------------
 local proxies = setmetatable({}, { __mode = "k" })
 local unwrap
+-- Pivot d'un modèle : WorldPivot, ou sa PrimaryPart quand le pivot n'a jamais été posé (comme Roblox).
+local function modelPivot(model: any): any
+	local ok, pivot = pcall(function()
+		return model.WorldPivot
+	end)
+	if ok and pivot then
+		return pivot
+	end
+	return if model.PrimaryPart then model.PrimaryPart.CFrame else roblox.CFrame.new()
+end
+
 local wrap
 
 function unwrap(value: any): any
@@ -72,7 +83,7 @@ function wrap(real: any): any
 			elseif key == "GetPivot" then
 				-- méthodes de pivot (absentes de Lune) : émulées comme dans Roblox
 				return function()
-					return if real:IsA("Model") then real.WorldPivot else real.CFrame
+					return if real:IsA("Model") then modelPivot(real) else real.CFrame
 				end
 			elseif key == "PivotTo" then
 				return function(_, cf)
@@ -80,7 +91,7 @@ function wrap(real: any): any
 						real.CFrame = cf
 						return
 					end
-					local pivot = real.WorldPivot
+					local pivot = modelPivot(real)
 					for _, d in real:GetDescendants() do
 						if d:IsA("BasePart") then
 							d.CFrame = cf * pivot:ToObjectSpace(d.CFrame)
@@ -359,6 +370,42 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		assert(slots[2].model:GetAttribute("Theme") == theme.id, "thème non appliqué : " .. theme.id)
 		assert(slots[2].model.PrimaryPart.Material == roblox.Enum.Material[theme.floorMaterial], "sol du thème " .. theme.id)
 	end
+	-- skin « Atelier du Père Noël » : décor posé sur la base, retiré au changement de thème
+	themed.base.theme = "workshop"
+	ThemeService.apply(themed)
+	local workshopDecor = slots[2].model:FindFirstChild("ThemeDecor")
+	assert(workshopDecor, "décor de l'atelier absent")
+	local posts, pillars = 0, 0
+	for _, d in slots[2].model:GetDescendants() do
+		if d:IsA("BasePart") and not d:IsDescendantOf(workshopDecor) then
+			if d.Name == "FencePost" then
+				posts += 1
+			elseif d.Name == "GatePillar" then
+				pillars += 1
+			end
+		end
+	end
+	local counts = {}
+	local plotFloor = slots[2].model.PrimaryPart
+	local plotSize = serverLoad("shared/Config").PlotSize
+	for _, d in workshopDecor:GetDescendants() do
+		if d:IsA("BasePart") then
+			counts[d.Name] = (counts[d.Name] or 0) + 1
+			assert(not d.CanCollide and not d.CanQuery and not d.CanTouch, "décor de l'atelier sans collision ni tirs")
+			local localPosition = plotFloor.CFrame:PointToObjectSpace(d.CFrame.Position)
+			assert(math.abs(localPosition.X) <= plotSize.x / 2 + 2 and math.abs(localPosition.Z) <= plotSize.z / 2 + 2, "décor de l'atelier hors de la base : " .. d.Name)
+		end
+	end
+	assert(pillars == 2, "deux piliers de portail nommés")
+	assert(counts.CandyCane == posts + pillars, "un sucre d'orge par poteau et pilier")
+	assert(counts.Bow == 2 and (counts.Wreath or 0) >= 20, "couronnes sur les piliers du portail")
+	assert(counts.Gift == 8 and (counts.Bulb or 0) > 20 and (counts.Garland or 0) > 0, "cadeaux et guirlandes")
+	local decorParts = #workshopDecor:GetDescendants()
+	assert(decorParts < 1200, "décor de l'atelier trop lourd : " .. decorParts .. " pièces")
+	print(string.format("      atelier du Père Noël : %d pièces de décor", decorParts))
+	themed.base.theme = "gold"
+	ThemeService.apply(themed)
+	assert(slots[2].model:FindFirstChild("ThemeDecor") == nil, "décor de l'atelier retiré avec le thème")
 	themed.base = nil
 	ThemeService.apply(themed)
 	assert(slots[2].model.PrimaryPart.Material == roblox.Enum.Material.DiamondPlate, "terrain libre : thème Standard")
@@ -619,10 +666,11 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Jetpack").init()
 	clientLoad("client/Controllers/RewardsPanel").init()
 	clientLoad("client/Controllers/EventBanner").init()
+	clientLoad("client/Controllers/SeasonPanel").init()
 end)
 
 local function openAll(label: string)
-	for _, name in { "Team", "Combat", "Research", "Recruit", "Shop", "Rebirth", "Settings", "Report" } do
+	for _, name in { "Season", "Team", "Combat", "Research", "Recruit", "Shop", "Rebirth", "Settings", "Report" } do
 		step(label .. " : fenêtre " .. name, function()
 			Hud.open(name)
 		end)
@@ -1051,6 +1099,183 @@ step("récompenses, événements et titres", function()
 	assert(count == 1, "un seul titre à la fois")
 end)
 
+step("passe de saison et ambiance de Noël", function()
+	local Season = clientLoad("shared/Season")
+	local SeasonPanel = clientLoad("client/Controllers/SeasonPanel")
+	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
+	local menuButton = gui:FindFirstChild("Menu"):FindFirstChild("Season")
+	assert(menuButton and menuButton:FindFirstChild("Badge"), "bouton Saison avec pastille")
+	local modal = gui:FindFirstChild("Season")
+	assert(modal, "fenêtre Saison absente")
+	local content = modal:FindFirstChild("Content")
+	for tier = 1, Season.Current.tiers do
+		local row = content:FindFirstChild("Tier" .. tier)
+		assert(row and row:FindFirstChild("Free") and row:FindFirstChild("Premium"), "palier " .. tier .. " affiché")
+	end
+	for index = 1, Season.QuestsPerDay do
+		assert(content:FindFirstChild("daily" .. index), "défi du jour " .. index)
+	end
+	for index = 1, Season.QuestsPerWeek do
+		assert(content:FindFirstChild("weekly" .. index), "défi de la semaine " .. index)
+	end
+	local calendarCards = 0
+	for _, child in content:FindFirstChild("Calendar"):GetChildren() do
+		if string.match(child.Name, "^Day%d+$") then
+			calendarCards += 1
+		end
+	end
+	assert(calendarCards == #Season.Calendar.rewards, "12 jours dans le calendrier de Noël")
+	-- état du joueur : 3 paliers, palier 1 gratuit récupéré, un défi terminé, traînée de flocons portée
+	attributes.SeasonStars = Season.Current.starsPerTier * 3 + 10
+	attributes.SeasonPremium = false
+	attributes.SeasonClaimed = "f1"
+	attributes.SeasonCalendar = ""
+	attributes.SeasonQuests = serde.encode("json", {
+		daily = {
+			{ id = "d_build", text = "Achète 5 constructions ou décorations", progress = 5, target = 5, stars = 60, done = true },
+			{ id = "d_meteor", text = "Récolte 3 météorites", progress = 1, target = 3, stars = 60, done = false },
+			{ id = "d_kill", text = "Élimine 3 adversaires", progress = 0, target = 3, stars = 70, done = false },
+		},
+		weekly = {
+			{ id = "w_raid", text = "Pille 5 bases ennemies", progress = 2, target = 5, stars = 400, done = false },
+		},
+	})
+	attributes.Cosmetic_snowTrail = true
+	attributes.Equip_trail = "snowTrail"
+	SeasonPanel.refresh()
+	local claim = content:FindFirstChild("ClaimAll")
+	assert(string.find(claim.Text, "(2)", 1, true), "deux récompenses gratuites à récupérer (" .. claim.Text .. ")")
+	assert(SeasonPanel.hasClaimable(), "pastille : récompense disponible")
+	local tier1 = content:FindFirstChild("Tier1")
+	assert(string.sub(tier1:FindFirstChild("Free").Text, 1, 3) == "✓", "palier 1 gratuit coché")
+	assert(string.find(tier1:FindFirstChild("Premium").Text, "🔒", 1, true), "premium verrouillé sans le passe")
+	assert(string.find(content:FindFirstChild("Tier2"):FindFirstChild("Free").Text, "🎁", 1, true), "palier 2 à récupérer")
+	assert(content:FindFirstChild("daily1"):FindFirstChild("Status").Text == "+60 ⭐ ✓", "défi terminé affiché")
+	assert(string.find(content:FindFirstChild("daily2"):FindFirstChild("Status").Text, "1 / 3", 1, true), "progression d'un défi")
+	assert(content:FindFirstChild("weekly1").Visible and not content:FindFirstChild("weekly2").Visible, "défis de la semaine affichés selon les données")
+	local trailRow = content:FindFirstChild("Wardrobe_snowTrail")
+	assert(trailRow.Visible and trailRow:FindFirstChild("Toggle").Text == "Retirer", "traînée de flocons portée")
+	assert(not content:FindFirstChild("Wardrobe_santaArmor").Visible, "objet pas encore obtenu caché")
+	attributes.SeasonPremium = true
+	SeasonPanel.refresh()
+	assert(string.find(claim.Text, "(5)", 1, true), "avec premium : 2 gratuites + 3 premium (" .. claim.Text .. ")")
+	attributes.SeasonClaimed = "f1,f2,f3,p1,p2,p3"
+	SeasonPanel.refresh()
+	assert(string.find(claim.Text, "Rien", 1, true) and claim:GetAttribute("Enabled") == false, "plus rien à récupérer")
+	assert(SeasonPanel.describe(Season.Premium[30]) ~= "" and string.find(SeasonPanel.describe(Season.Premium[30]), "Père Noël Quantique", 1, true), "récompense finale décrite")
+	Hud.open("Season")
+
+	-- skins de saison sur un vrai personnage (R15 et R6)
+	local Gear = serverLoad("shared/Gear")
+	local GearModels = serverLoad("server/Services/GearModels")
+	for _, torsoName in { "UpperTorso", "Torso" } do
+		local model = RealInstance.new("Model")
+		local torso = RealInstance.new("Part")
+		torso.Name = torsoName
+		torso.Size = roblox.Vector3.new(2, 1.8, 1)
+		torso.Parent = model
+		local armor = GearModels.armor(model, Gear.Armors[2], "santaArmor")
+		assert(armor and armor:GetAttribute("Skin") == "santaArmor", "armure du Père Noël construite")
+		assert(armor:FindFirstChild("Collar") and armor:FindFirstChild("Buckle"), "col et ceinture du Père Noël")
+		assert(armor:FindFirstChild("Chest").Material == roblox.Enum.Material.Fabric, "armure en tissu rouge")
+		local pack = GearModels.jetpack(model, "sleighJetpack")
+		assert(pack and pack:GetAttribute("Skin") == "sleighJetpack", "jet pack traîneau construit")
+		local bells, flames = 0, 0
+		for _, child in pack:GetDescendants() do
+			if child.Name == "Bell" then
+				bells += 1
+			elseif child:IsA("ParticleEmitter") then
+				flames += 1
+			end
+			if child:IsA("BasePart") then
+				assert(not child.CanCollide and child.Massless and not child.CanQuery, "pièce du traîneau sans collision")
+			end
+		end
+		assert(bells == 2 and flames == 2, "clochettes et tuyères du traîneau")
+		for _, child in armor:GetDescendants() do
+			if child:IsA("BasePart") then
+				assert(not child.CanCollide and child.Massless and not child.CanQuery, "pièce d'armure de saison sans collision")
+			end
+		end
+	end
+	-- traînée de flocons
+	local CosmeticService = serverLoad("server/Services/CosmeticService")
+	local character = RealInstance.new("Model")
+	local root = RealInstance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Parent = character
+	local cosmetic = { Cosmetic_Trail = true, Equip_trail = "snowTrail" }
+	local fake = { Character = character, GetAttribute = function(_, key) return cosmetic[key] end }
+	CosmeticService.apply(fake :: any)
+	assert(root:FindFirstChild("CosmicTrail"):GetAttribute("Style") == "snow", "traînée de flocons")
+	assert(root:FindFirstChild("CosmicTrailBottom"):FindFirstChild("SnowFlakes"), "flocons derrière le joueur")
+	cosmetic.Equip_trail = ""
+	CosmeticService.apply(fake :: any)
+	assert(root:FindFirstChild("CosmicTrail"):GetAttribute("Style") == "cosmic", "retour à la traînée cosmique")
+	local trails = 0
+	for _, child in root:GetChildren() do
+		if child:IsA("Trail") then
+			trails += 1
+		end
+	end
+	assert(trails == 1, "une seule traînée à la fois")
+
+	-- décor de Noël sur la vraie carte
+	local SeasonDecor = serverLoad("server/Services/SeasonDecor")
+	local Config = serverLoad("shared/Config")
+	local world = Workspace:FindFirstChild("World")
+	local decor = SeasonDecor.build(world)
+	assert(SeasonDecor.build(world) == decor, "décor posé une seule fois")
+	local tree = decor:FindFirstChild("HoloTree")
+	assert(tree and tree:FindFirstChild("Star"), "sapin hologramme avec son étoile")
+	local hx, hz = Config.hubCenter()
+	local treePosition = SeasonDecor.treePosition()
+	local fromHub = roblox.Vector3.new(treePosition.X - hx, 0, treePosition.Z - hz).Magnitude
+	assert(fromHub < Config.HubRadius - 10 and fromHub > 12, "sapin dans la station, loin du point d'apparition")
+	for _, part in tree:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "Pedestal" then
+			assert(not part.CanCollide and not part.CanQuery, "le sapin hologramme ne bloque ni les joueurs ni les tirs")
+		end
+	end
+	local rocks, caps = 0, #decor:FindFirstChild("SnowCaps"):GetChildren()
+	for _, part in world:GetDescendants() do
+		if part:IsA("BasePart") and (part.Name == "Rock" or part.Name == "SpireTop") then
+			rocks += 1
+		end
+	end
+	assert(rocks > 0 and caps == rocks, "neige sur chaque rocher (" .. caps .. "/" .. rocks .. ")")
+	SeasonDecor.remove(world)
+	assert(world:FindFirstChild("SeasonDecor") == nil, "décor de Noël retiré")
+
+	-- traîneau du Père Noël et neige dans le ciel
+	local Sky = clientLoad("client/Controllers/SkyController")
+	local folder = Workspace:FindFirstChild("SkyAnimations")
+	Sky.setChristmas(true)
+	local sleigh = folder:FindFirstChild("SantaSleigh")
+	assert(sleigh and folder:FindFirstChild("SnowEmitter"), "traîneau et neige pendant la saison")
+	local reindeer = 0
+	for _, part in sleigh:GetDescendants() do
+		if part:IsA("BasePart") then
+			assert(not part.CanCollide and not part.CanQuery, "traîneau intangible")
+			if part.Name == "Reindeer" then
+				reindeer += 1
+			end
+		end
+	end
+	assert(reindeer == 4, "quatre rennes-robots")
+	local body = sleigh.PrimaryPart
+	local before = body.CFrame.Position
+	for _ = 1, 100 do
+		Sky.step(0.1)
+	end
+	local after = body.CFrame.Position
+	assert((after - before).Magnitude > 5 and after.Y > 80, "le traîneau vole dans le ciel")
+	local ships = Sky.counts()
+	assert(ships == 7, "toujours 7 vaisseaux")
+	Sky.setChristmas(false)
+	assert(folder:FindFirstChild("SantaSleigh") == nil and folder:FindFirstChild("SnowEmitter") == nil, "plus de traîneau après la saison")
+end)
+
 step("écran de chargement", function()
 	local LoadingScreen = clientLoad("first/LoadingScreen")
 	-- étapes : monde, 5 bases et interface sont prêts ; le personnage simulé n'existe pas
@@ -1066,10 +1291,13 @@ step("écran de chargement", function()
 	screen:setProgress(2)
 	assert(fill.Size.X.Scale == 1, "barre bornée à 100 %")
 	screen:setStatus("Construction de la planète…")
-	for i = 1, #LoadingScreen.Tips + 1 do
+	local tips = LoadingScreen.tipsFor(os.time())
+	for i = 1, #tips + 1 do
 		screen:showTip(i)
 	end
-	assert(string.find(gui:FindFirstChild("Tip").Text, LoadingScreen.Tips[1], 1, true), "les astuces tournent en boucle")
+	assert(string.find(gui:FindFirstChild("Tip").Text, tips[1], 1, true), "les astuces tournent en boucle")
+	assert(#LoadingScreen.tipsFor(LoadingScreen.Christmas.startsAt) == #LoadingScreen.Tips + #LoadingScreen.ChristmasTips, "astuces de Noël pendant la saison")
+	assert(LoadingScreen.tipsFor(LoadingScreen.Christmas.endsAt) == LoadingScreen.Tips, "plus d'astuces de Noël après la saison")
 	screen:showSkip(function() end)
 	assert(gui:FindFirstChild("Skip").Visible, "bouton Passer")
 	screen:close()

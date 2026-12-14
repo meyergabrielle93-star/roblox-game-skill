@@ -42,6 +42,7 @@ local PlotService
 local BaseService
 local PlayerService
 local ResearchService
+local SeasonService
 local notify: (player: Player, text: string, kind: string?) -> ()
 
 local function applyPass(player: Player, pass: Monetization.Pass)
@@ -151,6 +152,8 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 			end
 		end
 		return true
+	elseif product.kind == "seasonPass" or product.kind == "seasonGift" or product.kind == "seasonTiers" then
+		return SeasonService.grantProduct(product, player, plot)
 	elseif product.kind == "boost" then
 		BaseService.addBoost(plot, Config.BoostDuration)
 		for _, member in plot.members do
@@ -183,9 +186,14 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	end
 
 	local plot = PlotService.getPlot(player)
+	local seasonProduct = product.kind == "seasonPass" or product.kind == "seasonGift" or product.kind == "seasonTiers"
 	if not plot or not plot.base or plot.status ~= "active" then
-		notify(player, "Achat en attente : revendique ou rejoins une base pour le recevoir.", "info")
-		return Enum.ProductPurchaseDecision.NotProcessedYet
+		if seasonProduct then
+			plot = nil -- le passe de saison n'a pas besoin de base
+		else
+			notify(player, "Achat en attente : revendique ou rejoins une base pour le recevoir.", "info")
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
 	end
 
 	local ok, granted = pcall(grantProduct, product, player, plot)
@@ -200,7 +208,7 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	end
 	-- Sauvegarde immédiate pour protéger l'achat contre un crash du serveur.
 	profile:Save()
-	if plot.baseProfile and plot.baseProfile ~= profile then
+	if plot and plot.baseProfile and plot.baseProfile ~= profile then
 		plot.baseProfile:Save()
 	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
@@ -209,11 +217,12 @@ end
 -- Donne un produit (utilisé par ProcessReceipt ; exposé pour les tests).
 MonetizationService.grantProduct = grantProduct
 
-function MonetizationService.init(deps: { PlotService: any, BaseService: any, PlayerService: any, ResearchService: any, notify: any })
+function MonetizationService.init(deps: { PlotService: any, BaseService: any, PlayerService: any, ResearchService: any, SeasonService: any, notify: any })
 	PlotService = deps.PlotService
 	BaseService = deps.BaseService
 	PlayerService = deps.PlayerService
 	ResearchService = deps.ResearchService
+	SeasonService = deps.SeasonService
 	notify = deps.notify
 
 	MarketplaceService.ProcessReceipt = processReceipt
