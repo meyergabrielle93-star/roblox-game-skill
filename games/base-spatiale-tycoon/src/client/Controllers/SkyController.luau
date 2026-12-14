@@ -210,6 +210,17 @@ function SkyController.setChristmas(active: boolean)
 	end
 end
 
+-- Position et direction du traîneau du Père Noël (nil hors saison) : suivi par la cinématique de saison.
+function SkyController.sleighFrame(): CFrame?
+	if not christmas or not sleigh or not sleigh.Parent then
+		return nil
+	end
+	local a = sleighAngle
+	local position = Vector3.new(math.cos(a) * SLEIGH.radius, SLEIGH.height, math.sin(a) * SLEIGH.radius)
+	local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+	return CFrame.lookAt(position, position + tangent)
+end
+
 function SkyController.isChristmas(): boolean
 	return christmas
 end

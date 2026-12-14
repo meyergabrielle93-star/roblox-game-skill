@@ -173,6 +173,7 @@ function SeasonService.publish(player: Player)
 	local data: Season.Data = profile.Data.season
 	player:SetAttribute("SeasonStars", math.floor(data.stars))
 	player:SetAttribute("SeasonPremium", data.premium)
+	player:SetAttribute("SeasonIntroSeen", data.introSeen)
 	local claimed = {}
 	for key in data.claimedFree do
 		table.insert(claimed, "f" .. key)
@@ -540,6 +541,16 @@ function SeasonService.setupPlayer(player: Player, profile: any)
 	task.spawn(deliverGifts, player)
 end
 
+-- La cinématique d'annonce de la saison n'est montrée qu'une fois par saison.
+function SeasonService.markIntroSeen(player: Player)
+	local profile = profileOf(player)
+	if not profile then
+		return
+	end
+	profile.Data.season.introSeen = true
+	player:SetAttribute("SeasonIntroSeen", true)
+end
+
 function SeasonService.clear(player: Player)
 	ready[player] = nil
 	giftTargets[player] = nil
@@ -625,6 +636,8 @@ function SeasonService.init(deps: {
 			SeasonService.equip(player, a, b)
 		elseif action == "giftTarget" then
 			SeasonService.setGiftTarget(player, a)
+		elseif action == "introSeen" then
+			SeasonService.markIntroSeen(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(SeasonService.clear)

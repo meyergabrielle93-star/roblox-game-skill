@@ -50,6 +50,7 @@ export type Data = {
 	weekly: QuestState,
 	calendar: { [string]: boolean },
 	playSeconds: number,
+	introSeen: boolean, -- cinématique d'annonce de la saison déjà vue
 }
 
 Season.DAY = 86400
@@ -379,6 +380,7 @@ function Season.newData(): Data
 		weekly = newQuestState(-1, {}),
 		calendar = {},
 		playSeconds = 0,
+		introSeen = false,
 	}
 end
 
@@ -452,6 +454,7 @@ function Season.sanitize(value: any): Data
 			return day ~= nil and day >= 1 and day <= #Season.Calendar.rewards
 		end),
 		playSeconds = math.max(0, number(value.playSeconds, 0)),
+		introSeen = value.introSeen == true,
 	}
 end
 

@@ -1381,6 +1381,64 @@ step("écran de chargement", function()
 	gui:Destroy()
 end)
 
+step("cinématique d'annonce de la saison", function()
+	local Season = clientLoad("shared/Season")
+	local SeasonIntro = clientLoad("client/Controllers/SeasonIntro")
+	local inSeason = Season.Current.startsAt + 3 * 86400
+	assert(SeasonIntro.shouldPlay(inSeason, false), "jouée pendant la saison si pas encore vue")
+	assert(not SeasonIntro.shouldPlay(inSeason, true), "pas rejouée une fois vue")
+	assert(not SeasonIntro.shouldPlay(Season.Current.endsAt + 10, false), "pas de cinématique hors saison")
+	-- la caméra bouge sans à-coups (avec et sans traîneau), et revient à la caméra du joueur
+	local home = roblox.CFrame.lookAt(roblox.Vector3.new(0, 20, -230), roblox.Vector3.new(0, 5, -200))
+	for _, sleigh in { roblox.CFrame.lookAt(roblox.Vector3.new(240, 110, 0), roblox.Vector3.new(240, 110, 10)), nil } do
+		local previousEye, previousTarget = SeasonIntro.cameraAt(0, sleigh, home)
+		local t = 0
+		while t < SeasonIntro.Duration do
+			t += 1 / 60
+			local eye, target = SeasonIntro.cameraAt(t, sleigh, home)
+			assert((eye - previousEye).Magnitude < 12, string.format("saut de caméra à t = %.2f (%.1f studs)", t, (eye - previousEye).Magnitude))
+			assert((target - previousTarget).Magnitude < 12, string.format("saut de la cible à t = %.2f", t))
+			previousEye, previousTarget = eye, target
+		end
+		local eye = SeasonIntro.cameraAt(SeasonIntro.Duration, sleigh, home)
+		assert((eye - home.Position).Magnitude < 0.5, "retour à la caméra du joueur")
+	end
+	-- interface : bandes noires, légendes, grands prix en silhouette, bouton Passer
+	local gui = SeasonIntro.build(playerGui)
+	SeasonIntro.update(gui, 0)
+	assert(gui:FindFirstChild("BarTop").Size.Y.Scale == 0, "bandes fermées au départ")
+	assert(not gui:FindFirstChild("Skip").Visible, "pas de bouton Passer tout de suite")
+	SeasonIntro.update(gui, 2)
+	assert(gui:FindFirstChild("BarTop").Size.Y.Scale > 0.1, "bandes noires de cinéma")
+	assert(gui:FindFirstChild("Skip").Visible, "bouton Passer")
+	local function visibleCaptions(): { string }
+		local list = {}
+		for _, label in gui:FindFirstChild("Captions"):GetChildren() do
+			if label.TextTransparency < 0.5 then
+				table.insert(list, label.Text)
+			end
+		end
+		return list
+	end
+	local shown = visibleCaptions()
+	assert(#shown == 2 and table.find(shown, Season.Current.name), "titre et nom de la saison au début")
+	SeasonIntro.update(gui, 6.5)
+	assert(string.find(visibleCaptions()[1], "Père Noël", 1, true), "légende du Père Noël pendant le traîneau")
+	assert(not gui:FindFirstChild("Prizes").Visible, "grands prix pas encore montrés")
+	SeasonIntro.update(gui, 10.5)
+	local prizes = gui:FindFirstChild("Prizes")
+	assert(prizes.Visible, "grands prix montrés")
+	for _, name in { "Free", "Premium" } do
+		local box = prizes:FindFirstChild(name)
+		assert(box:FindFirstChild("Pop").Scale > 0.9, "case " .. name .. " apparue")
+		local viewport = box:FindFirstChildOfClass("ViewportFrame")
+		assert(string.find(viewport:GetAttribute("PreviewState"), "#sil", 1, true), "grand prix " .. name .. " en silhouette")
+	end
+	SeasonIntro.update(gui, SeasonIntro.Duration)
+	assert(gui:FindFirstChild("BarTop").Size.Y.Scale == 0 and #visibleCaptions() == 0, "tout se referme à la fin")
+	gui:Destroy()
+end)
+
 local guis = 0
 for _, d in playerGui:GetDescendants() do
 	if d:IsA("GuiObject") then
