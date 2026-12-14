@@ -18,6 +18,7 @@ local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Research = require(Shared.Research)
 local Gear = require(Shared.Gear)
+local Events = require(Shared.Events)
 local Themes = require(Shared.Themes)
 
 local UI = script.Parent.Parent.UI
@@ -538,6 +539,42 @@ local function renderCombat()
 		nextOrder(),
 		Theme.Text
 	)
+
+	section(combatContent, "🏟️ Événements de l'Arène", nextOrder())
+	local arena = State.arena()
+	local nextAt = arena and arena:GetAttribute("EventNextAt")
+	local wait = if typeof(nextAt) == "number" then math.max(0, nextAt - Workspace:GetServerTimeNow()) else 0
+	paragraph(
+		combatContent,
+		"Toutes les " .. math.floor(Events.interval / 60) .. " minutes, toutes les équipes sont téléportées dans l'Arène pour "
+			.. math.floor(Events.duration / 60) .. " minutes de jeu. L'équipe gagnante reçoit +"
+			.. math.floor((Events.championBonus - 1) * 100 + 0.5)
+			.. " % de revenus et un titre au-dessus de la tête JUSQU'AU PROCHAIN ÉVÉNEMENT, plus "
+			.. Events.winnerMinutes .. " min de revenus. Chaque participant gagne "
+			.. Events.participationMinutes .. " min de revenus. Prochain événement dans "
+			.. string.format("%d:%02d", wait // 60, math.floor(wait % 60)) .. ".",
+		nextOrder(),
+		Theme.Text
+	)
+	local championId = arena and arena:GetAttribute("ChampionEventId")
+	local championNames = arena and arena:GetAttribute("ChampionNames")
+	if typeof(championId) == "string" and Events.ById[championId] and typeof(championNames) == "string" and championNames ~= "" then
+		paragraph(combatContent, "👑 Champions actuels : " .. championNames .. " (" .. Events.ById[championId].title .. ")", nextOrder(), Theme.Gold)
+	end
+	for _, event in Events.List do
+		paragraph(combatContent, event.icon .. " " .. event.name .. " — " .. event.description, nextOrder())
+	end
+	if player:GetAttribute("IsAdmin") == true then
+		local admin = Widgets.button("🛠️ Lancer un événement maintenant (créateur)", Theme.Gold, {
+			Name = "StartEvent",
+			Size = UDim2.new(1, 0, 0, 38),
+			LayoutOrder = nextOrder(),
+			Parent = combatContent,
+		})
+		Widgets.onClick(admin, function()
+			Net.get("EventAdmin"):FireServer("start")
+		end)
+	end
 
 	section(combatContent, "Armes", nextOrder())
 	local techs = State.techsDone()

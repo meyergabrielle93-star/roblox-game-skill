@@ -133,6 +133,8 @@ function BaseService.context(plot: any): Economy.TeamContext
 		boostActive = base.boostUntil > os.time(),
 		hasFlag = plot.hasFlag == true,
 		techs = base.research.done,
+		isChampion = plot.champion == true,
+		friends = plot.friends or 0,
 	}
 end
 
@@ -164,6 +166,8 @@ function BaseService.refreshStats(plot: any)
 	model:SetAttribute("VaultCapacity", Economy.vaultCapacity(plot.incomePerSec))
 	model:SetAttribute("VaultLockedUntil", plot.vaultLockedUntil or 0)
 	model:SetAttribute("HasFlag", plot.hasFlag == true)
+	model:SetAttribute("Champion", plot.champion == true)
+	model:SetAttribute("Friends", plot.friends or 0)
 	BaseService.updateLeaderstats(plot)
 end
 

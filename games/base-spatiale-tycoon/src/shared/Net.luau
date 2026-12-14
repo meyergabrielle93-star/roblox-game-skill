@@ -33,6 +33,8 @@ Net.Names = {
 	"ReportAdmin",
 	"ReportList",
 	"JetpackThrust",
+	"ClaimReward", -- client -> serveur : "daily" | "playtime"
+	"EventAdmin", -- client -> serveur (créateur) : lancer un événement de l'Arène
 }
 
 -- Événements "non fiables" : rapides, mais un message peut se perdre (parfait pour les effets visuels).

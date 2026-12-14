@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Events = require(Shared.Events)
 local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
@@ -273,6 +274,81 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 	end)
 end
 
+-- Grande bannière au centre de l'écran (événements, récompenses).
+function Effects.banner(title: string, subtitle: string, color: Color3, duration: number?)
+	local gui = player:FindFirstChild("PlayerGui")
+	if not gui then
+		return
+	end
+	local old = gui:FindFirstChild("EventBannerBig")
+	if old then
+		old:Destroy()
+	end
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "EventBannerBig"
+	screen.DisplayOrder = 41
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.32)
+	frame.Size = UDim2.fromOffset(520, 104)
+	frame.BackgroundColor3 = Color3.fromRGB(14, 18, 34)
+	frame.BackgroundTransparency = 0.1
+	frame.Parent = screen
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = 3
+	stroke.Parent = frame
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.4
+	scale.Parent = frame
+	for _, line in {
+		{ text = title, y = 0.08, h = 0.5, color = color },
+		{ text = subtitle, y = 0.6, h = 0.3, color = Color3.fromRGB(240, 245, 255) },
+	} do
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0.04, line.y)
+		label.Size = UDim2.fromScale(0.92, line.h)
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = line.color
+		label.Text = line.text
+		label.Parent = frame
+	end
+	screen.Parent = gui
+	local life = duration or 4
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(life - 0.4, function()
+		TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0 }):Play()
+	end)
+	Debris:AddItem(screen, life)
+end
+
+-- Un cristal tombe du ciel dans l'Arène (traînée lumineuse).
+function Effects.crystalFall(position: Vector3, color: Color3)
+	local streak = Instance.new("Part")
+	streak.Name = "CrystalStreak"
+	streak.Anchored = true
+	streak.CanCollide = false
+	streak.CanQuery = false
+	streak.CanTouch = false
+	streak.Material = Enum.Material.Neon
+	streak.Color = color
+	streak.Size = Vector3.new(0.5, 10, 0.5)
+	streak.CFrame = CFrame.new(position + Vector3.new(0, 70, 0))
+	streak.Parent = Workspace
+	TweenService:Create(streak, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		CFrame = CFrame.new(position + Vector3.new(0, 4, 0)),
+	}):Play()
+	task.delay(0.56, function()
+		Effects.burst(position, color, 18)
+		streak:Destroy()
+	end)
+end
+
 -- Vengeance : un éclair tombe du ciel sur la cible (visible par tout le serveur).
 function Effects.revenge(position: Vector3, buyer: string, target: string)
 	Effects.playSound("Revenge", 0.9)
@@ -400,6 +476,36 @@ function Effects.init()
 		elseif kind == "research" then
 			Effects.playSound("Research", 0.7)
 			flash(Color3.fromRGB(120, 230, 255))
+		elseif kind == "eventAnnounce" and typeof(a) == "string" and Events.ById[a] then
+			local event = Events.ById[a]
+			Effects.playSound("Flag", 0.6)
+			Effects.banner("📣 " .. event.icon .. " " .. event.name, "Dans 1 minute dans l'Arène ! Toutes les équipes y seront téléportées.", Color3.fromRGB(255, 200, 60), 5)
+		elseif kind == "eventStart" and typeof(a) == "string" and Events.ById[a] then
+			local event = Events.ById[a]
+			Effects.playSound("Alarm", 0.6)
+			flash(Color3.fromRGB(255, 200, 60))
+			Effects.banner(event.icon .. " " .. string.upper(event.name), event.description, Color3.fromRGB(255, 90, 90), 6)
+		elseif kind == "eventEnd" and typeof(a) == "string" and Events.ById[a] then
+			local event = Events.ById[a]
+			Effects.playSound("Research", 0.8)
+			local winners = if typeof(b) == "string" and b ~= "" then b else nil
+			Effects.banner(
+				if winners then "🏆 " .. winners else event.icon .. " Fin de l'événement",
+				if winners
+					then "Champions jusqu'au prochain événement : +" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % de revenus et « " .. event.title .. " »"
+					else "Personne n'a marqué de point cette fois-ci.",
+				Color3.fromRGB(255, 200, 60),
+				6
+			)
+		elseif kind == "crystalFall" and typeof(a) == "Vector3" and typeof(b) == "Color3" then
+			Effects.crystalFall(a, b)
+		elseif kind == "crystalPicked" and typeof(a) == "Vector3" and typeof(b) == "number" then
+			Effects.playSound("Collect", 0.5)
+			Effects.burst(a, Color3.fromRGB(110, 230, 255), 25)
+			Effects.floatingText(a + Vector3.new(0, 3, 0), "+" .. b .. " pt" .. (if b > 1 then "s" else ""), Color3.fromRGB(255, 220, 90))
+		elseif kind == "reward" and typeof(a) == "string" and typeof(b) == "string" then
+			Effects.playSound("Purchase", 0.7)
+			Effects.banner("🎁 " .. a, b, Color3.fromRGB(90, 230, 140), 3.5)
 		end
 	end)
 

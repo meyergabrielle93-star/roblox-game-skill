@@ -19,6 +19,8 @@ sur un sol lunaire en gravité réduite.
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
 | **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les armures, le jet pack, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
+| **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante**. L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
+| **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
 | **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
@@ -103,7 +105,7 @@ recherche de sa base (plastron et épaulières visibles sur le personnage).
 
 **Jet pack 🚀** (avancée *Propulsion ionique*) : en l'air, **maintiens Saut** (Espace, bouton de saut sur
 mobile, A à la manette) pour voler. 3 s de carburant, recharge en 2,5 s au sol ; une jauge s'affiche en bas
-de l'écran. On vole jusqu'à 20 studs de haut, **sous le haut des murs** des bases : on entre toujours par le
+de l'écran. On vole jusqu'à 17 studs de haut, **sous le haut des murs** des bases : on entre toujours par le
 portail, et les barrières laser couvrent toute la hauteur des murs. **Pas de vol avec un butin** sur soi
 (argent ou science volée) : il faut le ramener à pied. Réglages : `src/shared/Gear.luau`.
 
@@ -122,6 +124,42 @@ pendant 2 minutes. Payé, un éclair foudroie ce joueur (même dans une zone sû
 pour toute mort. Une seule vengeance par mort, elle ne compte pas comme une élimination et ne permet pas de
 contre-vengeance. Si la cible est morte ou sous son bouclier, la foudre l'attend 90 s ; si elle part ou ne
 revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages : `Config.Revenge`.
+
+### Événements de l'Arène (toutes les 30 minutes)
+
+1. **1 minute avant**, une annonce s'affiche et le bandeau en haut de l'écran lance le compte à rebours.
+2. Tous les joueurs qui ont une base sont **téléportés dans l'Arène**, fermée par un **dôme d'énergie**.
+   Pendant l'événement : **pas de pillage**, pas de téléportation, le drapeau de l'Arène est figé,
+   et un joueur éliminé **réapparaît dans l'Arène**. Les joueurs sans base restent dehors.
+3. Après **3 minutes**, l'équipe au meilleur score gagne (égalité : plusieurs gagnants).
+4. Chacun est renvoyé dans sa base.
+
+| Événement | But |
+|---|---|
+| 🏴 Drapeau d'or | Attraper le drapeau d'or et le garder : 1 point par seconde. Le porteur éliminé le lâche. |
+| ⚔️ Mêlée de l'Arène | 1 point par élimination d'un adversaire. |
+| 💎 Pluie de cristaux | Ramasser les cristaux qui tombent du ciel (les dorés valent 3 points). |
+| 🎯 Zone mouvante | 1 point par seconde passée **seul** dans la zone, qui se déplace toutes les 25 s. |
+
+**Récompenses** : l'équipe gagnante reçoit **10 min de revenus**, **+25 % de revenus** et le **titre** de
+l'événement (ex. « ⚔️ Gladiateurs de l'Arène ») au-dessus de la tête et dans le chat, **jusqu'au prochain
+événement**. Le titre suit les joueurs, même s'ils changent de base. Chaque participant reçoit 3 min de revenus.
+Il faut au moins **2 équipes** connectées (1 dans Studio, pour tester). Pour tester sans attendre :
+connecté avec ton compte créateur, menu ⚔️ *Combat* → **Lancer un événement maintenant**.
+Réglages : `src/shared/Events.luau`.
+
+### Récompenses de fidélité
+
+| Récompense | Fonctionnement |
+|---|---|
+| 📅 Connexion quotidienne | Un cadeau par jour, sur un calendrier de **7 jours** (crédits, paquets de scientifiques, Surcharge x2 ; le jour 7 donne 45 min de revenus + un Paquet Prix Nobel). Rater un jour remet la série au jour 1. |
+| ⏱️ Temps de jeu | Cadeaux à **5, 15, 30, 45, 60 et 90 minutes** de jeu dans la journée (remis à zéro à minuit UTC). |
+| 👥 Parrainage | Bouton **Inviter un ami** : pour chaque ami qui rejoint grâce à l'invitation, **10 min de revenus + un Paquet Ingénieur** (une seule fois par ami). Paliers : 3 amis (Paquet Prix Nobel), 5 amis (Paquet Galactique + titre « 🤝 Ambassadeur »), 10 amis (Paquet Galactique + titre « 🌟 Légende du recrutement »). L'ami invité reçoit un cadeau de bienvenue. Si le parrain n'est pas sur le même serveur, sa récompense l'attend à sa prochaine connexion. |
+| 🤝 Jouer entre amis | **+10 % de revenus par ami** Roblox présent sur le serveur (hors coéquipier), jusqu'à +30 %. |
+
+Les récompenses vont dans la base : il faut en avoir une pour les récupérer (celles du parrainage attendent).
+Une pastille rouge sur le bouton 🎁 signale un cadeau à récupérer, et la fenêtre s'ouvre seule quand
+celui du jour est disponible. Réglages : `src/shared/Rewards.luau`.
 
 ### Comment fonctionne le duo ?
 
@@ -219,6 +257,8 @@ Les rapports s'affichent dans la fenêtre *Sortie*, du plus récent au plus anci
 | Changer la gravité, la vitesse, le bonus duo, les météorites… | `src/shared/Config.luau` |
 | Régler le coffre, le pillage, le drapeau, la carte | `src/shared/Config.luau` (sections *Coffre*, *Combat*, *Arène*, *Monde*) |
 | Changer les dégâts, cadences, portées des armes ou ce qui les débloque | `src/shared/Weapons.luau` |
+| Changer les événements de l'Arène (fréquence, durée, bonus et récompenses des champions, réglages de chaque mode) | `src/shared/Events.luau` |
+| Changer les récompenses quotidiennes, de temps de jeu, de parrainage ou le bonus entre amis | `src/shared/Rewards.luau` |
 | Changer les armures (réduction, points de vie, couleurs) ou le jet pack (carburant, vitesse, altitude) | `src/shared/Gear.luau` ; leurs modèles 3D : `src/server/Services/GearModels.luau` |
 | Changer les paquets, leurs prix, les 25 scientifiques, les chances, les avancées | `src/shared/Research.luau` |
 | Déplacer ou agrandir la boutique de scientifiques | `src/shared/Config.luau` (`Config.Shop`) |
@@ -269,6 +309,8 @@ src/
 │   ├── Items.luau           catalogue des 52 constructions (dont défenses et tour), des 31 décorations + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Gear.luau            armures et jet pack (et les avancées qui les débloquent)
+│   ├── Events.luau          événements de l'Arène (horaires, modes, gagnants, bonus des champions)
+│   ├── Rewards.luau         récompenses quotidiennes, de temps de jeu, de parrainage, bonus entre amis
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
 │   ├── Reports.luau         règles des rapports de bugs (longueur, délais, types)
 │   ├── Themes.luau          thèmes de base (game passes décoratifs)
@@ -294,6 +336,9 @@ src/
 │       ├── WeaponService    armes des joueurs, tirs vérifiés par le serveur
 │       ├── GearService      armures (points de vie) et jet pack (flammes) portés par les joueurs
 │       ├── GearModels       modèles 3D des armures et du jet pack
+│       ├── EventService     événements de l'Arène toutes les 30 min (dôme, scores, champions)
+│       ├── RewardService    connexion quotidienne, temps de jeu, parrainage, bonus entre amis
+│       ├── TitleService     titre au-dessus de la tête (champions, Ambassadeur)
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
 │       ├── ArenaService     drapeau de l'Arène et bonus de revenus
@@ -311,7 +356,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), SkyController (ciel animé)
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SkyController (ciel animé)
     └── UI/                  Theme, Widgets
 ```
 
@@ -345,9 +390,9 @@ Choisis l'un ou l'autre (ou utilise `rojo serve` pour travailler dans les fichie
   paquets (20 000 tirages comparés aux chances affichées), arbre des avancées, progression complète.
 - ✅ Test de fumée : le monde (Arène, station, 5 bases, tous les bâtiments, tours, barrières et décorations) et toute
   l'interface sont construits avec les vraies classes Roblox (via Lune) — chaque propriété utilisée est validée.
-- ✅ Simulation côté serveur (280+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
+- ✅ Simulation côté serveur (370+ vérifications) : coffre, pillage, butin rendu à la mort, téléportation,
   thèmes, pack de départ, largage, vengeance,
-  drapeau, barrières, tours, armes, armures, jet pack, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
+  drapeau, barrières, tours, armes, armures, jet pack, événements de l'Arène, récompenses et parrainage, cadence de tir, recrutement, postes de recherche, ascenseur, recherche et vol de science.
 - ⚠️ **Pas encore testé en jeu dans Roblox Studio** (impossible depuis cet environnement) : la physique,
   la visée, la prise en main des armes et le ressenti du combat sont à vérifier. Fais un test à 2-3 joueurs
   et signale-moi les erreurs de la fenêtre *Sortie* (Output) pour que je les corrige.

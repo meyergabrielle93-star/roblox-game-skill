@@ -16,6 +16,9 @@ local RateLimiter = require(script.Parent.RateLimiter)
 
 local PlayerService = {}
 
+-- Règle externe (EventService) : où faire réapparaître un joueur (nil : dans sa base).
+PlayerService.spawnOverride = nil :: ((player: Player) -> CFrame?)?
+
 local PlotService
 local SETTINGS = { music = true, sfx = true, guide = true, trail = true }
 
@@ -55,6 +58,15 @@ local function onCharacterAdded(player: Player, character: Model)
 	character:WaitForChild("HumanoidRootPart", 10)
 	PlayerService.applyCosmetics(player)
 
+	local override = PlayerService.spawnOverride and PlayerService.spawnOverride(player)
+	if override then
+		task.defer(function()
+			if character.Parent then
+				character:PivotTo(override)
+			end
+		end)
+		return
+	end
 	local plot = PlotService.getPlot(player)
 	if plot then
 		task.defer(function()

@@ -313,6 +313,19 @@ function ResearchService.recruit(plot: any, player: Player, kind: Research.Scien
 	return kept
 end
 
+-- Paquet offert (récompenses quotidiennes, parrainage...) : même tirage qu'à la boutique, gratuit.
+-- Renvoie le scientifique tiré (nil si le paquet n'existe pas ou sans base).
+function ResearchService.grantPack(plot: any, player: Player, packId: string): Research.ScientistType?
+	local pack = Research.PackById[packId]
+	if not pack or not plot.base or plot.status ~= "active" then
+		return nil
+	end
+	local kind = Research.rollScientist(pack, rng:NextNumber())
+	local refund = math.floor(Research.packCost(pack, plot.base.rebirths or 0) * Research.dismissRefund)
+	ResearchService.recruit(plot, player, kind, refund)
+	return kind
+end
+
 -- Tirage d'un scientifique de rareté minimale (pack de départ).
 function ResearchService.rollAtLeast(pack: Research.Pack, minRarity: string): Research.ScientistType
 	return Research.rollAtLeast(pack, minRarity, rng:NextNumber())

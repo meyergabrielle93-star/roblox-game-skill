@@ -214,7 +214,8 @@ function CombatService.processRevenges()
 end
 
 -- Appelé quand un joueur meurt (pour rendre un butin, etc.)
-function CombatService.onDeath(callback: (victim: Player) -> ())
+-- `killer` : le joueur crédité de l'élimination (nil : défense, chute, vengeance...).
+function CombatService.onDeath(callback: (victim: Player, killer: Player?) -> ())
 	table.insert(onDeathCallbacks, callback)
 end
 
@@ -229,6 +230,7 @@ end
 local function handleDeath(victim: Player)
 	local hit = lastHit[victim]
 	lastHit[victim] = nil
+	local credited: Player? = nil
 
 	local victimProfile = DataService.getProfile(victim)
 	if victimProfile then
@@ -247,6 +249,7 @@ local function handleDeath(victim: Player)
 	elseif hit and os.clock() - hit.time <= Config.Combat.killCreditTime then
 		local killer = hit.source.player
 		if killer and killer.Parent == Players then
+			credited = killer
 			local profile = DataService.getProfile(killer)
 			if profile then
 				profile.Data.stats.kills += 1
@@ -270,7 +273,7 @@ local function handleDeath(victim: Player)
 	end
 
 	for _, callback in onDeathCallbacks do
-		task.spawn(callback, victim)
+		task.spawn(callback, victim, credited)
 	end
 end
 

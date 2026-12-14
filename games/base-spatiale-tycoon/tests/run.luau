@@ -47,6 +47,8 @@ local Monetization = loadShared("Monetization")
 local Weapons = loadShared("Weapons")
 local Research = loadShared("Research")
 local Gear = loadShared("Gear")
+local Rewards = loadShared("Rewards")
+local Events = loadShared("Events")
 
 local passed, failed = 0, 0
 local function check(condition: boolean, message: string)
@@ -584,14 +586,143 @@ do
 	local jet = Gear.Jetpack
 	check(Research.TechById[jet.tech] ~= nil, "jet pack : avancée connue")
 	check(Gear.hasJetpack({ [jet.tech] = true }) and not Gear.hasJetpack({}) and not Gear.hasJetpack(nil), "jet pack débloqué par la recherche")
-	-- altitude maximale : même au sommet de l'élan (v² / 2g) le haut du personnage reste sous le haut des murs
-	local overshoot = jet.climbSpeed ^ 2 / (2 * 196.2)
+	-- altitude maximale : même au sommet de l'élan (v² / 2g, avec la gravité du jeu) le haut du personnage
+	-- reste sous le haut des murs
+	local overshoot = jet.climbSpeed ^ 2 / (2 * Config.Gravity)
 	check(jet.maxHeight + overshoot + 3 < Config.WallHeight, string.format("le jet pack ne passe pas au-dessus des murs (%.1f < %d)", jet.maxHeight + overshoot + 3, Config.WallHeight))
 	-- les armures et le jet pack sont annoncés dans la description de leur avancée
 	for _, armor in Gear.Armors do
 		check(string.find(Research.TechById[armor.tech].description, armor.name, 1, true) ~= nil, armor.id .. " : citée par son avancée")
 	end
 	check(string.find(Research.TechById[jet.tech].description, jet.name, 1, true) ~= nil, "jet pack cité par son avancée")
+end
+
+print("Récompenses")
+do
+	local DAY = Rewards.DAY
+	local t0 = 20000 * DAY + 3600 -- un jour quelconque, 1 h du matin (UTC)
+	-- connexion quotidienne
+	local daily = Rewards.sanitizeDaily(nil)
+	local can, index, streak = Rewards.dailyStatus(daily, t0)
+	check(can and index == 1 and streak == 1, "première connexion : jour 1")
+	local reward, claimedStreak = Rewards.claimDaily(daily, t0)
+	check(reward == Rewards.Daily[1] and claimedStreak == 1, "jour 1 réclamé")
+	eq(Rewards.claimDaily(daily, t0 + 3600), nil, "une seule récompense par jour")
+	check(Rewards.dailyWait(daily, t0) > 0 and Rewards.dailyWait(daily, t0) <= DAY, "attente avant demain")
+	eq(Rewards.dailyWait(daily, t0 + DAY), 0, "disponible le lendemain")
+	for day = 2, 7 do
+		local r = Rewards.claimDaily(daily, t0 + (day - 1) * DAY + 5000)
+		eq(r, Rewards.Daily[day], "série : jour " .. day)
+	end
+	local r8, s8 = Rewards.claimDaily(daily, t0 + 7 * DAY)
+	check(r8 == Rewards.Daily[1] and s8 == 8, "après le jour 7, le calendrier recommence (série 8)")
+	local r10, s10 = Rewards.claimDaily(daily, t0 + 9 * DAY)
+	check(r10 == Rewards.Daily[1] and s10 == 1, "un jour sauté remet la série à 1")
+	-- temps de jeu
+	local playtime = Rewards.sanitizePlaytime({ day = "x", seconds = -5, claimed = 99 })
+	check(playtime.seconds == 0 and playtime.claimed == #Rewards.Playtime, "temps de jeu nettoyé")
+	playtime = Rewards.sanitizePlaytime(nil)
+	eq(Rewards.claimPlaytime(playtime, t0), nil, "pas de cadeau sans temps de jeu")
+	Rewards.addPlaytime(playtime, t0, Rewards.Playtime[1].at * 60)
+	eq(Rewards.claimPlaytime(playtime, t0), Rewards.Playtime[1].reward, "premier cadeau après " .. Rewards.Playtime[1].at .. " min")
+	eq(Rewards.claimPlaytime(playtime, t0), nil, "un cadeau à la fois")
+	local nextIndex, wait = Rewards.nextPlaytime(playtime, t0)
+	check(nextIndex == 2 and wait == (Rewards.Playtime[2].at - Rewards.Playtime[1].at) * 60, "prochain cadeau et attente")
+	Rewards.addPlaytime(playtime, t0, 10 * 3600)
+	for i = 2, #Rewards.Playtime do
+		eq(Rewards.claimPlaytime(playtime, t0), Rewards.Playtime[i].reward, "cadeau " .. i)
+	end
+	eq((Rewards.nextPlaytime(playtime, t0)), nil, "tous les cadeaux du jour reçus")
+	Rewards.addPlaytime(playtime, t0 + DAY, 1)
+	check(playtime.seconds == 1 and playtime.claimed == 0, "le compteur repart à zéro le lendemain")
+	local previousAt = 0
+	for i, entry in Rewards.Playtime do
+		check(entry.at > previousAt, "cadeaux de temps de jeu dans l'ordre (" .. i .. ")")
+		previousAt = entry.at
+	end
+	-- parrainage
+	local referral = Rewards.sanitizeReferral({ invited = { ["5"] = true, bad = 3 }, count = "x", welcomed = 1, title = "inconnu" })
+	check(referral.count == 1 and referral.invited["5"] and not referral.welcomed and referral.title == nil, "parrainage nettoyé")
+	referral = Rewards.sanitizeReferral(nil)
+	local got = Rewards.addReferral(referral, 101)
+	check(#got == 1 and got[1] == Rewards.Referral.perFriend and referral.count == 1, "un ami : une récompense")
+	eq(#Rewards.addReferral(referral, 101), 0, "le même ami ne compte qu'une fois")
+	local milestones = 0
+	for id = 102, 111 do
+		local list = Rewards.addReferral(referral, id)
+		milestones += #list - 1
+	end
+	eq(referral.count, 11, "11 amis comptés")
+	eq(milestones, #Rewards.Referral.milestones, "chaque palier atteint une seule fois")
+	eq(Rewards.nextMilestone(0).friends, 3, "premier palier à 3 amis")
+	eq(Rewards.nextMilestone(10), nil, "plus de palier après 10 amis")
+	-- amis présents
+	eq(Rewards.friendMultiplier(0), 1, "sans ami : pas de bonus")
+	check(math.abs(Rewards.friendMultiplier(2) - 1.2) < 1e-9, "2 amis : +20 %")
+	check(math.abs(Rewards.friendMultiplier(9) - (1 + Rewards.FriendBonus.perFriend * Rewards.FriendBonus.max)) < 1e-9, "bonus d'amis plafonné")
+	-- montants et contenu
+	eq(Rewards.creditAmount({ minutes = 5, minimum = 500 }, 0), 500, "minimum de crédits")
+	eq(Rewards.creditAmount({ minutes = 5, minimum = 500 }, 10), 3000, "5 min de revenus")
+	local function allRewards()
+		local list = {}
+		for _, reward in Rewards.Daily do
+			table.insert(list, reward)
+		end
+		for _, entry in Rewards.Playtime do
+			table.insert(list, entry.reward)
+		end
+		table.insert(list, Rewards.Referral.perFriend)
+		table.insert(list, Rewards.Referral.welcome)
+		for _, milestone in Rewards.Referral.milestones do
+			table.insert(list, milestone.reward)
+		end
+		return list
+	end
+	for i, reward in allRewards() do
+		check(reward.pack == nil or Research.PackById[reward.pack] ~= nil, "récompense " .. i .. " : paquet connu")
+		check(reward.title == nil or Rewards.Titles[reward.title] ~= nil, "récompense " .. i .. " : titre connu")
+		check(Rewards.describe(reward, function(id) return id end) ~= "", "récompense " .. i .. " : description")
+	end
+	eq(#Rewards.Daily, 7, "calendrier de 7 jours")
+end
+
+print("Événements")
+do
+	eq(Events.nextStart(0), Events.interval, "premier créneau")
+	eq(Events.nextStart(Events.interval - 1), Events.interval, "créneau calé sur l'horloge")
+	eq(Events.nextStart(Events.interval), 2 * Events.interval, "jamais le créneau en cours")
+	check(Events.warning + Events.duration + Events.resultsTime < Events.interval, "un événement tient dans son créneau")
+	local seen = {}
+	local last = nil
+	for i = 0, 99 do
+		local event = Events.pick(last, i / 100)
+		check(event.id ~= last, "jamais deux fois le même événement d'affilée")
+		seen[event.id] = true
+		last = event.id
+	end
+	for _, event in Events.List do
+		check(seen[event.id], event.id .. " : peut être tiré")
+		check(Events.ById[event.id] == event and event.title ~= "" and event.description ~= "", event.id .. " : complet")
+	end
+	local a, b, c = {}, {}, {}
+	local winners = Events.winners({ [a] = 5, [b] = 9, [c] = 9 })
+	check(#winners == 2 and table.find(winners, b) and table.find(winners, c), "égalité : deux gagnants")
+	eq(#Events.winners({ [a] = 0, [b] = 0 }), 0, "personne n'a marqué : aucun gagnant")
+	eq(#Events.winners({}), 0, "aucune équipe : aucun gagnant")
+	local ranking = Events.ranking({ [1] = 3, [2] = 7, [3] = 3 }, function(id) return id end)
+	check(ranking[1].team == 2 and ranking[2].team == 1 and ranking[3].team == 3, "classement (égalité : ordre des bases)")
+	local decoded = Events.decodeScores(Events.encodeScores({ [1] = 12, [4] = 0, [5] = 3 }))
+	check(decoded[1] == 12 and decoded[4] == 0 and decoded[5] == 3, "scores encodés puis décodés")
+	eq(next(Events.decodeScores(nil)), nil, "scores vides")
+	for index = 1, Config.PlotCount do
+		for slot = 1, 2 do
+			local x, z = Events.spawnPoint(Config.plotAngle(index), slot, Config.Arena.radius)
+			local distance = math.sqrt(x * x + z * z)
+			check(distance < Config.Arena.radius - 4 and distance > Config.Arena.captureRadius + 10, "apparition dans l'Arène, loin du drapeau (base " .. index .. ")")
+		end
+	end
+	check(Events.Crystals.spawnRadius < Config.Arena.radius - 4 and Events.Zone.spawnRadius + Events.Zone.radius < Config.Arena.radius, "cristaux et zone dans l'Arène")
+	check(Events.championBonus > 1 and Events.championBonus <= 1.5, "bonus des champions raisonnable")
 end
 
 print("Économie")
@@ -716,6 +847,14 @@ ctx.hasFlag = true
 local withFlag = Economy.teamMultiplier(ctx)
 ctx.hasFlag = false
 check(math.abs(withFlag - Economy.teamMultiplier(ctx) * Config.Arena.bonus) < 1e-9, "bonus du drapeau")
+ctx.isChampion = true
+local withChampion = Economy.teamMultiplier(ctx)
+ctx.isChampion = nil
+check(math.abs(withChampion - Economy.teamMultiplier(ctx) * Events.championBonus) < 1e-9, "bonus des champions de l'Arène")
+ctx.friends = 2
+local withFriends = Economy.teamMultiplier(ctx)
+ctx.friends = nil
+check(math.abs(withFriends - Economy.teamMultiplier(ctx) * Rewards.friendMultiplier(2)) < 1e-9, "bonus entre amis")
 
 -- Coffre et pillage
 eq(Economy.vaultCapacity(0), Config.Vault.minCapacity, "capacité minimale du coffre")

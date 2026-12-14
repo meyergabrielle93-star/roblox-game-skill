@@ -148,7 +148,14 @@ end
 
 -- Peut-on piller ce coffre maintenant ?
 -- Renvoie (crédits, raison si refus, points de recherche volables).
+-- Règle externe (EventService) : une raison de bloquer tous les pillages, ou nil.
+RaidService.blockReason = nil :: (() -> string?)?
+
 function RaidService.raidCheck(player: Player, plot: any): (number, string?, number)
+	local blocked = RaidService.blockReason and RaidService.blockReason()
+	if blocked then
+		return 0, blocked, 0
+	end
 	local thiefPlot = CombatService.teamOf(player)
 	if not thiefPlot then
 		return 0, "Revendique une base pour pouvoir piller.", 0
@@ -273,6 +280,11 @@ end
 function RaidService.carrying(player: Player): number
 	local carrier = carriers[player]
 	return if carrier then carrier.amount else 0
+end
+
+-- Rend le butin d'un joueur à la base volée (ex. avant un événement de l'Arène).
+function RaidService.returnLoot(player: Player, reason: string)
+	returnLoot(player, reason)
 end
 
 function RaidService.clear(player: Player)

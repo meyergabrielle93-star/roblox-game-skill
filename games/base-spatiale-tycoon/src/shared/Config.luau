@@ -152,6 +152,7 @@ Config.DataStores = {
 	duo = "BaseSpatiale_Duos_v1",
 	leaderboard = "BaseSpatiale_TopEarners_v1",
 	reports = "BaseSpatiale_Reports_v1", -- rapports de bugs et suggestions des joueurs
+	referrals = "BaseSpatiale_Referrals_v1", -- invitations d'amis en attente (parrain absent du serveur)
 }
 
 -- Comptes qui peuvent lire les rapports de bugs en jeu (menu 📝 Signaler), en plus du créateur du jeu

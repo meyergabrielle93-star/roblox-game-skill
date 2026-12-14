@@ -59,6 +59,8 @@ local PLAYER_TEMPLATE = {
 		raids = 0,
 		captures = 0,
 		scientists = 0,
+		eventWins = 0,
+		events = 0,
 	},
 	settings = {
 		music = true,
@@ -71,6 +73,11 @@ local PLAYER_TEMPLATE = {
 	},
 	starterPackBought = false,
 	purchaseIds = {} :: { string },
+	-- récompenses de fidélité (voir shared/Rewards.luau)
+	daily = { streak = 0, lastDay = -1 },
+	playtime = { day = -1, seconds = 0, claimed = 0 },
+	referrals = { invited = {}, count = 0, welcomed = false },
+	pendingRewards = {} :: { any }, -- récompenses en attente d'une base (parrainage)
 }
 
 local DUO_TEMPLATE = {

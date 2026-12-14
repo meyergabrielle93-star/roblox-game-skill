@@ -81,7 +81,7 @@ Gear.Jetpack = {
 	-- altitude maximale (centre du personnage, au-dessus du sol de la carte, y = 0) où la poussée
 	-- s'arrête : même en décollant d'un toit, on reste sous le haut des murs des bases
 	-- (Config.WallHeight) et on entre toujours par le portail
-	maxHeight = 20,
+	maxHeight = 17,
 }
 
 -- Meilleure armure débloquée par les avancées terminées (nil : aucune).

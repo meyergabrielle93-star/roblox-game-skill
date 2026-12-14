@@ -36,9 +36,16 @@ function TravelService.shopCFrame(): CFrame
 end
 
 -- Renvoie (autorisé, raison si refusé).
+-- Règle externe (EventService) : une raison d'interdire la téléportation à ce joueur, ou nil.
+TravelService.blockReason = nil :: ((player: Player) -> string?)?
+
 function TravelService.check(player: Player, destination: string): (boolean, string?)
 	if destination ~= "base" and destination ~= "shop" then
 		return false, nil
+	end
+	local blocked = TravelService.blockReason and TravelService.blockReason(player)
+	if blocked then
+		return false, blocked
 	end
 	local root = CombatService.rootOf(player)
 	if not root then

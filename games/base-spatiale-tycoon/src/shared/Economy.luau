@@ -8,6 +8,8 @@
 local Config = require(script.Parent.Config)
 local Items = require(script.Parent.Items)
 local Research = require(script.Parent.Research)
+local Events = require(script.Parent.Events)
+local Rewards = require(script.Parent.Rewards)
 
 local Economy = {}
 
@@ -23,6 +25,8 @@ export type TeamContext = {
 	boostActive: boolean,
 	hasFlag: boolean?,
 	techs: Techs?,
+	isChampion: boolean?, -- équipe gagnante du dernier événement de l'Arène
+	friends: number?, -- amis présents sur le serveur (bonus « jouer entre amis »)
 }
 
 Economy.VipBonus = 1.1
@@ -104,6 +108,12 @@ function Economy.teamMultiplier(ctx: TeamContext): number
 	end
 	if ctx.techs then
 		mult *= Research.incomeBonus(ctx.techs)
+	end
+	if ctx.isChampion then
+		mult *= Events.championBonus
+	end
+	if ctx.friends and ctx.friends > 0 then
+		mult *= Rewards.friendMultiplier(ctx.friends)
 	end
 	return mult
 end

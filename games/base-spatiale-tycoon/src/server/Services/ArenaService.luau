@@ -83,7 +83,18 @@ local function setOwner(plot: any?)
 	end
 end
 
+-- Figé pendant les événements de l'Arène (EventService) : personne ne peut prendre le drapeau.
+ArenaService.paused = false
+
 local function step()
+	if ArenaService.paused then
+		arena.model:SetAttribute("CapturePlotId", 0)
+		arena.model:SetAttribute("CaptureProgress", 0)
+		arena.model:SetAttribute("Contested", false)
+		capturer = nil
+		progress = 0
+		return
+	end
 	-- l'équipe qui tenait le drapeau a quitté sa base : le drapeau redevient libre
 	if owner and (owner.status == "free" or #owner.members == 0) then
 		setOwner(nil)

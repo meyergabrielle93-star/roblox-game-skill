@@ -249,6 +249,14 @@ FakePlayers.PlayerRemoving = (newSignal())
 function FakePlayers:GetPlayers()
 	return playerList
 end
+function FakePlayers:GetPlayerByUserId(id)
+	for _, player in playerList do
+		if player.UserId == id then
+			return player
+		end
+	end
+	return nil
+end
 function FakePlayers:GetPlayerFromCharacter(character)
 	for _, player in playerList do
 		if player.Character == character then
@@ -1578,6 +1586,274 @@ for _, id in { "alloys", "titanium" } do
 	doneB[id] = nil
 end
 WeaponService.syncPlayer(bob)
+
+-- Récompenses de fidélité ------------------------------------------------------------------------------------
+section("Récompenses")
+local Rewards = load("shared/Rewards")
+local RewardService = load("server/Services/RewardService")
+local pushed, queued = {}, {}
+RewardService.store = {
+	push = function(inviterId, friendId)
+		table.insert(pushed, { inviterId, friendId })
+	end,
+	drain = function(inviterId)
+		local list = queued[inviterId] or {}
+		queued[inviterId] = nil
+		return list
+	end,
+}
+RewardService.init({ BaseService = BaseService, PlotService = FakePlotService, ResearchService = ResearchService, notify = notify })
+for _, player in { alice, bob, carl } do
+	RewardService.setupPlayer(player, player.profile)
+end
+eq(alice:GetAttribute("DailyStreak"), 0, "série de connexion à 0")
+check(string.find(lastNotification(alice), "connexion", 1, true) ~= nil, "la récompense du jour est annoncée")
+local before = plotA.base.credits
+clock += 1
+remotes.ClaimReward.fire(alice, "daily")
+eq(plotA.base.credits - before, Rewards.creditAmount(Rewards.Daily[1], plotA.incomePerSec), "jour 1 : minutes de revenus")
+eq(alice:GetAttribute("DailyStreak"), 1, "série à 1")
+before = plotA.base.credits
+clock += 1
+remotes.ClaimReward.fire(alice, "daily")
+eq(plotA.base.credits, before, "une seule récompense par jour")
+check(string.find(lastNotification(alice), "déjà", 1, true) ~= nil, "message : déjà récupérée")
+clock += 1
+remotes.ClaimReward.fire(carl, "daily")
+check(string.find(lastNotification(carl), "base", 1, true) ~= nil, "sans base : il faut une base")
+eq(carl.profile.Data.daily.lastDay, -1, "sans base : la récompense n'est pas perdue")
+-- le lendemain : paquet offert
+alice.profile.Data.daily.lastDay -= 1
+local recruited = alice.profile.Data.stats.scientists or 0
+clock += 1
+remotes.ClaimReward.fire(alice, "daily")
+eq(alice.profile.Data.stats.scientists, recruited + 1, "jour 2 : un scientifique offert")
+eq(alice:GetAttribute("DailyStreak"), 2, "série à 2")
+-- temps de jeu
+clock += 1
+remotes.ClaimReward.fire(alice, "playtime")
+eq(alice:GetAttribute("PlaytimeClaimed"), 0, "cadeau pas encore prêt")
+RewardService.tick(Rewards.Playtime[1].at * 60)
+before = plotA.base.credits
+clock += 1
+remotes.ClaimReward.fire(alice, "playtime")
+check(plotA.base.credits > before, "cadeau de temps de jeu reçu")
+eq(alice:GetAttribute("PlaytimeClaimed"), 1, "un cadeau réclamé")
+clock += 1
+remotes.ClaimReward.fire(alice, "playtime")
+eq(alice:GetAttribute("PlaytimeClaimed"), 1, "il faut attendre le cadeau suivant")
+clock += 1
+remotes.ClaimReward.fire(alice, "tout")
+eq(alice:GetAttribute("PlaytimeClaimed"), 1, "demande invalide ignorée")
+
+-- parrainage : Dan rejoint grâce à Alice
+local dan = makePlayer("Dan", 4)
+function dan:GetJoinData()
+	return { ReferredByPlayerId = 1 }
+end
+local aliceRecruits = alice.profile.Data.stats.scientists
+before = plotA.base.credits
+RewardService.setupPlayer(dan, dan.profile)
+check(dan.profile.Data.referrals.welcomed, "Dan reçoit un cadeau de bienvenue")
+eq(#dan.profile.Data.pendingRewards, 1, "cadeau en attente tant que Dan n'a pas de base")
+eq(alice.profile.Data.referrals.count, 1, "Alice a invité un ami")
+check(plotA.base.credits > before and alice.profile.Data.stats.scientists == aliceRecruits + 1, "Alice récompensée (crédits + paquet)")
+eq(alice:GetAttribute("ReferralCount"), 1, "nombre d'amis répliqué")
+RewardService.setupPlayer(dan, dan.profile) -- Dan revient plus tard
+eq(alice.profile.Data.referrals.count, 1, "le même ami ne compte qu'une fois")
+eq(#dan.profile.Data.pendingRewards, 1, "pas de deuxième bienvenue")
+local plotC = plots[3]
+join(dan, plotC, {})
+local danBefore = plotC.base.credits
+RewardService.tick(1)
+eq(#dan.profile.Data.pendingRewards, 0, "cadeau reçu dès que Dan a une base")
+check(plotC.base.credits > danBefore, "crédits de bienvenue")
+-- parrain sur un autre serveur
+local erin = makePlayer("Erin", 5)
+function erin:GetJoinData()
+	return { ReferredByPlayerId = 99 }
+end
+RewardService.setupPlayer(erin, erin.profile)
+check(#pushed == 1 and pushed[1][1] == 99 and pushed[1][2] == 5, "parrain absent : invitation notée pour plus tard")
+local selfie = makePlayer("Gus", 7)
+function selfie:GetJoinData()
+	return { ReferredByPlayerId = 7 }
+end
+RewardService.setupPlayer(selfie, selfie.profile)
+check(not selfie.profile.Data.referrals.welcomed and #pushed == 1, "on ne peut pas se parrainer soi-même")
+queued[98] = { 40, 41, 41 }
+local frank = makePlayer("Frank", 98)
+join(frank, plots[4], {})
+RewardService.setupPlayer(frank, frank.profile)
+eq(frank.profile.Data.referrals.count, 2, "invitations notées récompensées à la connexion (sans doublon)")
+-- paliers
+for id = 200, 203 do
+	RewardService.creditInviter(alice, id, "Ami")
+end
+eq(alice.profile.Data.referrals.count, 5, "5 amis invités")
+eq(alice.profile.Data.referrals.title, "ambassador", "palier de 5 amis : titre Ambassadeur")
+eq((RewardService.titleOf(alice)), Rewards.Titles.ambassador.text, "titre d'Ambassadeur")
+eq((RewardService.titleOf(bob)), nil, "pas de titre sans palier")
+-- jouer entre amis
+function alice:IsFriendsWithAsync(id)
+	return id == 2
+end
+function bob:IsFriendsWithAsync(id)
+	return id == 1
+end
+local multBefore = plotA.multiplier
+RewardService.refreshFriends()
+eq(plotA.friends, 1, "un ami (Bob) sur le serveur")
+check(math.abs(plotA.multiplier - multBefore * Rewards.friendMultiplier(1)) < 1e-6, "+10 % de revenus entre amis")
+check(string.find(lastNotification(alice), "amis", 1, true) ~= nil, "bonus entre amis annoncé")
+eq(plotC.friends or 0, 0, "Dan n'a pas d'ami sur le serveur")
+
+-- Événements de l'Arène -----------------------------------------------------------------------------------
+section("Événements de l'Arène")
+local Events = load("shared/Events")
+local Config = load("shared/Config")
+local TitleService = load("server/Services/TitleService")
+local EventService = load("server/Services/EventService")
+FakePlotService.teleportToHub = function(player)
+	player.Character:PivotTo(CFrame.new(0, 5, -210))
+end
+TitleService.init()
+EventService.init({
+	BaseService = BaseService,
+	PlotService = FakePlotService,
+	ArenaService = ArenaService,
+	RaidService = RaidService,
+	PlayerService = FakePlayerService,
+	TravelService = TravelService,
+	TitleService = TitleService,
+	notify = notify,
+	arena = WorldBuilder.arena,
+})
+TitleService.addProvider(RewardService.titleOf)
+local arenaModel = WorldBuilder.arena.model
+local function flatDistance(position: Vector3): number
+	return Vector3.new(position.X, 0, position.Z).Magnitude
+end
+eq(arenaModel:GetAttribute("EventPhase"), "idle", "aucun événement au départ")
+local nextAt = arenaModel:GetAttribute("EventNextAt")
+check(nextAt % Events.interval == 0 and nextAt > clock + Events.warning, "prochain événement calé sur l'horloge")
+local function freshCharacters()
+	for _, player in { alice, bob, carl, dan, erin, frank, selfie } do
+		player.Character = makeCharacter(Vector3.new(0, 3, 0))
+		CombatService.hookCharacter(player)
+		player.Character.shield = nil
+	end
+end
+freshCharacters()
+-- pas assez d'équipes : annulé
+local minTeams = Events.minTeams
+Events.minTeams = 10
+check(EventService.announce("melee", 2), "annonce")
+advance(2.5)
+eq(EventService.phase(), "idle", "pas assez d'équipes : événement annulé")
+check(string.find(lastNotification(alice), "annulé", 1, true) ~= nil, "annulation annoncée")
+Events.minTeams = minTeams
+-- le créateur lance une Mêlée
+alice:SetAttribute("IsAdmin", true)
+clock += 3
+remotes.EventAdmin.fire(bob, "start")
+eq(EventService.phase(), "idle", "seul le créateur peut lancer un événement")
+remotes.EventAdmin.fire(alice, "start", "melee")
+eq(arenaModel:GetAttribute("EventPhase"), "announce", "le créateur lance un événement")
+eq(arenaModel:GetAttribute("EventId"), "melee", "événement choisi")
+check(not EventService.announce("zone", 5), "pas deux événements à la fois")
+advance(11)
+eq(EventService.phase(), "running", "l'événement commence")
+check(EventService.isParticipant(alice) and EventService.isParticipant(bob) and EventService.isParticipant(dan), "les joueurs avec une base participent")
+check(not EventService.isParticipant(carl), "Carl (sans base) ne participe pas")
+local aliceSpot = flatDistance(alice.Character.root.Position)
+check(aliceSpot < Config.Arena.radius and aliceSpot > Config.Arena.captureRadius, "Alice est téléportée dans l'Arène")
+check(flatDistance(carl.Character.root.Position) > Config.Arena.radius + 6, "Carl sort de l'Arène avant la fermeture")
+check(arenaModel.Parent:FindFirstChild("EventDome") ~= nil, "le dôme ferme l'Arène")
+check(ArenaService.paused, "le drapeau de l'Arène est figé")
+local raidAmount, raidReason = RaidService.raidCheck(bob, plotA)
+check(raidAmount == 0 and raidReason ~= nil and string.find(raidReason, "événement", 1, true) ~= nil, "pas de pillage pendant l'événement")
+local canTravel, travelReason = TravelService.check(alice, "base")
+check(not canTravel and travelReason ~= nil and string.find(travelReason, "Arène", 1, true) ~= nil, "pas de téléportation pendant l'événement")
+alice.Character:PivotTo(CFrame.new(0, 3, 300))
+advance(0.5)
+check(flatDistance(alice.Character.root.Position) < Config.Arena.radius, "un participant sorti est ramené dans l'Arène")
+-- une élimination = un point
+bob.Character.shield = nil
+alice.Character.shield = nil
+CombatService.damage(bob, 500, { player = alice, label = "test" })
+eq(EventService.scoreOf(plotA), 1, "Mêlée : élimination = 1 point")
+eq(arenaModel:GetAttribute("EventScores"), Events.encodeScores({ [plotA.id] = 1, [plotB.id] = 0, [plotC.id] = 0, [4] = 0 }), "scores répliqués")
+local respawn = FakePlayerService.spawnOverride(bob)
+check(respawn ~= nil and flatDistance(respawn.Position) < Config.Arena.radius, "un participant éliminé réapparaît dans l'Arène")
+eq(FakePlayerService.spawnOverride(carl), nil, "les autres réapparaissent normalement")
+-- fin et récompenses
+local creditsA, creditsB = plotA.base.credits, plotB.base.credits
+advance(Events.duration)
+eq(EventService.phase(), "results", "fin de l'événement")
+check(EventService.isChampion(alice) and not EventService.isChampion(bob), "Alice est championne")
+check(plotA.champion == true and plotB.champion ~= true, "sa base a le bonus des champions")
+check(plotA.base.credits - creditsA >= Events.winnerMinimum, "récompense des gagnants")
+check(plotB.base.credits - creditsB >= Events.participationMinimum, "récompense de participation")
+eq(arenaModel:GetAttribute("ChampionEventId"), "melee", "champions répliqués")
+eq(alice.profile.Data.stats.eventWins, 1, "victoire comptée")
+TitleService.refreshAll()
+eq(alice:GetAttribute("Title"), Events.ById.melee.title, "titre de champion (prioritaire sur Ambassadeur)")
+eq(bob:GetAttribute("Title") or "", "", "pas de titre pour Bob")
+plotA.champion = false
+BaseService.refreshStats(plotA)
+local normal = plotA.multiplier
+EventService.refreshChampions()
+check(math.abs(plotA.multiplier - normal * Events.championBonus) < 1e-6, "+25 % de revenus pour les champions")
+advance(Events.resultsTime + 0.5)
+eq(EventService.phase(), "idle", "retour au calme")
+eq(arenaModel.Parent:FindFirstChild("EventDome"), nil, "le dôme disparaît")
+check(not ArenaService.paused, "le drapeau de l'Arène redevient prenable")
+check((alice.Character.root.Position - plotA.slot.spawnCFrame.Position).Magnitude < 1, "chacun rentre dans sa base")
+check(arenaModel:GetAttribute("EventNextAt") > clock, "prochain événement programmé")
+-- Drapeau d'or : Bob le prend, le garde, le perd
+freshCharacters()
+check(EventService.announce("goldflag", 1), "annonce du Drapeau d'or")
+advance(1.5)
+eq(EventService.current().id, "goldflag", "Drapeau d'or en cours")
+local flagPosition = EventService.debugState().flagPosition
+bob.Character:PivotTo(CFrame.new(flagPosition + Vector3.new(1, 3, 0)))
+advance(0.5)
+eq(EventService.debugState().flagCarrier, bob, "Bob attrape le drapeau d'or")
+advance(5)
+check(EventService.scoreOf(plotB) >= 4, "chaque seconde portée rapporte un point")
+bob.Character.shield = nil
+CombatService.damage(bob, 500, { player = alice, label = "test" })
+advance(0.25)
+eq(EventService.debugState().flagCarrier, nil, "le porteur éliminé lâche le drapeau")
+eq(EventService.scoreOf(plotA), 0, "pas de point par élimination dans cet événement")
+advance(Events.duration)
+check(EventService.isChampion(bob) and not EventService.isChampion(alice), "les champions changent à chaque événement")
+TitleService.refreshAll()
+eq(alice:GetAttribute("Title"), Rewards.Titles.ambassador.text, "Alice retrouve son titre d'Ambassadeur")
+eq(bob:GetAttribute("Title"), Events.ById.goldflag.title, "Bob porte le titre du Drapeau d'or")
+check(plotB.champion == true and plotA.champion ~= true, "le bonus passe à la base de Bob")
+advance(Events.resultsTime + 0.5)
+-- Pluie de cristaux et zone mouvante
+freshCharacters()
+check(EventService.announce("crystals", 1), "annonce de la Pluie de cristaux")
+advance(1.5)
+advance(3)
+check(EventService.debugState().crystals > 0, "des cristaux tombent")
+advance(Events.duration + Events.resultsTime + 1)
+check(EventService.announce("zone", 1), "annonce de la Zone mouvante")
+advance(1.5)
+local zoneCenter = EventService.debugState().zoneCenter
+dan.Character:PivotTo(CFrame.new(zoneCenter + Vector3.new(0, 3, 0)))
+advance(3)
+check(EventService.scoreOf(plotC) >= 2, "seul dans la zone : des points")
+local zoneScore = EventService.scoreOf(plotC)
+frank.Character:PivotTo(CFrame.new(EventService.debugState().zoneCenter + Vector3.new(1, 3, 0)))
+dan.Character:PivotTo(CFrame.new(EventService.debugState().zoneCenter + Vector3.new(0, 3, 0)))
+advance(2)
+check(EventService.scoreOf(plotC) - zoneScore < 0.5, "zone disputée : personne ne marque")
+advance(Events.duration + Events.resultsTime + 1)
+eq(EventService.phase(), "idle", "cycle complet")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

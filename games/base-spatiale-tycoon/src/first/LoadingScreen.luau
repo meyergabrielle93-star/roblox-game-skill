@@ -31,6 +31,9 @@ LoadingScreen.Tips = {
 	"Les tours de contrôle et les barrières laser défendent ta base même quand tu es absent.",
 	"Le saut hyperespace remet tout à zéro, mais donne +50 % de revenus pour toujours.",
 	"Les boutons « Ma base » et « Boutique » en haut de l'écran te téléportent.",
+	"Toutes les 30 minutes, un événement dans l'Arène : l'équipe gagnante a +25 % de revenus et un titre !",
+	"Connecte-toi chaque jour : le 7e jour de suite donne un Paquet Prix Nobel.",
+	"Invite tes amis : chaque ami qui rejoint te rapporte un Paquet Ingénieur.",
 }
 
 local GOLD = Color3.fromRGB(235, 200, 130)

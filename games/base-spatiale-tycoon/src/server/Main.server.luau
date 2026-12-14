@@ -32,6 +32,9 @@ local ThemeService = require(Services.ThemeService)
 local ElevatorService = require(Services.ElevatorService)
 local ReportService = require(Services.ReportService)
 local GearService = require(Services.GearService)
+local TitleService = require(Services.TitleService)
+local RewardService = require(Services.RewardService)
+local EventService = require(Services.EventService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -78,16 +81,37 @@ ResearchService.init(plots, {
 	PlotService = PlotService,
 	notify = notify,
 })
+TitleService.init()
+RewardService.init({
+	BaseService = BaseService,
+	PlotService = PlotService,
+	ResearchService = ResearchService,
+	notify = notify,
+})
+EventService.init({
+	BaseService = BaseService,
+	PlotService = PlotService,
+	ArenaService = ArenaService,
+	RaidService = RaidService,
+	PlayerService = PlayerService,
+	TravelService = TravelService,
+	TitleService = TitleService,
+	notify = notify,
+	arena = WorldBuilder.arena,
+})
+TitleService.addProvider(RewardService.titleOf) -- après les champions (priorité plus basse)
 
 local function onPlayerAdded(player: Player)
 	PlayerService.hookCharacter(player)
 	CombatService.hookCharacter(player)
+	TitleService.hookCharacter(player)
 	local profile = DataService.loadPlayer(player)
 	if not profile then
 		return
 	end
 	PlayerService.setupPlayer(player, profile)
 	MonetizationService.loadPasses(player)
+	RewardService.setupPlayer(player, profile)
 	notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
 end
 

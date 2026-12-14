@@ -235,6 +235,7 @@ local FakeRandom = {
 
 local serverLoad = makeLoader({
 	Workspace = Workspace,
+	Players = { GetPlayers = function() return {} end },
 	Lighting = dataModel:GetService("Lighting"),
 	ServerStorage = dataModel:GetService("ServerStorage"),
 	ReplicatedStorage = { WaitForChild = function() return moduleProxy("shared") end },
@@ -563,6 +564,12 @@ local clientLoad = makeLoader({
 	Debris = { AddItem = function() end },
 	TextChatService = {},
 	StarterGui = { SetCoreGuiEnabled = function() end },
+	SocialService = {
+		CanSendGameInviteAsync = function()
+			return true
+		end,
+		PromptGameInvite = function() end,
+	},
 	UserInputService = {
 		VREnabled = false,
 		GamepadEnabled = false,
@@ -610,6 +617,8 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/SkyController").init()
 	clientLoad("client/Controllers/ReportPanel").init()
 	clientLoad("client/Controllers/Jetpack").init()
+	clientLoad("client/Controllers/RewardsPanel").init()
+	clientLoad("client/Controllers/EventBanner").init()
 end)
 
 local function openAll(label: string)
@@ -952,6 +961,94 @@ step("armures et jet pack sur un vrai personnage", function()
 		end
 	end
 	assert(math.abs(burned - config.fuel) < 0.05, "durée de vol = réservoir")
+end)
+
+step("récompenses, événements et titres", function()
+	local RewardsPanel = clientLoad("client/Controllers/RewardsPanel")
+	local EventBanner = clientLoad("client/Controllers/EventBanner")
+	local Rewards = clientLoad("shared/Rewards")
+	local Events = clientLoad("shared/Events")
+	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
+	local menuButton = gui:FindFirstChild("Menu"):FindFirstChild("Rewards")
+	assert(menuButton and menuButton:FindFirstChild("Badge"), "bouton Récompenses avec pastille")
+	local modal = gui:FindFirstChild("Rewards")
+	assert(modal, "fenêtre Récompenses absente")
+	local content = modal:FindFirstChild("Content")
+	local calendar = content:FindFirstChild("Calendar")
+	local cards = 0
+	for _, child in calendar:GetChildren() do
+		if string.match(child.Name, "^Day%d$") then
+			cards += 1
+		end
+	end
+	assert(cards == #Rewards.Daily, "7 jours dans le calendrier")
+	attributes.DailyStreak = 0
+	attributes.DailyLastDay = -1
+	attributes.PlaytimeDay = Rewards.dayIndex(os.time())
+	attributes.PlaytimeSeconds = 6 * 60
+	attributes.PlaytimeClaimed = 0
+	attributes.ReferralCount = 2
+	attributes.PendingRewards = 1
+	RewardsPanel.refresh()
+	assert(RewardsPanel.hasClaimable(), "récompense du jour disponible")
+	local claim = content:FindFirstChild("ClaimDaily")
+	if clientLoad("client/Controllers/State").plot then
+		assert(claim.Text == "🎁 Récupérer le jour 1" and claim:GetAttribute("Enabled") ~= false, "bouton Récupérer le jour 1")
+	else
+		assert(string.find(claim.Text, "base", 1, true), "sans base : bouton qui l'explique (" .. claim.Text .. ")")
+	end
+	local gift1 = content:FindFirstChild("Gift1"):FindFirstChild("Claim")
+	local gift2 = content:FindFirstChild("Gift2"):FindFirstChild("Claim")
+	assert(not string.find(gift1.Text, "dans", 1, true), "premier cadeau prêt")
+	assert(string.find(gift2.Text, "dans", 1, true) and gift2:GetAttribute("Enabled") == false, "cadeau suivant verrouillé")
+	attributes.DailyStreak = 3
+	attributes.DailyLastDay = Rewards.dayIndex(os.time())
+	attributes.PlaytimeClaimed = 1
+	RewardsPanel.refresh()
+	assert(string.find(claim.Text, "Prochaine", 1, true) and claim:GetAttribute("Enabled") == false, "déjà récupérée aujourd'hui")
+	assert(not RewardsPanel.hasClaimable(), "plus rien à récupérer")
+	assert(calendar:FindFirstChild("Day3"):FindFirstChild("Check").Visible, "jour 3 coché")
+	assert(not calendar:FindFirstChild("Day4"):FindFirstChild("Check").Visible, "jour 4 pas encore")
+	assert(RewardsPanel.shortText(Rewards.Daily[7]) ~= "", "texte court des récompenses")
+	-- bandeau des événements, pour chaque phase
+	local arena = RealInstance.new("Model")
+	local now = 5000
+	arena:SetAttribute("EventPhase", "idle")
+	arena:SetAttribute("EventNextAt", now + 754)
+	assert(string.find(EventBanner.describe(arena, now).header, "12:34", 1, true), "compte à rebours du prochain événement")
+	arena:SetAttribute("EventPhase", "announce")
+	arena:SetAttribute("EventId", "goldflag")
+	arena:SetAttribute("EventStartsAt", now + 42)
+	local view = EventBanner.describe(arena, now)
+	assert(string.find(view.header, "Drapeau d'or", 1, true) and string.find(view.header, "0:42", 1, true), "annonce")
+	arena:SetAttribute("EventPhase", "running")
+	arena:SetAttribute("EventEndsAt", now + 100)
+	arena:SetAttribute("EventScores", Events.encodeScores({ [1] = 4, [2] = 9, [3] = 4 }))
+	arena:SetAttribute("EventInfo", "🏴 Bob porte le drapeau d'or")
+	view = EventBanner.describe(arena, now)
+	assert(view.scores[1].id == 2 and view.scores[2].id == 1 and view.scores[3].id == 3, "classement trié")
+	assert(view.info and string.find(view.info, "Bob", 1, true), "info du moment")
+	arena:SetAttribute("EventPhase", "results")
+	arena:SetAttribute("ChampionNames", "Alice & Bob")
+	assert(string.find(EventBanner.describe(arena, now).header, "Alice & Bob gagnent", 1, true), "résultats")
+	assert(EventBanner.clockText(3725) == "1:02:05" and EventBanner.clockText(65) == "1:05", "format des durées")
+	assert(gui:FindFirstChild("EventBanner"), "bandeau des événements affiché")
+	-- titre au-dessus de la tête
+	local TitleService = serverLoad("server/Services/TitleService")
+	local character = RealInstance.new("Model")
+	local head = RealInstance.new("Part")
+	head.Name = "Head"
+	head.Parent = character
+	local tag = TitleService.buildTag(character, "⚔️ Gladiateurs de l'Arène", roblox.Color3.fromRGB(255, 200, 60))
+	assert(tag and tag.Parent == head and tag:FindFirstChild("Title").Text == "⚔️ Gladiateurs de l'Arène", "titre au-dessus de la tête")
+	TitleService.buildTag(character, "🤝 Ambassadeur", roblox.Color3.fromRGB(120, 220, 255))
+	local count = 0
+	for _, child in head:GetChildren() do
+		if child.Name == "TitleTag" then
+			count += 1
+		end
+	end
+	assert(count == 1, "un seul titre à la fois")
 end)
 
 step("écran de chargement", function()

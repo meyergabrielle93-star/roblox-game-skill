@@ -54,6 +54,8 @@ local travelFrame: Frame
 local travelButtons: { [string]: TextButton } = {}
 local revengeButton: TextButton
 local toastFrame: Frame
+local banner: GuiObject? = nil -- bandeau des événements de l'Arène (EventBanner), sous les boutons de téléportation
+local bannerHeight = 0
 
 -- Mise à l'échelle selon la taille de l'écran (téléphone -> écran large).
 local function currentScale(): number
@@ -316,7 +318,28 @@ local function layoutTop()
 	flagFrame.Position = UDim2.new(1, -MARGIN, 0, MARGIN + (TOP_HEIGHT + 6) * scale)
 	toastFrame.Position = UDim2.new(1, -MARGIN, 0, MARGIN + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 10) * scale)
 	travelFrame.Position = UDim2.new(0.5, 0, 0, MARGIN)
-	revengeButton.Position = UDim2.new(0.5, 0, 0, MARGIN + (TRAVEL_HEIGHT + 8) * scale)
+	local below = MARGIN + (TRAVEL_HEIGHT + 6) * scale
+	if banner then
+		banner.Position = UDim2.new(0.5, 0, 0, below)
+		if banner.Visible and bannerHeight > 0 then
+			below += (bannerHeight + 6) * scale
+		end
+	end
+	revengeButton.Position = UDim2.new(0.5, 0, 0, below + 2 * scale)
+end
+
+-- Bandeau des événements : placé sous les boutons de téléportation, le bouton de Vengeance en dessous.
+function Hud.attachBanner(frame: GuiObject)
+	banner = frame
+	Hud.scaled(frame)
+	layoutTop()
+end
+
+function Hud.setBannerHeight(height: number)
+	if height ~= bannerHeight then
+		bannerHeight = height
+		layoutTop()
+	end
 end
 
 -- Construction --------------------------------------------------------------------------------------
@@ -509,12 +532,13 @@ function Hud.init()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(176, 7 * 56),
+		Size = UDim2.fromOffset(176, 8 * 56),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Widgets.list(10) })
 	Hud.scaled(menu)
 	local entries = {
+		{ key = "Rewards", text = "🎁  Récompenses" },
 		{ key = "Team", text = "👥  Équipe" },
 		{ key = "Combat", text = "⚔️  Combat" },
 		{ key = "Research", text = "🔬  Recherche" },

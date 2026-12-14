@@ -1,5 +1,5 @@
 --[[
-	ChatTags — ajoute [VIP] devant les messages des joueurs qui ont le pass VIP.
+	ChatTags — ajoute [VIP] et le titre du joueur (champions de l'Arène, parrainage) devant ses messages.
 	(Fonctionne avec le chat moderne TextChatService, activé par défaut.)
 ]]
 
@@ -14,8 +14,19 @@ function ChatTags.init()
 		local source = message.TextSource
 		if source then
 			local speaker = Players:GetPlayerByUserId(source.UserId)
+			local prefix = message.PrefixText
 			if speaker and speaker:GetAttribute("Pass_VIP") == true then
-				properties.PrefixText = '<font color="#FFC83C">[VIP]</font> ' .. message.PrefixText
+				prefix = '<font color="#FFC83C">[VIP]</font> ' .. prefix
+			end
+			-- titre (champions de l'Arène, parrainage)
+			local title = speaker and speaker:GetAttribute("Title")
+			if typeof(title) == "string" and title ~= "" then
+				local color = speaker:GetAttribute("TitleColor")
+				local hex = if typeof(color) == "Color3" then color:ToHex() else "FFC83C"
+				prefix = '<font color="#' .. hex .. '">[' .. title .. "]</font> " .. prefix
+			end
+			if prefix ~= message.PrefixText then
+				properties.PrefixText = prefix
 			end
 		end
 		return properties

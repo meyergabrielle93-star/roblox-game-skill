@@ -43,6 +43,8 @@ export type Plot = {
 	meteorState: any?,
 	defense: any?,
 	hasFlag: boolean?, -- géré par ArenaService
+	champion: boolean?, -- géré par EventService (gagnants du dernier événement)
+	friends: number?, -- géré par RewardService (amis présents sur le serveur)
 	vaultLockedUntil: number?, -- géré par RaidService (os.time)
 }
 
@@ -248,6 +250,7 @@ function PlotService.init(slots: { WorldBuilder.PlotSlot }, deps: { BaseService:
 			busy = false,
 		}
 		table.insert(plots, plot)
+		slot.model:SetAttribute("PlotColor", slot.color) -- couleur d'équipe (classement des événements)
 		refreshVisuals(plot)
 
 		slot.claimPad.Touched:Connect(function(hit)
