@@ -168,8 +168,8 @@ local function moduleProxy(path: string): any
 	})
 end
 
-local function makeLoader(services: { [string]: any }, globals: { [string]: any })
-	local cache = {}
+local function makeLoader(services: { [string]: any }, globals: { [string]: any }, overrides: { [string]: any }?)
+	local cache = table.clone(overrides or {})
 	local fakeGame = {
 		GetService = function(_, name)
 			return services[name] or error("service non simulé : " .. name)
@@ -687,6 +687,7 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/RewardsPanel").init()
 	clientLoad("client/Controllers/EventBanner").init()
 	clientLoad("client/Controllers/SeasonPanel").init()
+	clientLoad("client/Controllers/TutorialController").init()
 end)
 
 local function openAll(label: string)
@@ -1379,6 +1380,116 @@ step("écran de chargement", function()
 	screen:close()
 	assert(screen.closed, "fermeture")
 	gui:Destroy()
+end)
+
+step("tutoriel : stations d'entraînement, interface de NOVA et diplôme", function()
+	local Tutorial = serverLoad("shared/Tutorial")
+	local Items = serverLoad("shared/Items")
+	-- chargeur à part : la sauvegarde (ProfileStore) et la production physique ne servent pas ici
+	local tutorialLoad = makeLoader({
+		Workspace = Workspace,
+		Players = { GetPlayers = function() return {} end, PlayerRemoving = { Connect = function() end } },
+		Lighting = dataModel:GetService("Lighting"),
+		ServerStorage = dataModel:GetService("ServerStorage"),
+		ReplicatedStorage = { WaitForChild = function() return moduleProxy("shared") end },
+		RunService = { IsServer = function() return true end },
+	}, { Instance = FakeInstance, Random = FakeRandom }, {
+		["server/Services/DataService"] = {},
+		["server/Services/ProductionService"] = {},
+	})
+	local TutorialService = tutorialLoad("server/Services/TutorialService")
+	-- les stations sont loin de la carte (au-delà des montagnes) et ne se touchent pas
+	local f = Tutorial.Stations.floor
+	local halfDiagonal = math.sqrt(math.max(-f.x1, f.x2) ^ 2 + math.max(-f.z1, f.z2) ^ 2)
+	local origins = {}
+	for index = 1, Tutorial.Stations.count do
+		local origin = Tutorial.stationOrigin(index)
+		local p = origin.Position
+		assert(roblox.Vector3.new(p.X, 0, p.Z).Magnitude - halfDiagonal > 560, "station " .. index .. " loin de la carte")
+		assert(p.Y > 200, "station " .. index .. " en orbite, au-dessus des montagnes")
+		for other, previous in origins do
+			assert((previous.Position - p).Magnitude > 2 * halfDiagonal + 20, "stations " .. other .. " et " .. index .. " séparées")
+		end
+		origins[index] = origin
+		-- point d'apparition sur la plateforme
+		local spawn = origin:PointToObjectSpace(Tutorial.spawnCFrame(origin).Position)
+		assert(spawn.X > f.x1 and spawn.X < f.x2 and spawn.Z > f.z1 and spawn.Z < f.z2, "apparition sur la plateforme")
+	end
+	-- construction d'une station : boutons des 5 constructions, coffre, NOVA, présentoir du paquet
+	local holder = RealInstance.new("Folder")
+	local station, parts = TutorialService.buildStation(holder, origins[1], "Station_1")
+	local pads = station:FindFirstChild("Pads")
+	for _, itemId in Tutorial.Items do
+		local pad = pads:FindFirstChild(itemId)
+		assert(pad and parts.pads[itemId] == pad, "bouton " .. itemId)
+		local rel = origins[1]:PointToObjectSpace(pad.CFrame.Position)
+		assert(rel.X > f.x1 and rel.X < f.x2 and rel.Z > f.z1 and rel.Z < f.z2, itemId .. " : bouton sur la plateforme")
+	end
+	local static = station:FindFirstChild("Static")
+	for _, name in { "Vault", "Nova", "WelcomePack" } do
+		assert(static:FindFirstChild(name), name .. " présent")
+	end
+	local door = static:FindFirstChild("Vault"):FindFirstChild("Door")
+	local doorRel = origins[1]:PointToObjectSpace(door.CFrame.Position)
+	assert(doorRel.X > f.x1 and doorRel.X < f.x2 and doorRel.Z > f.z1 and doorRel.Z < f.z2, "coffre sur la plateforme")
+	local stand = static:FindFirstChild("WelcomePack")
+	assert(stand:FindFirstChild("Pack"), "paquet de bienvenue")
+	assert(stand:FindFirstChild("Column"):FindFirstChild("PackPrompt"), "bouton du paquet de bienvenue")
+	assert(Items.Layout.Vault ~= nil, "plan du coffre")
+
+	-- interface du joueur
+	local TutorialController = clientLoad("client/Controllers/TutorialController")
+	local folder = RealInstance.new("Folder")
+	folder.Name = "Tutorial"
+	station.Parent = folder
+	for _, stepInfo in Tutorial.Steps do
+		local target = TutorialController.targetFor(stepInfo.id, station)
+		if stepInfo.item then
+			assert(target == pads:FindFirstChild(stepInfo.item), stepInfo.id .. " : flèche sur le bouton")
+		elseif stepInfo.id == "collect" or stepInfo.id == "watch" then
+			assert(target == door, stepInfo.id .. " : flèche sur le coffre")
+		elseif stepInfo.id == "pack" then
+			assert(target == stand:FindFirstChild("Column"), "flèche sur le paquet")
+		end
+	end
+	assert(TutorialController.targetFor("raid", station) == nil, "pas de flèche sans drone")
+	assert(TutorialController.targetFor("drill_1", nil) == nil, "pas de flèche sans station")
+
+	local gui = TutorialController.build(playerGui)
+	local function render(stepId: string, credits: number?, scientist: string?)
+		TutorialController.render(gui, { step = stepId, credits = credits or 0, vault = 35, scientist = scientist or "" })
+	end
+	render("welcome")
+	assert(gui.Enabled, "interface du tutoriel affichée")
+	assert(gui:FindFirstChild("Nova"):FindFirstChild("Continue").Visible, "bouton Continuer à l'accueil")
+	render("drill_1")
+	assert(not gui:FindFirstChild("Nova"):FindFirstChild("Continue").Visible, "plus de Continuer ensuite")
+	assert(string.find(gui:FindFirstChild("Goal"):FindFirstChild("Text").Text, "offerte", 1, true), "première foreuse offerte")
+	render("solar", 0)
+	assert(string.find(gui:FindFirstChild("Goal"):FindFirstChild("Text").Text, "coffre", 1, true), "objectif : vider le coffre si pas assez")
+	assert(string.find(gui:FindFirstChild("Wallet"):FindFirstChild("Vault").Text, "35", 1, true), "coffre de la station affiché")
+	local dots = gui:FindFirstChild("Goal"):FindFirstChild("Dots")
+	local solarIndex = table.find(TutorialController.Dots, "solar")
+	assert(dots:FindFirstChild("Dot" .. solarIndex).BackgroundColor3 ~= dots:FindFirstChild("Dot" .. (solarIndex + 1)).BackgroundColor3, "pastille de l'étape en cours")
+	render("graduate", 0, "zoe")
+	local diploma = gui:FindFirstChild("Diploma")
+	assert(diploma.Visible and not gui:FindFirstChild("Nova").Visible, "diplôme à la fin")
+	assert(diploma:FindFirstChild("Prizes"):FindFirstChild("Scientist"):FindFirstChild("Value").Text == "Zoé Pipette", "scientifique dans la prime")
+	assert(string.find(diploma:FindFirstChild("Prizes"):FindFirstChild("Credits"):FindFirstChild("Value").Text, "%d"), "crédits dans la prime")
+	render("")
+	assert(not gui.Enabled, "interface cachée hors tutoriel")
+	gui:Destroy()
+
+	-- mode tutoriel du HUD : menus cachés, fenêtres bloquées (sauf réglages)
+	Hud.setTutorialMode(true)
+	assert(not Hud.gui:FindFirstChild("Menu").Visible and not Hud.gui:FindFirstChild("Credits").Visible, "HUD caché pendant le tutoriel")
+	Hud.open("Shop")
+	assert(not Hud.isOpen("Shop"), "pas de boutique pendant le tutoriel")
+	Hud.open("Settings")
+	assert(Hud.isOpen("Settings"), "réglages accessibles")
+	Hud.close()
+	Hud.setTutorialMode(false)
+	assert(Hud.gui:FindFirstChild("Menu").Visible and Hud.gui:FindFirstChild("Credits").Visible, "HUD revenu après le tutoriel")
 end)
 
 step("cinématique d'annonce de la saison", function()

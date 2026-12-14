@@ -126,6 +126,12 @@ local function viaElevator(plot: Model?, root: BasePart?, targetPart: BasePart?)
 end
 
 local function update()
+	-- pendant le tutoriel, c'est NOVA qui guide (TutorialController)
+	local tutorialStep = Players.LocalPlayer:GetAttribute("TutorialStep")
+	if typeof(tutorialStep) == "string" and tutorialStep ~= "" then
+		beam.Enabled = false
+		return
+	end
 	local root = rootPart()
 	local targetPart: BasePart? = nil
 	local hint: string? = nil

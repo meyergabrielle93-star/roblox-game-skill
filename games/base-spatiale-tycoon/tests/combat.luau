@@ -396,7 +396,7 @@ local function load(path: string): any
 			JobId = "0123456789abcdef",
 			GetService = function(_, name)
 				-- le décor est construit dans le vrai Workspace ; les rayons passent par le faux
-				if name == "Workspace" and (path == "server/Services/WorldBuilder" or path == "server/Services/ModelLibrary") then
+				if name == "Workspace" and (path == "server/Services/WorldBuilder" or path == "server/Services/ModelLibrary" or path == "server/Services/TutorialService") then
 					return RealWorkspace
 				end
 				return services[name] or error("service non simulé : " .. name)
@@ -507,13 +507,17 @@ local function withPivot(real: any): any
 	end
 	return setmetatable({}, {
 		__index = function(_, key)
+			-- sans PrimaryPart, Roblox pivote autour du modèle : ici, autour de sa première pièce
+			local function anchor(): BasePart
+				return real.PrimaryPart or real:FindFirstChildWhichIsA("BasePart", true)
+			end
 			if key == "GetPivot" then
 				return function()
-					return real.PrimaryPart.CFrame
+					return anchor().CFrame
 				end
 			elseif key == "PivotTo" then
 				return function(_, target)
-					local delta = target * real.PrimaryPart.CFrame:Inverse()
+					local delta = target * anchor().CFrame:Inverse()
 					for _, descendant in real:GetDescendants() do
 						if descendant:IsA("BasePart") then
 							descendant.CFrame = delta * descendant.CFrame
@@ -2173,6 +2177,218 @@ seasonTime = Season.Current.endsAt + Season.Current.claimGrace + 60
 clock += 1
 remotes.SeasonAction.fire(carl, "claimAll")
 check(string.find(lastNotification(carl), "terminée", 1, true) ~= nil, "plus de récompenses une semaine après la saison")
+
+-- Tutoriel des nouveaux joueurs -----------------------------------------------------------------------
+section("Tutoriel")
+do
+	local Tutorial = load("shared/Tutorial")
+	local refreshed = 0
+	overrides["server/Services/ProductionService"] = {
+		attach = function(plot)
+			plot.production = {}
+		end,
+		detach = function(plot)
+			plot.production = nil
+		end,
+		refresh = function()
+			refreshed += 1
+		end,
+	}
+	-- Lune n'a pas Model:PivotTo : le paquet du présentoir passe par l'enveloppe withPivot
+	local RealPreviewModels = load("server/Services/PreviewModels")
+	overrides["server/Services/PreviewModels"] = setmetatable({
+		build = function(key)
+			local model = RealPreviewModels.build(key)
+			return if model then withPivot(model) else nil
+		end,
+	}, { __index = RealPreviewModels })
+	local TutorialService = load("server/Services/TutorialService")
+	-- les vraies pièces de Lune n'ont pas d'événements : on garde les fonctions branchées
+	local handlers: { [any]: { [string]: (...any) -> () } } = {}
+	TutorialService.connect = function(owner, eventName, callback)
+		handlers[owner] = handlers[owner] or {}
+		handlers[owner][eventName] = callback
+	end
+	local hubTeleports = 0
+	FakePlotService.teleportToHub = function()
+		hubTeleports += 1
+	end
+	TutorialService.init({
+		PlotService = FakePlotService,
+		RewardService = RewardService,
+		ResearchService = ResearchService,
+		PlayerService = FakePlayerService,
+		TravelService = TravelService,
+		notify = notify,
+	})
+	local function newcomer(name: string, userId: number)
+		local player = makePlayer(name, userId)
+		player.profile.Data.pendingRewards = {}
+		RewardService.setupPlayer(player, player.profile)
+		return player
+	end
+	local nina = newcomer("Nina", 9001)
+	check(TutorialService.setupPlayer(nina, nina.profile), "nouveau joueur : le tutoriel commence")
+	eq(nina:GetAttribute("TutorialStep"), "welcome", "première étape : accueil de NOVA")
+	local session = TutorialService.session(nina)
+	local station = RealWorkspace:FindFirstChild("Tutorial")
+	station = station and station:FindFirstChild(nina:GetAttribute("TutorialStation"))
+	check(station ~= nil, "station d'entraînement construite")
+	local spawnPos = nina.Character.root.Position
+	check(Vector3.new(spawnPos.X, 0, spawnPos.Z).Magnitude > 600, "le joueur est envoyé sur la station, loin de la carte")
+	check(TravelService.blockReason(nina) ~= nil, "pas de téléportation pendant le tutoriel")
+	check(TravelService.blockReason(alice) == nil or not string.find(TravelService.blockReason(alice) or "", "tutoriel"), "les autres joueurs ne sont pas bloqués")
+	check(FakePlayerService.spawnOverride(nina) ~= nil, "réapparition sur la station")
+	check(FakePlayerService.spawnOverride(alice) == nil, "réapparition normale pour les autres")
+
+	local function pad(itemId: string)
+		return session.pads[itemId]
+	end
+	local function touch(player, itemId: string)
+		handlers[pad(itemId)].Touched(player.Character.root)
+	end
+	local function act(player, action)
+		clock += 1
+		remotes.Tutorial.fire(player, action)
+	end
+	local function visiblePads(): number
+		local count = 0
+		for _, p in session.pads do
+			if p.Transparency == 0 then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	-- un seul bouton visible, celui de l'étape
+	eq(visiblePads(), 0, "pas de bouton pendant l'accueil")
+	touch(nina, "drill_1")
+	check(not session.owned.drill_1, "on ne construit pas pendant l'accueil")
+	act(nina, "graduate")
+	check(TutorialService.isInTutorial(nina), "pas de diplôme avant la fin")
+	act(nina, "continue")
+	eq(nina:GetAttribute("TutorialStep"), "drill_1", "après l'accueil : construire la foreuse")
+	eq(visiblePads(), 1, "un seul bouton visible")
+	touch(nina, "solar")
+	check(not session.owned.solar, "pas d'achat hors de l'étape")
+	touch(nina, "drill_1")
+	check(session.owned.drill_1, "foreuse offerte construite")
+	check(session.plot.slot.buildings:FindFirstChild("drill_1") ~= nil or #session.plot.slot.buildings:GetChildren() > 0, "le bâtiment apparaît sur la station")
+	eq(nina:GetAttribute("TutorialStep"), "watch", "étape : regarder les cristaux")
+	check(session.plot.multiplier == Tutorial.SpeedMultiplier, "crédits d'entraînement accélérés")
+
+	-- les cristaux remplissent le coffre de la station (pas une vraie base)
+	session.plot.addToVault(Tutorial.WatchVault + 10)
+	TutorialService.tick(0.25)
+	eq(nina:GetAttribute("TutorialStep"), "collect", "coffre assez rempli : le vider")
+	eq(nina:GetAttribute("TutorialVault"), Tutorial.WatchVault + 10, "coffre de la station affiché")
+	handlers[session.vaultInfo.collectPrompt].Triggered(bob)
+	eq(session.vault, Tutorial.WatchVault + 10, "un autre joueur ne vide pas le coffre de la station")
+	handlers[session.vaultInfo.collectPrompt].Triggered(nina)
+	eq(nina:GetAttribute("TutorialCredits"), Tutorial.WatchVault + 10, "crédits d'entraînement dans le portefeuille")
+	eq(nina:GetAttribute("TutorialStep"), "drill_2", "coffre vidé : deuxième foreuse")
+	touch(nina, "drill_2")
+	eq(nina:GetAttribute("TutorialStep"), "solar", "deuxième foreuse construite")
+	touch(nina, "solar")
+	check(not session.owned.solar, "pas assez de crédits : pas d'achat")
+	check(string.find(lastNotification(nina), "coffre", 1, true) ~= nil, "NOVA rappelle de vider le coffre")
+	session.plot.addToVault(Tutorial.cost("solar"))
+	handlers[session.vaultInfo.collectPrompt].Triggered(nina)
+	eq(nina:GetAttribute("TutorialStep"), "solar", "vider le coffre plus tard ne saute pas d'étape")
+	touch(nina, "solar")
+	eq(nina:GetAttribute("TutorialStep"), "raid", "panneaux construits : alerte au drone")
+
+	-- le drone pillard vole le coffre jusqu'à ce qu'on le repousse
+	local realDrone = session.drone
+	check(realDrone ~= nil and realDrone.Parent ~= nil, "un drone pillard apparaît")
+	session.plot.addToVault(200)
+	session.drone = withPivot(realDrone)
+	for _ = 1, 160 do
+		TutorialService.tick(0.25)
+	end
+	check(session.vault < 200, "le drone arrivé au coffre vole des crédits")
+	session.drone = realDrone
+	local repel = realDrone:FindFirstChild("RepelPrompt", true)
+	handlers[repel].Triggered(bob)
+	check(session.drone ~= nil, "un autre joueur ne repousse pas le drone")
+	handlers[repel].Triggered(nina)
+	check(session.drone == nil and realDrone.Parent == nil, "drone repoussé et détruit")
+	eq(nina:GetAttribute("TutorialStep"), "drill_3", "drone repoussé : foreuse à plasma")
+	session.plot.addToVault(Tutorial.cost("drill_3"))
+	handlers[session.vaultInfo.collectPrompt].Triggered(nina)
+	touch(nina, "drill_3")
+	eq(nina:GetAttribute("TutorialStep"), "pack", "étape : paquet de bienvenue")
+
+	-- paquet de bienvenue : un scientifique Rare ou mieux
+	local sentBefore = #sent
+	handlers[session.packPrompt].Triggered(nina)
+	local kind = Research.ScientistById[nina:GetAttribute("TutorialScientist")]
+	check(kind ~= nil and Research.RarityRank[kind.rarity] >= Research.RarityRank.rare, "scientifique Rare ou mieux")
+	check(#sent > sentBefore and sent[#sent].remote == "Effect" and sent[#sent].args[2] == "scientist", "animation d'ouverture du paquet")
+	handlers[session.packPrompt].Triggered(nina)
+	eq(nina:GetAttribute("TutorialScientist"), kind and kind.id, "un seul paquet de bienvenue")
+	session.plot.addToVault(Tutorial.cost("scan_1"))
+	handlers[session.vaultInfo.collectPrompt].Triggered(nina)
+	touch(nina, "scan_1")
+	eq(nina:GetAttribute("TutorialStep"), "graduate", "5e construction : diplôme")
+	local owned = 0
+	for _ in session.owned do
+		owned += 1
+	end
+	eq(owned, 5, "5 constructions faites")
+
+	-- diplôme : prime en attente pour la vraie base, station démontée
+	local pendingBefore = #nina.profile.Data.pendingRewards
+	local stationModel = session.model
+	act(nina, "graduate")
+	eq(nina:GetAttribute("TutorialStep"), "", "tutoriel terminé")
+	check(not TutorialService.isInTutorial(nina), "plus de session de tutoriel")
+	check(stationModel.Parent == nil, "station démontée")
+	check(nina.profile.Data.tutorialDone == true and nina.profile.Data.tutorialGifted == true, "tutoriel retenu dans la sauvegarde")
+	eq(#nina.profile.Data.pendingRewards, pendingBefore + 1, "prime de diplôme en attente")
+	local prize = nina.profile.Data.pendingRewards[#nina.profile.Data.pendingRewards].reward
+	eq(prize.credits, Tutorial.graduationCredits(), "prime : de quoi rebâtir les 5 constructions")
+	eq(prize.scientist, kind and kind.id, "prime : le scientifique du paquet")
+	eq(hubTeleports, 1, "sans base : arrivée à la station d'apparition")
+	check(FakePlayerService.spawnOverride(nina) == nil, "réapparition normale après le tutoriel")
+	check(not TutorialService.setupPlayer(nina, nina.profile), "pas de tutoriel à la connexion suivante")
+
+	-- refaire le tutoriel depuis les réglages : pas de seconde prime
+	act(nina, "restart")
+	check(TutorialService.isInTutorial(nina), "tutoriel recommencé depuis les réglages")
+	TutorialService.session(nina).step = "graduate"
+	act(nina, "graduate")
+	eq(#nina.profile.Data.pendingRewards, pendingBefore + 1, "pas de seconde prime de diplôme")
+	nina:SetAttribute("Loot", 500)
+	act(nina, "restart")
+	check(not TutorialService.isInTutorial(nina), "pas de tutoriel avec un butin sur soi")
+	nina:SetAttribute("Loot", 0)
+
+	-- passer le tutoriel : pas de prime
+	local omar = newcomer("Omar", 9002)
+	local omarPending = #omar.profile.Data.pendingRewards
+	check(TutorialService.setupPlayer(omar, omar.profile), "deuxième nouveau joueur")
+	check(TutorialService.session(omar).index ~= nil, "station d'Omar")
+	act(omar, "skip")
+	check(not TutorialService.isInTutorial(omar) and omar.profile.Data.tutorialDone == true, "tutoriel passé")
+	eq(#omar.profile.Data.pendingRewards, omarPending, "pas de prime en passant le tutoriel")
+
+	-- les anciens joueurs sont dispensés ; un départ libère la station
+	alice.profile.Data.stats.purchases = math.max(alice.profile.Data.stats.purchases or 0, 12)
+	check(not TutorialService.setupPlayer(alice, alice.profile), "ancien joueur : pas de tutoriel")
+	eq(alice:GetAttribute("TutorialStep"), "", "ancien joueur : pas d'étape de tutoriel")
+	local leo = newcomer("Leo", 9003)
+	TutorialService.setupPlayer(leo, leo.profile)
+	local leoIndex = TutorialService.session(leo).index
+	FakePlayers.PlayerRemoving:Connect(function() end)
+	TutorialService.onAction(leo, "skip")
+	local zoe = newcomer("Zoe", 9004)
+	TutorialService.setupPlayer(zoe, zoe.profile)
+	eq(TutorialService.session(zoe).index, leoIndex, "la station libérée est réutilisée")
+	TutorialService.onAction(zoe, "skip")
+	check(refreshed > 0, "la production de la station suit les constructions")
+end
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

@@ -60,6 +60,11 @@ type Session = {
 	lastWarning: number,
 }
 
+-- Branche un événement Roblox (remplaçable par les tests, où les vraies pièces n'ont pas d'événements).
+function TutorialService.connect(owner: Instance, eventName: string, callback: (...any) -> ())
+	((owner :: any)[eventName] :: RBXScriptSignal):Connect(callback)
+end
+
 local sessions: { [Player]: Session } = {}
 local usedStations: { [number]: Player } = {}
 local folder: Folder
@@ -352,7 +357,7 @@ local function spawnDrone(session: Session)
 	billboard(body, "⚠ DRONE PILLARD", Vector2.new(200, 30), 3, Color3.fromRGB(255, 120, 120))
 	drone.Parent = session.model
 	session.drone = drone
-	prompt.Triggered:Connect(function(who)
+	TutorialService.connect(prompt, "Triggered", function(who)
 		if who == session.player and sessions[who] == session and session.drone == drone then
 			TutorialService.repelDrone(session)
 		end
@@ -387,7 +392,7 @@ function TutorialService.repelDrone(session: Session)
 		explosion.BlastPressure = 0
 		explosion.BlastRadius = 0
 		explosion.DestroyJointRadiusPercent = 0
-		explosion.Position = body.Position
+		explosion.Position = body.CFrame.Position
 		explosion.Parent = session.model
 	end
 	drone:Destroy()
@@ -503,19 +508,19 @@ function TutorialService.start(player: Player): Session?
 	player:SetAttribute("TutorialStation", model.Name)
 
 	for itemId, pad in session.pads do
-		pad.Touched:Connect(function(hit)
+		TutorialService.connect(pad, "Touched", function(hit)
 			local character = player.Character
 			if character and hit:IsDescendantOf(character) and sessions[player] == session then
 				TutorialService.purchase(session, itemId)
 			end
 		end)
 	end
-	parts.vault.collectPrompt.Triggered:Connect(function(who)
+	TutorialService.connect(parts.vault.collectPrompt, "Triggered", function(who)
 		if who == player and sessions[player] == session then
 			TutorialService.collect(session)
 		end
 	end)
-	parts.packPrompt.Triggered:Connect(function(who)
+	TutorialService.connect(parts.packPrompt, "Triggered", function(who)
 		if who == player and sessions[player] == session then
 			TutorialService.openPack(session)
 		end
@@ -644,7 +649,7 @@ function TutorialService.tick(dt: number)
 		local drone = session.drone
 		if drone and drone.PrimaryPart then
 			local target = (Tutorial.vaultOrigin(session.origin) * CFrame.new(Items.Layout.Vault.x, 9, Items.Layout.Vault.z - 6)).Position
-			local position = drone.PrimaryPart.Position
+			local position = drone.PrimaryPart.CFrame.Position
 			local offset = target - position
 			if offset.Magnitude > 1 then
 				local stepLength = math.min(offset.Magnitude, Tutorial.Drone.speed * dt)
@@ -714,7 +719,7 @@ function TutorialService.init(dependencies: { PlotService: any, RewardService: a
 	end)
 	task.spawn(function()
 		while true do
-			local dt = task.wait(0.25)
+			local dt = task.wait(0.25) or 0.25
 			local ok, err = pcall(TutorialService.tick, dt)
 			if not ok then
 				warn("[TutorialService] " .. tostring(err))

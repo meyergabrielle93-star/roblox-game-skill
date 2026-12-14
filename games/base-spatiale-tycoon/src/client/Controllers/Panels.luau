@@ -481,10 +481,36 @@ local function renderSettings()
 			Net.get("SetSetting"):FireServer(setting.key, not State.setting(setting.key))
 		end)
 	end
+	-- Refaire le tutoriel (station d'entraînement privée, sans nouvelle prime)
+	local tutorialStep = player:GetAttribute("TutorialStep")
+	local inTutorial = typeof(tutorialStep) == "string" and tutorialStep ~= ""
+	local line = row(settingsContent, #SETTINGS + 1)
+	line.Name = "TutorialRow"
+	Widgets.label({
+		Text = "Tutoriel avec NOVA",
+		Size = UDim2.new(0.6, 0, 1, -16),
+		Position = UDim2.fromOffset(12, 8),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		MaxTextSize = 20,
+		Parent = line,
+	})
+	local restart = Widgets.button(if inTutorial then "En cours" else "Refaire", Theme.Accent, {
+		Name = "RestartTutorial",
+		Size = UDim2.new(0.34, 0, 1, -12),
+		Position = UDim2.new(0.64, 0, 0, 6),
+		Parent = line,
+	})
+	Widgets.setEnabled(restart, not inTutorial)
+	Widgets.onClick(restart, function()
+		if not inTutorial then
+			Net.get("Tutorial"):FireServer("restart")
+			Hud.close()
+		end
+	end)
 	paragraph(
 		settingsContent,
 		"Astuce : les bonus de duo, les game passes d'un coéquipier et les surcharges profitent à toute l'équipe !",
-		#SETTINGS + 1
+		#SETTINGS + 2
 	)
 end
 

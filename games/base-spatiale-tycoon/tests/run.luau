@@ -1147,6 +1147,58 @@ do
 	end), "thème de Noël avec l'objet de saison")
 end
 
+-- Tutoriel ----------------------------------------------------------------------------------------
+print("Tutoriel")
+do
+	local Tutorial = loadShared("Tutorial")
+	-- les 5 constructions sont les 5 premières du vrai jeu, dans l'ordre, chacune à une étape
+	eq(#Tutorial.Items, 5, "5 constructions dans le tutoriel")
+	local seen = {}
+	for _, step in Tutorial.Steps do
+		if step.item then
+			table.insert(seen, step.item)
+		end
+		check(step.nova ~= "" and step.goal ~= "", step.id .. " : NOVA parle et un objectif est affiché")
+	end
+	eq(table.concat(seen, ","), table.concat(Tutorial.Items, ","), "une étape par construction, dans l'ordre")
+	for index, itemId in Tutorial.Items do
+		local item = Items.ById[itemId]
+		check(item ~= nil, itemId .. " existe")
+		if item then
+			for _, required in item.requires or {} do
+				local position = table.find(Tutorial.Items, required)
+				check(position ~= nil and position < index, itemId .. " : " .. required .. " est construit avant")
+			end
+		end
+	end
+	eq(Tutorial.cost("drill_1"), 0, "la première foreuse est offerte")
+	-- enchaînement des étapes
+	local id, count = Tutorial.first(), 1
+	while Tutorial.nextStep(id) do
+		id = Tutorial.nextStep(id) :: string
+		count += 1
+	end
+	eq(id, "graduate", "la dernière étape est le diplôme")
+	eq(count, #Tutorial.Steps, "toutes les étapes sont parcourues")
+	eq(Tutorial.nextStep("graduate"), nil, "rien après le diplôme")
+	check(Tutorial.StepIndex.collect > Tutorial.StepIndex.watch and Tutorial.StepIndex.raid > Tutorial.StepIndex.solar, "coffre puis pillage dans le bon ordre")
+	-- prime de diplôme : de quoi tout reconstruire
+	local total = 0
+	for _, itemId in Tutorial.Items do
+		total += Items.ById[itemId].cost
+	end
+	eq(Tutorial.graduationCredits(), total, "prime = prix des 5 constructions")
+	check(Tutorial.graduationCredits() > 0, "prime non nulle")
+	-- qui fait le tutoriel
+	check(Tutorial.isNewPlayer({ stats = { purchases = 0 } }), "nouveau joueur")
+	check(not Tutorial.isNewPlayer({ stats = { purchases = 3 } }), "ancien joueur dispensé")
+	check(not Tutorial.isNewPlayer({ tutorialDone = true, stats = { purchases = 0 } }), "tutoriel déjà fait")
+	check(Tutorial.isNewPlayer({}), "données vides : nouveau joueur")
+	-- il faut vider le coffre pour payer la 2e foreuse : le seuil « regarde » reste en dessous de son prix
+	check(Tutorial.WatchVault < Tutorial.cost("drill_2"), "le seuil du coffre ne paie pas tout seul la foreuse II")
+	check(Tutorial.SpeedMultiplier > 1 and Tutorial.Stations.count >= Config.PlotCount * 2, "crédits accélérés, une station par joueur (10 joueurs)")
+end
+
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then
 	process.exit(1)

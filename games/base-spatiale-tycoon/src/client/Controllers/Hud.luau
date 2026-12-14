@@ -206,6 +206,9 @@ local openedEvent = Instance.new("BindableEvent")
 Hud.Opened = openedEvent.Event -- (name)
 
 function Hud.open(name: string)
+	if Hud.tutorialMode and name ~= "Settings" then
+		return -- pendant le tutoriel, seuls les réglages s'ouvrent
+	end
 	for modalName, frame in modals do
 		frame.Visible = modalName == name
 	end
@@ -234,8 +237,30 @@ end
 
 -- Bulle d'aide en bas de l'écran -----------------------------------------------------------------
 
+-- Mode tutoriel : on cache le menu, l'encart des crédits, le drapeau, la téléportation et la bulle d'aide
+-- (le tutoriel a son propre affichage). Les notifications restent visibles.
+Hud.tutorialMode = false
+function Hud.setTutorialMode(on: boolean)
+	Hud.tutorialMode = on
+	local gui = Hud.gui
+	if not gui then
+		return
+	end
+	for _, name in { "Menu", "Credits", "Travel" } do
+		local frame = gui:FindFirstChild(name)
+		if frame and frame:IsA("GuiObject") then
+			frame.Visible = not on
+		end
+	end
+	if on then
+		flagFrame.Visible = false
+		hintFrame.Visible = false
+		Hud.close()
+	end
+end
+
 function Hud.setHint(text: string?)
-	if text and text ~= "" then
+	if text and text ~= "" and not Hud.tutorialMode then
 		hintLabel.Text = text
 		hintFrame.Visible = true
 	else
@@ -319,7 +344,7 @@ end
 
 local function refreshFlag()
 	local arena = State.arena()
-	if not arena then
+	if not arena or Hud.tutorialMode then
 		flagFrame.Visible = false
 		return
 	end
