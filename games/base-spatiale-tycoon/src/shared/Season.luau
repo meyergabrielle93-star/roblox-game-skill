@@ -1,7 +1,7 @@
 --[[
 	Season — passe de saison (logique pure, testée hors de Roblox).
 
-	Saison 1 : « Noël Galactique » (du 1er décembre 2026 au 31 janvier 2027 inclus, UTC).
+	Saison 1 : « Noël Galactique » (du 1er décembre 2026 au 15 janvier 2027 inclus, UTC).
 
 	  - 30 paliers. Chaque palier coûte 250 ⭐ Étoiles de Noël.
 	  - On gagne des étoiles en jouant (2 par minute de jeu) et surtout avec les défis :
@@ -63,7 +63,7 @@ Season.Current = {
 	starName = "Étoiles de Noël",
 	story = "Le Père Noël spatial fait sa tournée des bases dans son traîneau-fusée tiré par des rennes-robots !",
 	startsAt = 1796083200, -- 1er décembre 2026, 00:00 UTC
-	endsAt = 1801440000, -- 1er février 2027, 00:00 UTC (la saison dure jusqu'au 31 janvier inclus)
+	endsAt = 1800057600, -- 16 janvier 2027, 00:00 UTC (la saison dure jusqu'au 15 janvier inclus)
 	claimGrace = 7 * 86400, -- récompenses encore récupérables 7 jours après la fin
 	tiers = 30,
 	starsPerTier = 250,
