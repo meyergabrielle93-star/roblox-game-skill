@@ -255,7 +255,7 @@ local function buildGoldFlag(parent: Instance): Model
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = GOLD
 	label.Text = "🏴 DRAPEAU D'OR"
@@ -568,7 +568,7 @@ local function buildChimney(parent: Instance, plot: any): Vector3
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = plot.slot.color
 	label.Text = "🎁 " .. teamLabel(plot)

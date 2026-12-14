@@ -94,7 +94,7 @@ end
 local function label(parent: Instance, props: { [string]: any }): TextLabel
 	local base: { [string]: any } = {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.FredokaOne,
 		TextColor3 = TEXT,
 		TextScaled = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -201,7 +201,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	label(center, {
 		Name = "Title",
 		Text = "BASE SPATIALE",
-		Font = Enum.Font.GothamBlack,
+		Font = Enum.Font.LuckiestGuy,
 		TextColor3 = GOLD,
 		Position = UDim2.fromScale(0.5, 0.17),
 		Size = UDim2.new(1, 0, 0, 62),
@@ -209,7 +209,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	label(center, {
 		Name = "Subtitle",
 		Text = if LoadingScreen.isChristmas(os.time()) then "🎄  T Y C O O N  ·  É D I T I O N   N O Ë L  🎄" else "T  Y  C  O  O  N",
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.FredokaOne,
 		TextColor3 = MUTED,
 		Position = UDim2.fromScale(0.5, 0.39),
 		Size = UDim2.new(1, 0, 0, 24),
@@ -244,7 +244,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	local percent = label(center, {
 		Name = "Percent",
 		Text = "0 %",
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.FredokaOne,
 		TextColor3 = MUTED,
 		Position = UDim2.fromScale(0.5, 0.9),
 		Size = UDim2.new(1, 0, 0, 16),
@@ -263,7 +263,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	local skip = make("TextButton", {
 		Name = "Skip",
 		Text = "Passer  ›",
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.FredokaOne,
 		TextColor3 = TEXT,
 		TextScaled = true,
 		AnchorPoint = Vector2.new(1, 1),

@@ -314,7 +314,7 @@ function ModelLibrary.buildLine(parent: Instance, o: CFrame, lineIndex: number, 
 	label.Text = "RAFFINERIE " .. lineIndex
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.4
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.Parent = sign
 
@@ -826,7 +826,7 @@ function ModelLibrary.buildVault(parent: Instance, o: CFrame, plotColor: Color3)
 	label.Name = "Amount"
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(255, 210, 70)
 	label.TextStrokeTransparency = 0.3
@@ -898,7 +898,7 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 	screen.Name = "Status"
 	screen.BackgroundTransparency = 1
 	screen.Size = UDim2.fromScale(1, 1)
-	screen.Font = Enum.Font.GothamBold
+	screen.Font = Enum.Font.FredokaOne
 	screen.TextScaled = true
 	screen.TextColor3 = Color3.fromRGB(120, 230, 255)
 	screen.Text = "CENTRE DE RECHERCHE"
@@ -1023,7 +1023,7 @@ function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
 	text.Size = UDim2.fromScale(1, 1)
-	text.Font = Enum.Font.GothamBold
+	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
 	text.TextColor3 = color
 	text.TextStrokeTransparency = 0.3

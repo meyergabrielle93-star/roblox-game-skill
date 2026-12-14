@@ -250,7 +250,7 @@ function TowerModels.buildStory(parent: Instance, o: CFrame, level: number, colo
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = rgb(235, 240, 250)
 	label.Text = if level == 0 then "QG" else tostring(level)

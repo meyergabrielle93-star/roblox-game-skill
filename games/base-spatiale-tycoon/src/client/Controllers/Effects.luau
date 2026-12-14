@@ -79,7 +79,7 @@ function Effects.floatingText(position: Vector3, text: string, color: Color3)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color
@@ -175,7 +175,7 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromScale(0.05, line.y)
 		label.Size = UDim2.fromScale(0.9, line.size)
-		label.Font = Enum.Font.GothamBlack
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
 		label.TextColor3 = line.color
 		label.Text = line.text
@@ -221,7 +221,7 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 			label.BackgroundTransparency = 1
 			label.Position = UDim2.fromScale(0.05, line.y)
 			label.Size = UDim2.fromScale(0.9, line.h)
-			label.Font = Enum.Font.GothamBlack
+			label.Font = Enum.Font.LuckiestGuy
 			label.TextScaled = true
 			label.TextColor3 = line.color
 			label.Text = line.text
@@ -312,7 +312,7 @@ function Effects.banner(title: string, subtitle: string, color: Color3, duration
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromScale(0.04, line.y)
 		label.Size = UDim2.fromScale(0.92, line.h)
-		label.Font = Enum.Font.GothamBlack
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
 		label.TextColor3 = line.color
 		label.Text = line.text

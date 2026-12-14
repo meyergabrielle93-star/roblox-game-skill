@@ -88,7 +88,7 @@ local function textLabel(parent: Instance, text: string, props: { [string]: any 
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.Text = text
@@ -649,7 +649,7 @@ local function buildHub(parent: Instance): Instance
 			Position = UDim2.fromScale(0, 0.22),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Font = Enum.Font.Gotham,
+			Font = Enum.Font.FredokaOne,
 			TextWrapped = true,
 		}
 	)
@@ -674,7 +674,7 @@ local function buildHub(parent: Instance): Instance
 			Size = UDim2.new(0.9, 0, 0.075, 0),
 			Position = UDim2.new(0.05, 0, 0.13 + (i - 1) * 0.085, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.FredokaOne,
 		})
 	end
 
@@ -739,13 +739,13 @@ local function buildPackStand(parent: Instance, position: Vector3, facing: Vecto
 			Size = UDim2.fromScale(0.9, 0.26),
 			Position = UDim2.fromScale(0.05, 0.38),
 			TextColor3 = color,
-			Font = Enum.Font.GothamBlack,
+			Font = Enum.Font.LuckiestGuy,
 		})
 		textLabel(frame, "5 scientifiques\n" .. Format.cost(pack.cost), {
 			Size = UDim2.fromScale(0.9, 0.2),
 			Position = UDim2.fromScale(0.05, 0.7),
 			TextColor3 = Color3.fromRGB(220, 230, 255),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.FredokaOne,
 		})
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -880,7 +880,7 @@ local function createPad(parent: Instance, o: CFrame, item: Items.Item): BasePar
 		Name = "DescLabel",
 		Size = UDim2.fromScale(1, 0.26),
 		Position = UDim2.fromScale(0, 0.74),
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.FredokaOne,
 		TextColor3 = Color3.fromRGB(200, 220, 255),
 		TextStrokeTransparency = 0.5,
 	})
