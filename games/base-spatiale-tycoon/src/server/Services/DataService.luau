@@ -83,6 +83,8 @@ local PLAYER_TEMPLATE = {
 	pendingRewards = {} :: { any }, -- récompenses en attente d'une base (parrainage)
 	season = Season.newData(), -- passe de saison en cours (voir shared/Season.luau)
 	wardrobe = { owned = {}, equipped = {} }, -- objets de saison possédés et portés (permanents)
+	tutorialDone = false, -- tutoriel terminé ou passé (voir shared/Tutorial.luau)
+	tutorialGifted = false, -- prime de diplôme déjà donnée (une seule fois, même si on refait le tutoriel)
 }
 
 local DUO_TEMPLATE = {

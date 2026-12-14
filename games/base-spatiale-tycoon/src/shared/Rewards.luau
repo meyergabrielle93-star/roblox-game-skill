@@ -25,6 +25,8 @@ export type Reward = {
 	pack: string?,
 	boost: number?,
 	title: string?,
+	credits: number?, -- montant fixe de crédits (prime de diplôme du tutoriel)
+	scientist: string?, -- scientifique précis (celui du paquet de bienvenue du tutoriel)
 }
 
 export type DailyData = { streak: number, lastDay: number }
@@ -233,6 +235,9 @@ end
 -- `packName` traduit un id de paquet en nom (Research.PackById).
 function Rewards.describe(reward: Reward, packName: (string) -> string): string
 	local parts = {}
+	if reward.credits then
+		table.insert(parts, "💰 " .. reward.credits .. " crédits")
+	end
 	if reward.minutes then
 		table.insert(parts, "💰 " .. reward.minutes .. " min de revenus")
 	end

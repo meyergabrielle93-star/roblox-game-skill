@@ -405,6 +405,11 @@ function PlotService.onInviteSend(player: Player, targetUserId: unknown)
 	if not target or target == player then
 		return
 	end
+	local tutorialStep = target:GetAttribute("TutorialStep")
+	if typeof(tutorialStep) == "string" and tutorialStep ~= "" then
+		notify(player, target.DisplayName .. " termine son tutoriel : invite-le dans quelques minutes !", "info")
+		return
+	end
 	local plot = playerPlot[player]
 	if not plot or plot.status ~= "active" then
 		notify(player, "Revendique d'abord une base pour inviter un ami.", "error")

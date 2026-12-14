@@ -37,6 +37,7 @@ local RewardService = require(Services.RewardService)
 local EventService = require(Services.EventService)
 local SeasonService = require(Services.SeasonService)
 local PreviewModels = require(Services.PreviewModels)
+local TutorialService = require(Services.TutorialService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -117,6 +118,15 @@ SeasonService.init({
 	TitleService = TitleService,
 	notify = notify,
 })
+-- tutoriel des nouveaux joueurs (après EventService : sa règle de réapparition passe avant)
+TutorialService.init({
+	PlotService = PlotService,
+	RewardService = RewardService,
+	ResearchService = ResearchService,
+	PlayerService = PlayerService,
+	TravelService = TravelService,
+	notify = notify,
+})
 -- titres : champions de l'Arène, puis titre de saison porté, puis titres de parrainage
 TitleService.addProvider(SeasonService.titleOf)
 TitleService.addProvider(RewardService.titleOf)
@@ -133,7 +143,9 @@ local function onPlayerAdded(player: Player)
 	MonetizationService.loadPasses(player)
 	RewardService.setupPlayer(player, profile)
 	SeasonService.setupPlayer(player, profile)
-	notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
+	if not TutorialService.setupPlayer(player, profile) then
+		notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
+	end
 end
 
 local function onPlayerRemoving(player: Player)

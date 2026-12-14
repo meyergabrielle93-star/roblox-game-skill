@@ -238,7 +238,11 @@ local function stepPlot(plot: any, now: number)
 	end
 
 	if earned > 0 then
-		addToVault(plot, earned * plot.multiplier) -- les revenus automatiques vont au coffre-fort
+		if plot.addToVault then
+			plot.addToVault(earned * plot.multiplier) -- station d'entraînement du tutoriel
+		else
+			addToVault(plot, earned * plot.multiplier) -- les revenus automatiques vont au coffre-fort
+		end
 	end
 end
 

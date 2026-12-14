@@ -138,6 +138,10 @@ function RewardService.grant(player: Player, reward: Rewards.Reward, reason: str
 		return false
 	end
 	local parts = {}
+	if reward.credits and reward.credits > 0 then
+		plot.base.credits += reward.credits
+		table.insert(parts, "+" .. Format.credits(reward.credits))
+	end
 	if reward.minutes then
 		local amount = Rewards.creditAmount(reward, plot.incomePerSec or 0)
 		plot.base.credits += amount
@@ -161,12 +165,16 @@ function RewardService.grant(player: Player, reward: Rewards.Reward, reason: str
 	if reward.pack then
 		ResearchService.grantPack(plot, player, reward.pack) -- annonce le scientifique lui-même
 	end
+	local kind = if reward.scientist then Research.ScientistById[reward.scientist] else nil
+	if kind then
+		ResearchService.recruit(plot, player, kind, 0) -- annonce le scientifique lui-même
+	end
 	Net.get("Effect"):FireClient(player, "reward", reason, RewardService.describe(reward))
 	return true
 end
 
 -- Ajoute une récompense en attente (donnée dès que le joueur a une base).
-local function addPending(player: Player, reward: Rewards.Reward, reason: string)
+function RewardService.addPending(player: Player, reward: Rewards.Reward, reason: string)
 	local profile = profileOf(player)
 	if not profile then
 		return
@@ -242,7 +250,7 @@ function RewardService.creditInviter(inviter: Player, friendId: number, friendNa
 	for index, reward in earned do
 		local reason = if index == 1 then "Parrainage" else "Palier de parrainage (" .. count .. " amis)"
 		if not RewardService.grant(inviter, reward, reason) then
-			addPending(inviter, reward, reason)
+			RewardService.addPending(inviter, reward, reason)
 		end
 	end
 	RewardService.publish(inviter)
@@ -260,7 +268,7 @@ local function handleJoinReferral(player: Player, profile: any)
 	local referrals = profile.Data.referrals
 	if not referrals.welcomed then
 		referrals.welcomed = true
-		addPending(player, Rewards.Referral.welcome, "Bienvenue de la part de ton ami")
+		RewardService.addPending(player, Rewards.Referral.welcome, "Bienvenue de la part de ton ami")
 		notify(player, "👋 Bienvenue ! Ton ami t'a invité : un cadeau t'attend dès que tu as une base.", "success")
 	end
 	local inviter = Players:GetPlayerByUserId(referrer)

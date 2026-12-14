@@ -37,7 +37,7 @@ Tutorial.Stations = {
 
 -- Le drone pillard de l'étape « raid »
 Tutorial.Drone = {
-	speed = 9, -- studs/s
+	speed = 12, -- studs/s
 	stealPerSecond = 0.06, -- part du coffre volée chaque seconde quand il est arrivé
 	holdDuration = 0.4, -- appui pour le repousser
 }

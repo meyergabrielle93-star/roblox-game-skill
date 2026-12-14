@@ -847,7 +847,7 @@ end
 
 -- Bases ---------------------------------------------------------------------------------
 
-local function createPad(parent: Instance, o: CFrame, item: Items.Item): BasePart
+function WorldBuilder.createPad(parent: Instance, o: CFrame, item: Items.Item): BasePart
 	local pad = vcyl(parent, o * CFrame.new(item.padX, Items.levelY(item.padLevel) + 0.25, item.padZ), 0.5, 5, {
 		Name = item.id,
 		Color = WorldBuilder.FreeColor,
@@ -1111,7 +1111,7 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	-- Boutons d'achat
 	local pads = {}
 	for _, item in Items.List do
-		pads[item.id] = createPad(padsFolder, o, item)
+		pads[item.id] = WorldBuilder.createPad(padsFolder, o, item)
 	end
 
 	model.Parent = parent
