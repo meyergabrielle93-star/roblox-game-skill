@@ -12,6 +12,10 @@ local Config = {}
 
 -- Carte : l'Arène est au centre (0, 0). Les 5 bases sont sur un arc de cercle tourné vers elle,
 -- la station d'apparition (zone sûre) est dans l'ouverture de l'arc.
+-- Liste des joueurs de Roblox (en haut à droite) : masquée, car l'encart des crédits occupe ce coin.
+-- Mets true pour la réafficher (elle passera alors par-dessus l'encart sur ordinateur).
+Config.ShowPlayerList = false
+
 Config.PlotCount = 5 -- nombre de bases par serveur
 Config.TeamSize = 2 -- solo ou duo
 Config.RingRadius = 240 -- distance Arène -> centre d'une base (studs)

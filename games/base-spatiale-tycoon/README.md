@@ -21,7 +21,7 @@ sur un sol lunaire en gravité réduite.
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
-| **Téléportation** | Deux boutons en haut de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
+| **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
 | **Durée** | ~1 h 40 pour finir une première base en solo (tour et décorations comprises), sans game pass ni drapeau ; plus rapide en duo. Toutes les avancées : ~3 h 25 (elles sont **conservées** après un saut hyperespace). |
 
@@ -185,6 +185,7 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
 | Changer les couleurs du sol de la planète, la lumière, l'horizon | `WorldBuilder.luau` (tableau `Planet` et `setupLighting`) |
+| Réafficher la liste des joueurs de Roblox (masquée : l'encart des crédits occupe le coin en haut à droite) | `src/shared/Config.luau` (`Config.ShowPlayerList = true`) |
 | Changer l'écran de chargement (astuces, durée minimale, bouton Passer) | `src/first/LoadingScreen.luau` (en haut du fichier) |
 | Plus ou moins de néon sur les bâtiments | `ModelLibrary.luau` (`NEON_MAX_FACE` : taille maximale d'une pièce néon) et le halo dans `setupLighting` (`BloomEffect`) |
 | Régler les vaisseaux du ciel et les étoiles filantes (nombre, vitesse, fréquence) | `src/client/Controllers/SkyController.luau` (en haut du fichier) |

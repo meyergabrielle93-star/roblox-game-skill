@@ -562,6 +562,7 @@ local clientLoad = makeLoader({
 	SoundService = wrap(dataModel:GetService("SoundService")),
 	Debris = { AddItem = function() end },
 	TextChatService = {},
+	StarterGui = { SetCoreGuiEnabled = function() end },
 	HttpService = {
 		JSONDecode = function(_, text)
 			return serde.decode("json", text)

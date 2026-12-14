@@ -7,6 +7,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -26,10 +27,14 @@ local State = require(script.Parent.State)
 local new = Widgets.new
 local player = Players.LocalPlayer
 
-local TOP_HEIGHT = 156 -- hauteur du panneau des crédits
-local FLAG_HEIGHT = 30 -- barre du drapeau, sous le panneau des crédits
-local TRAVEL_HEIGHT = 30 -- boutons de téléportation (compacts), sous la barre du drapeau
-local REVENGE_HEIGHT = 46 -- bouton de Vengeance, sous les boutons de téléportation
+-- En haut à droite : petit encart des crédits, puis la barre du drapeau, puis les notifications.
+-- En haut au milieu : boutons de téléportation, puis le bouton de Vengeance.
+local MARGIN = 10
+local STATS_WIDTH = 236
+local TOP_HEIGHT = 112 -- hauteur de l'encart des crédits
+local FLAG_HEIGHT = 24 -- barre du drapeau, sous l'encart
+local TRAVEL_HEIGHT = 30 -- boutons de téléportation (compacts)
+local REVENGE_HEIGHT = 42 -- bouton de Vengeance, sous les boutons de téléportation
 
 local Hud = {}
 
@@ -48,6 +53,7 @@ local flagLabel: TextLabel
 local travelFrame: Frame
 local travelButtons: { [string]: TextButton } = {}
 local revengeButton: TextButton
+local toastFrame: Frame
 
 -- Mise à l'échelle selon la taille de l'écran (téléphone -> écran large).
 local function currentScale(): number
@@ -184,15 +190,15 @@ local function refresh()
 	if tech then
 		labels.research.Text = "🔬 "
 			.. tech.name
-			.. " : "
+			.. " "
 			.. math.floor(State.number("ResearchProgress") / tech.cost * 100)
-			.. " %  ·  "
+			.. " % · "
 			.. Research.speedText(rate)
 			.. " PR/s"
 	elseif rate <= 0 then
-		labels.research.Text = "🔬 Aucun scientifique — menu Recherche"
+		labels.research.Text = "🔬 Aucun scientifique"
 	else
-		labels.research.Text = "🔬 Choisis une recherche — menu Recherche"
+		labels.research.Text = "🔬 Choisis une recherche"
 	end
 	labels.credits.Text = Format.credits(State.number("Credits"))
 	local vault, capacity = State.number("Vault"), State.number("VaultCapacity")
@@ -201,7 +207,7 @@ local function refresh()
 		.. Format.number(vault)
 		.. " / "
 		.. Format.number(capacity)
-		.. (if full then "  — PLEIN, va le vider !" else "")
+		.. (if full then " — PLEIN !" else "")
 	labels.vault.TextColor3 = if full then Theme.Danger else Theme.Gold
 	local parts = {
 		"+" .. Format.number(State.number("IncomePerSec")) .. "/s",
@@ -211,12 +217,7 @@ local function refresh()
 	if boostLeft > 0 then
 		table.insert(parts, "⚡ " .. Format.duration(boostLeft))
 	end
-	if State.memberCount() >= Config.TeamSize then
-		table.insert(parts, "Duo +" .. math.floor((Config.DuoBonus - 1) * 100 + 0.5) .. "%")
-	end
-	if State.get("HasFlag") == true then
-		table.insert(parts, "🚩 +" .. math.floor((Config.Arena.bonus - 1) * 100 + 0.5) .. "%")
-	end
+	-- (bonus duo et drapeau : déjà compris dans le multiplicateur ; le drapeau a sa propre barre)
 	labels.income.Text = table.concat(parts, "  ·  ")
 	local status = State.get("Status")
 	local team = State.get("TeamName") or ""
@@ -262,7 +263,7 @@ local function refreshFlag()
 		local name = teamNameOf(ownerId)
 		text = if ownerId == myId then "🚩 Ton équipe tient le drapeau !" else "🚩 Drapeau : " .. name
 	else
-		text = "🚩 Drapeau libre — va au centre de l'Arène"
+		text = "🚩 Drapeau libre — va à l'Arène"
 	end
 	if contested then
 		text ..= "  ·  ⚔️ contesté"
@@ -305,12 +306,17 @@ local function refreshRevenge()
 end
 Hud.refreshRevenge = refreshRevenge
 
--- Place la barre du drapeau et les boutons sous le panneau des crédits (selon l'échelle).
+-- Empile les éléments du haut selon l'échelle de l'écran :
+-- à droite l'encart, le drapeau puis les notifications ; au milieu les boutons puis la Vengeance.
 local function layoutTop()
+	if not toastFrame then
+		return -- pas encore construit
+	end
 	local scale = currentScale()
-	flagFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6) * scale)
-	travelFrame.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 6) * scale)
-	revengeButton.Position = UDim2.new(0.5, 0, 0, 8 + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 6 + TRAVEL_HEIGHT + 8) * scale)
+	flagFrame.Position = UDim2.new(1, -MARGIN, 0, MARGIN + (TOP_HEIGHT + 6) * scale)
+	toastFrame.Position = UDim2.new(1, -MARGIN, 0, MARGIN + (TOP_HEIGHT + 6 + FLAG_HEIGHT + 10) * scale)
+	travelFrame.Position = UDim2.new(0.5, 0, 0, MARGIN)
+	revengeButton.Position = UDim2.new(0.5, 0, 0, MARGIN + (TRAVEL_HEIGHT + 8) * scale)
 end
 
 -- Construction --------------------------------------------------------------------------------------
@@ -323,37 +329,43 @@ function Hud.init()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 	Hud.gui = gui
+	-- la liste des joueurs de Roblox s'affiche aussi en haut à droite : masquée pour laisser la place à l'encart
+	if not Config.ShowPlayerList then
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+		end)
+	end
 
-	-- Compteur de crédits (haut, centre)
+	-- Encart des crédits (coin en haut à droite, compact)
 	local top = new("Frame", {
 		Name = "Credits",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(400, TOP_HEIGHT),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -MARGIN, 0, MARGIN),
+		Size = UDim2.fromOffset(STATS_WIDTH, TOP_HEIGHT),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.15,
+		BackgroundTransparency = 0.25,
 		Parent = gui,
 	}, {
-		Widgets.corner(14),
-		Widgets.stroke(Theme.Accent, 2, 0.4),
+		Widgets.corner(12),
+		Widgets.stroke(Theme.Accent, 1.5, 0.5),
 		Widgets.list(0),
-		new("UIPadding", { PaddingTop = UDim.new(0, 6) }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 4) }),
 	})
 	Hud.scaled(top)
 	labels.credits = Widgets.label({
 		Text = "—",
 		Font = Theme.FontBlack,
 		TextColor3 = Theme.Gold,
-		Size = UDim2.new(1, -20, 0, 44),
-		MaxTextSize = 40,
+		Size = UDim2.new(1, -16, 0, 30),
+		MaxTextSize = 28,
 		LayoutOrder = 1,
 		Parent = top,
 	})
 	labels.income = Widgets.label({
 		Text = "",
 		TextColor3 = Theme.Text,
-		Size = UDim2.new(1, -20, 0, 24),
-		MaxTextSize = 20,
+		Size = UDim2.new(1, -16, 0, 19),
+		MaxTextSize = 16,
 		LayoutOrder = 2,
 		Parent = top,
 	})
@@ -361,8 +373,8 @@ function Hud.init()
 		Name = "Vault",
 		Text = "",
 		TextColor3 = Theme.Gold,
-		Size = UDim2.new(1, -20, 0, 24),
-		MaxTextSize = 19,
+		Size = UDim2.new(1, -16, 0, 19),
+		MaxTextSize = 15,
 		LayoutOrder = 3,
 		Parent = top,
 	})
@@ -370,25 +382,25 @@ function Hud.init()
 		Name = "Research",
 		Text = "",
 		TextColor3 = Color3.fromRGB(140, 235, 255),
-		Size = UDim2.new(1, -20, 0, 24),
-		MaxTextSize = 18,
+		Size = UDim2.new(1, -16, 0, 19),
+		MaxTextSize = 15,
 		LayoutOrder = 4,
 		Parent = top,
 	})
 	labels.team = Widgets.label({
 		Text = "",
 		TextColor3 = Theme.Accent,
-		Size = UDim2.new(1, -20, 0, 22),
-		MaxTextSize = 18,
+		Size = UDim2.new(1, -16, 0, 18),
+		MaxTextSize = 14,
 		LayoutOrder = 5,
 		Parent = top,
 	})
 
-	-- Drapeau de l'Arène (sous le compteur)
+	-- Drapeau de l'Arène (sous l'encart des crédits)
 	flagFrame = new("Frame", {
 		Name = "Flag",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(400, FLAG_HEIGHT),
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(STATS_WIDTH, FLAG_HEIGHT),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 0.25,
 		ClipsDescendants = true,
@@ -406,15 +418,15 @@ function Hud.init()
 	flagLabel = Widgets.label({
 		Name = "FlagLabel",
 		Text = "",
-		Size = UDim2.new(1, -16, 1, -8),
-		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.new(1, -12, 1, -6),
+		Position = UDim2.fromOffset(6, 3),
 		TextColor3 = Theme.Text,
-		MaxTextSize = 17,
+		MaxTextSize = 14,
 		ZIndex = 2,
 		Parent = flagFrame,
 	})
 
-	-- Boutons de téléportation (sous le drapeau)
+	-- Boutons de téléportation (en haut au milieu)
 	travelFrame = new("Frame", {
 		Name = "Travel",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -460,7 +472,7 @@ function Hud.init()
 	revengeButton = Widgets.button("⚡ Se venger", Color3.fromRGB(150, 60, 230), {
 		Name = "Revenge",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(370, REVENGE_HEIGHT),
+		Size = UDim2.fromOffset(330, REVENGE_HEIGHT),
 		Visible = false,
 		Parent = gui,
 	})
@@ -547,11 +559,11 @@ function Hud.init()
 		Parent = hintFrame,
 	})
 
-	-- Zone des notifications (droite)
+	-- Zone des notifications (droite, sous l'encart et le drapeau)
 	local toastArea = new("Frame", {
 		Name = "Toasts",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 130),
+		Position = UDim2.new(1, -MARGIN, 0, 170),
 		Size = UDim2.fromOffset(340, 400),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -564,6 +576,8 @@ function Hud.init()
 	})
 	Hud.scaled(toastArea)
 	Hud.toastArea = toastArea
+	toastFrame = toastArea
+	layoutTop()
 
 	local camera = Workspace.CurrentCamera
 	if camera then
