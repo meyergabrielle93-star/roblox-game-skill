@@ -168,6 +168,29 @@ et ne sont jamais perdus : si le joueur n'a pas de base au moment de l'achat, Ro
 - **Largage** : une caisse tombe en parachute sur le coffre de chaque base, avec une bannière « offert par … ».
 - **Vengeance** : pas listée dans la boutique ; elle s'achète avec le bouton qui apparaît après une élimination.
 
+## Lire les rapports de bugs et suggestions
+
+Les joueurs écrivent depuis le menu **📝 Signaler** (bug ou suggestion, 10 à 500 caractères).
+Sont joints automatiquement : pseudo, numéro de base, appareil (ordinateur, mobile…), version du jeu et date.
+Limites anti-spam : un message par minute et 5 par partie et par joueur. Les 300 derniers sont gardés.
+
+**Dans le jeu** : connecte-toi avec le compte qui a créé le jeu (ou le propriétaire du groupe), ouvre
+**📝 Signaler** : la section **📬 Rapports reçus** liste les 40 derniers messages. Le bouton
+**✓ Traité** supprime un message. Les textes affichés en jeu sont filtrés par Roblox (certains mots
+peuvent apparaître en ###). Pour donner l'accès à d'autres comptes : `Config.AdminUserIds`
+dans `src/shared/Config.luau` (identifiants numériques). Dans Studio, tout le monde voit la section,
+et chaque rapport envoyé s'affiche aussi dans la fenêtre *Sortie*.
+
+**Dans Studio, texte complet** (jeu publié, *Enable Studio Access to API Services* activé) :
+ouvre *Affichage > Barre de commande* et colle :
+
+```lua
+require(game.ServerScriptService.Server.Services.ReportStore).print()
+```
+
+Les rapports s'affichent dans la fenêtre *Sortie*, du plus récent au plus ancien
+(`.print(10)` pour les 10 derniers).
+
 ## Personnaliser
 
 | Je veux… | Où ? |
@@ -224,6 +247,7 @@ src/
 │   ├── Items.luau           catalogue des 52 constructions (dont défenses et tour), des 31 décorations + plan de la base
 │   ├── Weapons.luau         les 5 armes et ce qui les débloque
 │   ├── Research.luau        paquets, scientifiques, arbre des avancées
+│   ├── Reports.luau         règles des rapports de bugs (longueur, délais, types)
 │   ├── Themes.luau          thèmes de base (game passes décoratifs)
 │   ├── Economy.luau         calculs purs : prix, multiplicateurs, revenus
 │   ├── Monetization.luau    game passes et produits
@@ -252,6 +276,8 @@ src/
 │       ├── ThemeService     thèmes de base (Or, Glace, Lave)
 │       ├── CosmeticService  Traînée cosmique
 │       ├── ResearchService  recrutement, recherche, vol de science
+│       ├── ReportService    rapports de bugs et suggestions (vérification, droits)
+│       ├── ReportStore      enregistrement des rapports (DataStore), lecture dans Studio
 │       ├── ProductionService  foreuses, tapis, scanners, raffineries, revenus passifs
 │       ├── MeteorService    météorites à récolter
 │       ├── MonetizationService  passes et produits (ProcessReceipt)
@@ -260,7 +286,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ChatTags, Weapons, SkyController (ciel animé)
+    ├── Controllers/         State, Hud, Panels, Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, SkyController (ciel animé)
     └── UI/                  Theme, Widgets
 ```
 

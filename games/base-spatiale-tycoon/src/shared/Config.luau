@@ -151,7 +151,12 @@ Config.DataStores = {
 	player = "BaseSpatiale_Players_v1",
 	duo = "BaseSpatiale_Duos_v1",
 	leaderboard = "BaseSpatiale_TopEarners_v1",
+	reports = "BaseSpatiale_Reports_v1", -- rapports de bugs et suggestions des joueurs
 }
+
+-- Comptes qui peuvent lire les rapports de bugs en jeu (menu 📝 Signaler), en plus du créateur du jeu
+-- (ou du propriétaire du groupe, si le jeu appartient à un groupe). Exemple : { 12345678 }.
+Config.AdminUserIds = {} :: { number }
 
 Config.InviteTimeout = 30 -- secondes pour accepter une invitation
 

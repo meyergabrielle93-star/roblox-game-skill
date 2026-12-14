@@ -509,7 +509,7 @@ function Hud.init()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(176, 6 * 56),
+		Size = UDim2.fromOffset(176, 7 * 56),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Widgets.list(10) })
@@ -521,6 +521,7 @@ function Hud.init()
 		{ key = "Shop", text = "🛒  Boutique" },
 		{ key = "Rebirth", text = "🚀  Hyperespace" },
 		{ key = "Settings", text = "⚙️  Réglages" },
+		{ key = "Report", text = "📝  Signaler" },
 	}
 	for index, entry in entries do
 		local button = Widgets.button(entry.text, Theme.PanelLight, {

@@ -30,6 +30,7 @@ local ResearchService = require(Services.ResearchService)
 local TravelService = require(Services.TravelService)
 local ThemeService = require(Services.ThemeService)
 local ElevatorService = require(Services.ElevatorService)
+local ReportService = require(Services.ReportService)
 local RateLimiter = require(Services.RateLimiter)
 
 local notifyRemote = Net.get("Notify")
@@ -68,6 +69,7 @@ RaidService.init(plots, {
 ArenaService.init(plots, { BaseService = BaseService, notify = notify, arena = WorldBuilder.arena })
 TravelService.init({ PlotService = PlotService, notify = notify })
 ThemeService.init({ PlotService = PlotService, notify = notify })
+ReportService.init({ PlotService = PlotService, notify = notify })
 ResearchService.init(plots, {
 	BaseService = BaseService,
 	WeaponService = WeaponService,

@@ -2,9 +2,9 @@
 	Net — création (serveur) et récupération (client) des RemoteEvents.
 
 	Sens des échanges :
-	  Serveur -> client : Notify, Effect, InviteReceived, Shot (non fiable : effets de tir)
+	  Serveur -> client : Notify, Effect, InviteReceived, ReportList, Shot (non fiable : effets de tir)
 	  Client -> serveur : InviteSend, InviteRespond, TeamLeave, TeamKick, RequestRebirth, SetSetting,
-	                      WeaponFire, RollScientist, SetResearch, Travel, SetTheme
+	                      WeaponFire, RollScientist, SetResearch, Travel, SetTheme, SubmitReport, ReportAdmin
 	Toute donnée venant du client est vérifiée côté serveur (type, valeur, droits, fréquence).
 ]]
 
@@ -28,6 +28,9 @@ Net.Names = {
 	"SetResearch",
 	"Travel",
 	"SetTheme",
+	"SubmitReport",
+	"ReportAdmin",
+	"ReportList",
 }
 
 -- Événements "non fiables" : rapides, mais un message peut se perdre (parfait pour les effets visuels).

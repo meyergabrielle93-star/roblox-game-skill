@@ -233,6 +233,7 @@ local function makePlayer(name: string, userId: number)
 end
 
 FakePlayers.PlayerAdded = (newSignal())
+FakePlayers.PlayerRemoving = (newSignal())
 function FakePlayers:GetPlayers()
 	return playerList
 end
@@ -289,6 +290,7 @@ local overrides: { [string]: any } = {
 	},
 }
 
+local guidCount = 0
 local services = {
 	Players = FakePlayers,
 	Workspace = FakeWorkspace,
@@ -302,9 +304,24 @@ local services = {
 		JSONEncode = function(_, value)
 			return serde.encode("json", value)
 		end,
+		GenerateGUID = function()
+			guidCount += 1
+			return "guid-" .. guidCount
+		end,
 	},
-	RunService = { IsServer = function() return true end, Heartbeat = { Wait = function() return 0.1 end } },
+	RunService = { IsServer = function() return true end, IsStudio = function() return false end, Heartbeat = { Wait = function() return 0.1 end } },
 	ProximityPromptService = { PromptTriggered = (newSignal()) },
+	TextService = {
+		FilterStringAsync = function(_, text)
+			return {
+				GetNonChatStringForBroadcastAsync = function()
+					return (string.gsub(text, "grossier", "########"))
+				end,
+			}
+		end,
+	},
+	GroupService = {},
+	DataStoreService = { GetDataStore = function() error("DataStore réelle non utilisée dans la simulation") end },
 	MarketplaceService = {
 		PromptGamePassPurchaseFinished = (newSignal()),
 		UserOwnsGamePassAsync = function()
@@ -324,6 +341,10 @@ local function load(path: string): any
 	local folder = string.match(path, "^(.*)/[^/]+$") or ""
 	local env = {
 		game = {
+			CreatorType = roblox.Enum.CreatorType.User,
+			CreatorId = 1, -- Alice a créé le jeu
+			PlaceVersion = 42,
+			JobId = "0123456789abcdef",
 			GetService = function(_, name)
 				-- le décor est construit dans le vrai Workspace ; les rayons passent par le faux
 				if name == "Workspace" and (path == "server/Services/WorldBuilder" or path == "server/Services/ModelLibrary") then
@@ -1324,6 +1345,117 @@ check(plotB.base.rebirths >= 1 and next(plotB.base.owned) == nil, "saut hyperesp
 check(plotB.base.research.done.optics == true, "saut hyperespace : les avancées sont conservées")
 check(plotB.base.research.progress.automation == 42, "saut hyperespace : la recherche en cours est conservée")
 eq(#plotB.base.research.scientists, scientistsBefore, "saut hyperespace : les scientifiques restent")
+
+-- 12. Rapports de bugs et suggestions ---------------------------------------------------------------
+section("Rapports de bugs")
+local Reports = load("shared/Reports")
+local ReportService = load("server/Services/ReportService")
+local storeFails = false
+local stored: { any } = {}
+ReportService.store = {
+	add = function(report)
+		if storeFails then
+			return false
+		end
+		table.insert(stored, report)
+		return true
+	end,
+	list = function()
+		local newest = {}
+		for index = #stored, 1, -1 do
+			table.insert(newest, stored[index])
+		end
+		return newest
+	end,
+	remove = function(id)
+		for index = #stored, 1, -1 do
+			if stored[index].id == id then
+				table.remove(stored, index)
+			end
+		end
+		return true
+	end,
+}
+ReportService.init({ PlotService = FakePlotService, notify = notify })
+check(alice:GetAttribute("IsAdmin") == true, "le créateur du jeu peut lire les rapports")
+check(bob:GetAttribute("IsAdmin") == false and not ReportService.isAdmin(bob), "un joueur ordinaire ne peut pas les lire")
+local submit = remotes.SubmitReport.fire
+local adminRemote = remotes.ReportAdmin.fire
+notifications = {}
+clock += 3
+submit(bob, "bug", "  Le tapis   roulant\r\nse bloque près de la raffinerie  ", "mobile")
+eq(#stored, 1, "rapport enregistré")
+local report = stored[1]
+check(report ~= nil and report.text == "Le tapis roulant\nse bloque près de la raffinerie", "texte nettoyé (espaces, sauts de ligne)")
+check(report ~= nil and report.kind == "bug" and report.userId == bob.UserId and report.name == "Bob", "type et auteur joints")
+check(report ~= nil and report.plotId == plotB.id and report.device == "mobile" and report.placeVersion == 42, "contexte joint (base, appareil, version)")
+check(report ~= nil and report.filtered ~= nil, "texte filtré par Roblox pour l'affichage en jeu")
+check(heard(bob, "Merci"), "Bob est remercié")
+check((bob:GetAttribute("ReportReadyAt") or 0) > clock, "délai avant le prochain envoi")
+clock += 3
+submit(bob, "idea", "Une deuxième idée tout de suite", "pc")
+eq(#stored, 1, "pas deux envois de suite")
+bob:SetAttribute("ReportReadyAt", 0)
+clock += 3
+submit(bob, "idea", "court", "pc")
+eq(#stored, 1, "message trop court refusé")
+check(heard(bob, "trop court"), "Bob apprend que son message est trop court")
+clock += 3
+submit(bob, "spam", "Un type de message inconnu", "pc")
+submit(bob, "idea", { "pas du texte" }, "pc")
+submit(bob, "idea", string.rep("x", 9000), "pc")
+eq(#stored, 1, "type ou texte invalide ignoré")
+clock += 3
+submit(bob, "idea", string.rep("é", Reports.maxLength + 50) .. " fin", "grille-pain")
+eq(#stored, 2, "message long accepté")
+check(Reports.length(stored[2].text) == Reports.maxLength, "message long coupé à " .. Reports.maxLength .. " caractères")
+check(stored[2].device == "pc", "appareil inconnu remplacé par « pc »")
+-- limite par partie
+for _ = 1, Reports.perSession + 2 do
+	bob:SetAttribute("ReportReadyAt", 0)
+	clock += 3
+	submit(bob, "bug", "Encore un rapport pour tester la limite", "pc")
+end
+eq(#stored, Reports.perSession, "au plus " .. Reports.perSession .. " rapports par partie")
+-- échec d'enregistrement : le joueur peut réessayer
+storeFails = true
+carl:SetAttribute("ReportReadyAt", 0)
+clock += 3
+notifications = {}
+submit(carl, "bug", "Bug vu par un joueur sans base", "pc")
+check(heard(carl, "réessaie"), "échec d'envoi signalé")
+check((carl:GetAttribute("ReportReadyAt") or 0) <= clock, "après un échec, pas de délai d'attente")
+storeFails = false
+clock += 3
+submit(carl, "bug", "Bug vu par un joueur sans base", "pc")
+eq(stored[#stored].plotId, nil, "joueur sans base : pas de base jointe")
+-- lecture et suppression (administrateur seulement)
+local listSent = nil
+local function lastList()
+	for i = #sent, 1, -1 do
+		if sent[i].remote == "ReportList" then
+			return sent[i]
+		end
+	end
+	return nil
+end
+clock += 3
+adminRemote(bob, "list")
+check(lastList() == nil, "Bob ne reçoit pas les rapports")
+adminRemote(alice, "list")
+listSent = lastList()
+check(listSent ~= nil and listSent.args[1] == alice, "Alice reçoit la liste")
+check(listSent ~= nil and listSent.args[3] == #stored and listSent.args[2][1].name == "Carl", "liste du plus récent au plus ancien")
+check(listSent ~= nil and listSent.args[2][1].text ~= nil, "texte filtré envoyé")
+stored[1].filtered = "un mot grossier ########"
+local victim = stored[1].id
+clock += 3
+adminRemote(bob, "delete", victim)
+eq(stored[1].id, victim, "Bob ne peut pas supprimer")
+clock += 3
+adminRemote(alice, "delete", victim)
+check(stored[1].id ~= victim, "Alice supprime un rapport traité")
+check(Reports.sanitize("Bonjour\0 \27[31m le monde") == "Bonjour [31m le monde", "caractères de contrôle retirés")
 
 print(string.format("\n%d vérifications réussies, %d échecs", passed, failed))
 if failed > 0 then

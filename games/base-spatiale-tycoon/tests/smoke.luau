@@ -563,6 +563,7 @@ local clientLoad = makeLoader({
 	Debris = { AddItem = function() end },
 	TextChatService = {},
 	StarterGui = { SetCoreGuiEnabled = function() end },
+	UserInputService = { VREnabled = false, GamepadEnabled = false, KeyboardEnabled = true, TouchEnabled = false },
 	HttpService = {
 		JSONDecode = function(_, text)
 			return serde.decode("json", text)
@@ -595,10 +596,11 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/ChatTags").init()
 	clientLoad("client/Controllers/Weapons").init()
 	clientLoad("client/Controllers/SkyController").init()
+	clientLoad("client/Controllers/ReportPanel").init()
 end)
 
 local function openAll(label: string)
-	for _, name in { "Team", "Combat", "Research", "Recruit", "Shop", "Rebirth", "Settings" } do
+	for _, name in { "Team", "Combat", "Research", "Recruit", "Shop", "Rebirth", "Settings", "Report" } do
 		step(label .. " : fenêtre " .. name, function()
 			Hud.open(name)
 		end)
@@ -729,6 +731,48 @@ step("animation d'ouverture des paquets (une par rareté)", function()
 		previous = style
 	end
 	assert(PackOpening.build(wrap(playerGui), "inconnu", false) == nil, "scientifique inconnu ignoré")
+end)
+
+step("fenêtre Signaler un bug (joueur et créateur)", function()
+	local ReportPanel = clientLoad("client/Controllers/ReportPanel")
+	local gui = playerGui:FindFirstChild("BaseSpatialeUI")
+	local modal = gui:FindFirstChild("Report")
+	assert(modal, "fenêtre Signaler absente")
+	assert(gui:FindFirstChild("Menu"):FindFirstChild("Report"), "bouton Signaler absent du menu")
+	local content = modal:FindFirstChild("Content")
+	local box = content:FindFirstChild("Message")
+	local send = content:FindFirstChild("Footer"):FindFirstChild("Send")
+	box.Text = "court"
+	ReportPanel.refreshForm()
+	assert(send:GetAttribute("Enabled") == false, "envoi bloqué pour un message trop court")
+	box.Text = "Le tapis roulant se bloque près de la raffinerie"
+	ReportPanel.refreshForm()
+	assert(send:GetAttribute("Enabled") == true, "envoi possible")
+	assert(string.find(content:FindFirstChild("Footer"):FindFirstChild("Counter").Text, "/ 500", 1, true), "compteur de caractères")
+	attributes.ReportReadyAt = os.time() + 30
+	ReportPanel.refreshForm()
+	assert(send:GetAttribute("Enabled") == false and content:FindFirstChild("Cooldown").Visible, "attente entre deux envois")
+	attributes.ReportReadyAt = nil
+	-- section du créateur
+	assert(not content:FindFirstChild("Admin").Visible, "rapports cachés aux joueurs")
+	attributes.IsAdmin = true
+	ReportPanel.setReports({
+		{ id = "a", kind = "bug", text = "Le tapis se bloque", name = "Bob", userId = 2, time = os.time(), placeVersion = 42, device = "mobile", plotId = 2 },
+		{ id = "b", kind = "idea", text = "Ajouter des animaux", name = "Carl", userId = 3, time = os.time(), placeVersion = 42, device = "pc" },
+	}, 2)
+	local admin = content:FindFirstChild("Admin")
+	assert(admin.Visible, "rapports visibles pour le créateur")
+	local count = 0
+	for _, child in admin:FindFirstChild("List"):GetChildren() do
+		if child.Name == "Report" then
+			count += 1
+			assert(child:FindFirstChild("Delete"), "bouton Traité")
+		end
+	end
+	assert(count == 2, "2 rapports affichés")
+	ReportPanel.setReports({}, 0)
+	attributes.IsAdmin = nil
+	box.Text = ""
 end)
 
 -- la boutique avec de faux identifiants de produits
