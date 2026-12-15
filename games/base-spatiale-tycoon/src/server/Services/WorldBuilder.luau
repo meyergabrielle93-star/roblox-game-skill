@@ -886,11 +886,12 @@ function WorldBuilder.createPad(parent: Instance, o: CFrame, item: Items.Item): 
 	return pad
 end
 
-local function buildPlot(parent: Instance, index: number): PlotSlot
+-- origin : repère imposé (base de la cinématique, hors carte) ; sinon l'emplacement n° index.
+local function buildPlot(parent: Instance, index: number, origin: CFrame?): PlotSlot
 	local cx, cz = Config.plotCenter(index)
-	local center = Vector3.new(cx, 1, cz)
+	local center = if origin then origin.Position else Vector3.new(cx, 1, cz)
 	-- L'axe -Z local de la base pointe vers l'Arène : l'entrée est donc en z = -80.
-	local o = CFrame.lookAt(center, Vector3.new(0, 1, 0))
+	local o = origin or CFrame.lookAt(center, Vector3.new(0, 1, 0))
 	local color = WorldBuilder.PlotColors[index]
 	local half = { x = Config.PlotSize.x / 2, z = Config.PlotSize.z / 2 }
 
@@ -981,7 +982,9 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	local entrance = center + o.LookVector * half.z
 	local outward = -Vector3.new(o.LookVector.X, 0, o.LookVector.Z).Unit -- de l'Arène vers la base
 	local arenaEdge = outward * Config.Arena.radius + Vector3.new(0, 1, 0)
-	WorldBuilder.path(static, entrance, arenaEdge, color)
+	if not origin then
+		WorldBuilder.path(static, entrance, arenaEdge, color)
+	end
 
 	-- Murs d'énergie : on n'entre dans la base que par le portail.
 	local wallHeight = Config.WallHeight
@@ -1135,6 +1138,8 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		lab = lab,
 	}
 end
+
+WorldBuilder.buildPlot = buildPlot
 
 -- Arène centrale ------------------------------------------------------------------------
 

@@ -37,6 +37,7 @@ local RewardService = require(Services.RewardService)
 local EventService = require(Services.EventService)
 local SeasonService = require(Services.SeasonService)
 local PreviewModels = require(Services.PreviewModels)
+local IntroStage = require(Services.IntroStage)
 local TutorialService = require(Services.TutorialService)
 local RateLimiter = require(Services.RateLimiter)
 
@@ -90,6 +91,11 @@ TitleService.init()
 local previewsOk, previewsErr = pcall(PreviewModels.publish)
 if not previewsOk then
 	warn("[PreviewModels] " .. tostring(previewsErr))
+end
+-- base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
+local stageOk, stageErr = pcall(IntroStage.publish)
+if not stageOk then
+	warn("[IntroStage] " .. tostring(stageErr))
 end
 RewardService.init({
 	BaseService = BaseService,

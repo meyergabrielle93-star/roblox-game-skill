@@ -21,7 +21,7 @@ sur un sol lunaire en gravité réduite.
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
 | **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante** (plus **Livraison du Père Noël** pendant la saison). L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
 | **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
-| **Premiers pas** | À la connexion, une **cinématique de 13 s** annonce la saison (une fois par saison). Un **nouveau joueur** enchaîne avec le **tutoriel** sur sa propre **station d'entraînement**, loin de la carte des autres (voir plus bas). |
+| **Premiers pas** | À chaque connexion, une **cinématique de 10 s** présente le jeu (construction, combat, braquage), puis une de 13 s annonce la saison. « Passer » saute les deux. Un **nouveau joueur** enchaîne avec le **tutoriel** sur sa propre **station d'entraînement**, loin de la carte des autres (voir plus bas). |
 | **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 15 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
@@ -181,11 +181,22 @@ Menu **🎄 Saison** (en haut du menu de gauche, avec une pastille quand une ré
 Pour la saison suivante, il suffit de changer `Season.Current` (identifiant, dates, histoire) et les listes
 de récompenses dans `src/shared/Season.luau` : la progression repart de zéro, les objets gagnés restent.
 
-### Cinématique de saison et tutoriel
+### Cinématiques et tutoriel
 
-**Cinématique** : juste après l'écran de chargement, bandes noires de cinéma, vol de caméra au-dessus de la
-carte, le traîneau du Père Noël suivi de près, puis les deux grands prix de la saison **en silhouette**
-(environ 13 s, bouton « Passer » après 1,5 s). Elle n'est montrée qu'une fois par saison et par joueur.
+**Cinématique de lancement** (permanente, 10 s, à chaque connexion) : trois plans séparés par un court fondu.
+1. Un joueur construit sa base : il marche sur les boutons et les bâtiments sortent du sol.
+2. Combat dans l'Arène, de part et d'autre du drapeau : un joueur rouge est touché et tombe.
+3. Braquage : l'alarme sonne, le pilleur part avec le butin et s'enfuit par le portail sous les tirs des tours.
+
+Le titre du jeu apparaît à la fin. La base filmée est une vraie base construite par le serveur au démarrage
+(`ReplicatedStorage.IntroStage`) ; chaque joueur la copie chez lui le temps de la cinématique, derrière les
+montagnes, donc personne d'autre ne la voit. Les personnages sont des astronautes en blocs animés par le code.
+Le bouton « Passer » (après 0,8 s) saute aussi la cinématique de la saison.
+Minutage, légendes et bâtiments : `src/shared/Intro.luau` ; mise en scène : `src/client/Controllers/LaunchIntro.luau`.
+
+**Cinématique de saison** (pendant la saison, à chaque connexion, juste après la précédente) : vol de caméra
+au-dessus de la carte, le traîneau du Père Noël suivi de près, puis les deux grands prix de la saison
+**en silhouette** (environ 13 s, bouton « Passer » après 1,5 s).
 
 **Tutoriel** (nouveaux joueurs uniquement, c'est-à-dire ceux qui n'ont encore rien construit) :
 - Le joueur arrive sur **sa propre station d'entraînement**, en orbite loin de la carte : personne ne peut
@@ -214,7 +225,7 @@ Couleurs et polices : `src/client/UI/Theme.luau`.
 
 **Textes** : courts et simples, au tutoiement, sans majuscules d'insistance ni avalanche de « ! ».
 Les noms de lieux sur la carte (station, boutique, drapeau, bases libres) sont petits et
-disparaissent pendant la cinématique de saison.
+disparaissent pendant les cinématiques.
 
 ### Récompenses de fidélité
 
@@ -392,6 +403,7 @@ src/
 │   ├── Format.luau          affichage des nombres (1.25K, 3.4M…)
 │   ├── Net.luau             RemoteEvents
 │   ├── Spaceships.luau      vaisseaux générés par code (posés au sol et dans le ciel)
+│   ├── Intro.luau           cinématique de lancement (minutage, légendes, base filmée)
 │   └── Sounds.luau
 ├── server/                  → ServerScriptService.Server
 │   ├── Main.server.luau     démarrage
@@ -400,6 +412,7 @@ src/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
+│       ├── IntroStage       base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
 │       ├── TowerModels      tour du QG : étages, salles, sous-sol, toit terrasse
 │       ├── ElevatorService  ascenseur de la tour
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
@@ -433,8 +446,8 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
-    └── UI/                  Theme, Widgets
+    ├── Controllers/         State, Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
+    └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques)
 ```
 
 **Sécurité** : toute l'économie est calculée par le serveur. Le client ne fait qu'afficher les attributs

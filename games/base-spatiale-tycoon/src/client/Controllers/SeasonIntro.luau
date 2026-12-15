@@ -1,10 +1,10 @@
 --[[
-	SeasonIntro — petite cinématique d'annonce de la saison (une fois par saison et par joueur).
+	SeasonIntro — petite cinématique d'annonce de la saison, à chaque connexion pendant la saison.
 
-	Juste après l'écran de chargement : bandes noires de cinéma, vol de caméra au-dessus de la carte,
-	le traîneau du Père Noël suivi de près, puis les grands cadeaux de la saison en SILHOUETTE.
-	Environ 13 secondes, avec un bouton « Passer ». À la fin, le serveur retient qu'elle a été vue
-	(SeasonAction "introSeen"), puis le tutoriel des nouveaux joueurs peut commencer.
+	Elle suit la cinématique de lancement (LaunchIntro) : bandes noires de cinéma, vol de caméra
+	au-dessus de la carte, le traîneau du Père Noël suivi de près, puis les grands cadeaux de la
+	saison en silhouette. Environ 13 secondes, avec un bouton « Passer ». Ensuite, le tutoriel des
+	nouveaux joueurs peut commencer.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +23,7 @@ local Preview = require(UI.Preview)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
+local LaunchIntro = require(script.Parent.LaunchIntro)
 local SkyController = require(script.Parent.SkyController)
 
 local new = Widgets.new
@@ -38,9 +39,9 @@ SeasonIntro.Finished = finished.Event
 local playing = false
 local done = false
 
--- La cinématique se joue-t-elle ? (saison en cours et pas encore vue)
-function SeasonIntro.shouldPlay(time: number, seen: boolean): boolean
-	return Season.isActive(time) and not seen
+-- La cinématique se joue-t-elle ? (saison en cours ; elle repasse à chaque connexion)
+function SeasonIntro.shouldPlay(time: number): boolean
+	return Season.isActive(time)
 end
 
 local function smooth(x: number): number
@@ -285,37 +286,9 @@ function SeasonIntro.update(gui: ScreenGui, t: number)
 	skip.Visible = t >= SeasonIntro.SkipAfter and t < SeasonIntro.Duration - 0.8
 end
 
--- Pendant la cinématique, les textes flottants de la carte (noms des lieux, prix, coffres...) sont
--- cachés pour ce joueur seulement (PlayerToHideFrom ne se réplique pas), puis remis à la fin.
-local hiddenLabels: { BillboardGui } = {}
-local labelWatcher: RBXScriptConnection? = nil
-
-local function hideLabel(gui: Instance)
-	if gui:IsA("BillboardGui") and gui.PlayerToHideFrom == nil then
-		gui.PlayerToHideFrom = player
-		table.insert(hiddenLabels, gui)
-	end
-end
-
-function SeasonIntro.hideMapLabels(root: Instance)
-	for _, descendant in root:GetDescendants() do
-		hideLabel(descendant)
-	end
-	labelWatcher = root.DescendantAdded:Connect(hideLabel)
-end
-
-function SeasonIntro.showMapLabels()
-	if labelWatcher then
-		labelWatcher:Disconnect()
-		labelWatcher = nil
-	end
-	for _, gui in hiddenLabels do
-		if gui.PlayerToHideFrom == player then
-			gui.PlayerToHideFrom = nil
-		end
-	end
-	table.clear(hiddenLabels)
-end
+-- Textes flottants de la carte cachés pendant la cinématique (partagé avec LaunchIntro).
+SeasonIntro.hideMapLabels = LaunchIntro.hideMapLabels
+SeasonIntro.showMapLabels = LaunchIntro.showMapLabels
 
 local function finish(gui: ScreenGui?, connection: RBXScriptConnection?)
 	if done then
@@ -341,8 +314,8 @@ local function finish(gui: ScreenGui?, connection: RBXScriptConnection?)
 	finished:Fire()
 end
 
--- Joue la cinématique.
-function SeasonIntro.play()
+-- Joue la cinématique. home : caméra du joueur à retrouver à la fin (sinon la caméra actuelle).
+function SeasonIntro.play(home: CFrame?)
 	if playing or done then
 		return
 	end
@@ -353,7 +326,7 @@ function SeasonIntro.play()
 		return
 	end
 	playing = true
-	local home = camera.CFrame
+	local homeFrame = home or camera.CFrame
 	local gui = SeasonIntro.build(playerGui)
 	if Hud.gui then
 		Hud.gui.Enabled = false -- l'interface du jeu revient à la fin
@@ -383,7 +356,7 @@ function SeasonIntro.play()
 			finish(gui, connection)
 			return
 		end
-		local eye, target = SeasonIntro.cameraAt(t, SkyController.sleighFrame(), home)
+		local eye, target = SeasonIntro.cameraAt(t, SkyController.sleighFrame(), homeFrame)
 		camera.CFrame = CFrame.lookAt(eye, target)
 		SeasonIntro.update(gui, t)
 	end)
@@ -400,7 +373,8 @@ function SeasonIntro.isDone(): boolean
 	return done
 end
 
--- Après l'écran de chargement : joue la cinématique si la saison est en cours et qu'elle n'a pas été vue.
+-- Après l'écran de chargement : cinématique de lancement, puis celle de la saison si elle est en cours.
+-- « Passer » sur la première saute les deux.
 function SeasonIntro.init()
 	task.spawn(function()
 		local playerGui = player:WaitForChild("PlayerGui")
@@ -409,15 +383,23 @@ function SeasonIntro.init()
 		while playerGui:FindFirstChild("LoadingScreen") and waited < 40 do
 			waited += task.wait(0.2)
 		end
-		-- les attributs de saison arrivent avec le profil du joueur
-		waited = 0
-		while player:GetAttribute("SeasonIntroSeen") == nil and waited < 15 do
-			waited += task.wait(0.2)
+		task.wait(0.3)
+		local season = SeasonIntro.shouldPlay(Workspace:GetServerTimeNow())
+		local ok, err = pcall(LaunchIntro.play, season)
+		if not ok then
+			warn("[LaunchIntro] " .. tostring(err))
+			LaunchIntro.showMapLabels()
 		end
-		task.wait(0.4)
-		if SeasonIntro.shouldPlay(Workspace:GetServerTimeNow(), player:GetAttribute("SeasonIntroSeen") == true) then
-			SeasonIntro.play()
+		if season and ok and not LaunchIntro.skipped then
+			SeasonIntro.play(LaunchIntro.home)
 		else
+			local camera = Workspace.CurrentCamera
+			if camera then
+				camera.CameraType = Enum.CameraType.Custom
+			end
+			if Hud.gui then
+				Hud.gui.Enabled = true
+			end
 			done = true
 			finished:Fire()
 		end

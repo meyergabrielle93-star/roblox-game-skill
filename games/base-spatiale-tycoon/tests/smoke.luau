@@ -1499,9 +1499,9 @@ step("cinématique d'annonce de la saison", function()
 	local Season = clientLoad("shared/Season")
 	local SeasonIntro = clientLoad("client/Controllers/SeasonIntro")
 	local inSeason = Season.Current.startsAt + 3 * 86400
-	assert(SeasonIntro.shouldPlay(inSeason, false), "jouée pendant la saison si pas encore vue")
-	assert(not SeasonIntro.shouldPlay(inSeason, true), "pas rejouée une fois vue")
-	assert(not SeasonIntro.shouldPlay(Season.Current.endsAt + 10, false), "pas de cinématique hors saison")
+	assert(SeasonIntro.shouldPlay(inSeason), "jouée à chaque connexion pendant la saison")
+	assert(not SeasonIntro.shouldPlay(Season.Current.endsAt + 10), "pas de cinématique hors saison")
+	assert(SeasonIntro.hideMapLabels == clientLoad("client/Controllers/LaunchIntro").hideMapLabels, "textes de la carte gérés au même endroit")
 	-- la caméra bouge sans à-coups (avec et sans traîneau), et revient à la caméra du joueur
 	local home = roblox.CFrame.lookAt(roblox.Vector3.new(0, 20, -230), roblox.Vector3.new(0, 5, -200))
 	for _, sleigh in { roblox.CFrame.lookAt(roblox.Vector3.new(240, 110, 0), roblox.Vector3.new(240, 110, 10)), nil } do
@@ -1551,6 +1551,173 @@ step("cinématique d'annonce de la saison", function()
 	SeasonIntro.update(gui, SeasonIntro.Duration)
 	assert(gui:FindFirstChild("BarTop").Size.Y.Scale == 0 and #visibleCaptions() == 0, "tout se referme à la fin")
 	gui:Destroy()
+end)
+
+step("cinématique de lancement : base filmée, personnages, tirs", function()
+	local IntroStage = serverLoad("server/Services/IntroStage")
+	local Intro = serverLoad("shared/Intro")
+	local Items = serverLoad("shared/Items")
+	local Config = serverLoad("shared/Config")
+	local V3 = roblox.Vector3
+	local container = roblox.Instance.new("Folder")
+	local stage = IntroStage.build(container)
+	local origin = stage:GetAttribute("Origin")
+	assert(typeof(origin) == "CFrame" and typeof(stage:GetAttribute("TeamColor")) == "Color3", "repère et couleur de la base filmée")
+	-- décor pur, loin de la zone de jeu (derrière les montagnes)
+	local nearest, count, nearestName = math.huge, 0, ""
+	for _, d in stage:GetDescendants() do
+		assert(not d:IsA("ProximityPrompt") and not d:IsA("BillboardGui"), "rien d'interactif dans la base filmée : " .. d:GetFullName())
+		if d:IsA("BasePart") then
+			count += 1
+			assert(d.Anchored and not d.CanCollide and not d.CanQuery and not d.CanTouch, "pièce de décor inerte : " .. d.Name)
+			if d.Name ~= "StageGround" then
+				-- coin le plus proche du centre de la carte
+				local reach = math.huge
+				for _, sx in { -0.5, 0.5 } do
+					for _, sz in { -0.5, 0.5 } do
+						local corner = d.CFrame:PointToWorldSpace(V3.new(d.Size.X * sx, 0, d.Size.Z * sz))
+						reach = math.min(reach, V3.new(corner.X, 0, corner.Z).Magnitude)
+					end
+				end
+				if reach < nearest then
+					nearest, nearestName = reach, d:GetFullName() .. " " .. tostring(d.Size)
+				end
+			end
+		end
+	end
+	assert(nearest > Config.GroundRadius + 235, string.format("base filmée trop près de la carte (%.0f studs du centre, %s)", nearest, nearestName))
+	local appear = stage:FindFirstChild("Appear")
+	assert(appear and #appear:GetChildren() == #Intro.Builds, "bâtiments qui sortent du sol")
+	assert(#stage:FindFirstChild("Pads"):GetChildren() == #Intro.Builds, "seuls leurs boutons d'achat restent")
+	assert(#stage:FindFirstChild("Buildings"):GetChildren() == #Intro.Built, "bâtiments déjà construits")
+	print(string.format("      base filmée : %d pièces, à %.0f studs du centre", count, nearest))
+
+	local LaunchIntro = clientLoad("client/Controllers/LaunchIntro")
+	local world = wrap(roblox.Instance.new("Folder"))
+	local scene = LaunchIntro.buildScene(world, wrap(stage))
+	assert(#scene.rises == #Intro.Builds, "3 constructions animées")
+	local function localPos(part): any
+		return scene.origin:PointToObjectSpace(part.CFrame.Position)
+	end
+	local first = scene.rises[1]
+	LaunchIntro.step(scene, 0)
+	for _, rise in scene.rises do
+		for _, entry in rise.parts do
+			assert(entry.part.Transparency == 1, rise.id .. " caché au départ")
+		end
+		assert(rise.pad.Transparency == 0, "bouton de " .. rise.id .. " visible au départ")
+	end
+	local builder = scene.actors.Builder.parts.Torso
+	assert(math.abs(localPos(builder).Y - 3) < 0.5, "le constructeur marche sur le sol de la base")
+	LaunchIntro.step(scene, first.at + 0.15)
+	local entry = first.parts[1]
+	assert(entry.part.CFrame.Position.Y < entry.cf.Position.Y - 0.2, first.id .. " en train de sortir du sol")
+	assert(first.ring.Transparency < 1, "anneau de chantier")
+	assert(first.pad.Transparency == 1, "bouton utilisé")
+	LaunchIntro.step(scene, Intro.Shots[1].to - 0.01)
+	for _, rise in scene.rises do
+		for _, e in rise.parts do
+			assert((e.part.CFrame.Position - e.cf.Position).Magnitude < 0.05 and e.part.Transparency == e.transparency, rise.id .. " en place à la fin du plan 1")
+		end
+	end
+	local pad = Items.ById[Intro.Builds[2]]
+	local bp = localPos(builder)
+	assert(math.abs(bp.X - pad.padX) < 1 and math.abs(bp.Z - pad.padZ) < 3, "le constructeur est passé sur le 2e bouton")
+
+	-- plan 2 : combat
+	local fight = Intro.Shots[2].from
+	LaunchIntro.step(scene, fight + 0.5)
+	assert(builder.CFrame.Position.Y < -400, "le constructeur sort du champ")
+	local blue = scene.actors.Blue1
+	local look = blue.parts.Torso.CFrame.LookVector
+	assert(blue.parts.Gun.CFrame.LookVector:Dot(look) > 0.95, "arme pointée devant le tireur")
+	assert((blue.parts.Muzzle.CFrame.Position - blue.parts.Torso.CFrame.Position):Dot(look) > 1.5, "canon devant le torse")
+	assert(math.abs(blue.parts.Torso.CFrame.Position.Y - 3.6) < 0.5, "les combattants sont sur le sol de l'Arène")
+	local flying = 0
+	for _, bolt in scene.bolts do
+		if bolt.Transparency == 0 then
+			flying += 1
+		end
+	end
+	assert(flying >= 1, "des tirs en vol")
+	local red = scene.actors.Red1
+	LaunchIntro.step(scene, fight + LaunchIntro.HitTime + 0.05)
+	assert(red.highlight.Enabled, "Red1 touché : éclair blanc")
+	LaunchIntro.step(scene, fight + LaunchIntro.HitTime + 0.7)
+	assert(red.parts.Torso.CFrame.UpVector.Y < 0.4, "Red1 tombe")
+
+	-- plan 3 : braquage
+	local raid = Intro.Shots[3].from
+	LaunchIntro.step(scene, raid + 0.2)
+	local raider = scene.actors.Raider
+	assert(raider.parts.Loot.Transparency == 1 and scene.alarms[1].Transparency == 1, "pas encore de butin ni d'alarme")
+	LaunchIntro.step(scene, raid + 0.9)
+	assert(raider.parts.Loot.Transparency == 0, "sac de butin sur le dos")
+	local alarmOn = false
+	for i = 0, 6 do
+		LaunchIntro.step(scene, raid + 0.9 + i * 0.03)
+		alarmOn = alarmOn or (scene.alarms[1].Transparency < 0.6 and scene.lights[1].Brightness > 1)
+	end
+	assert(alarmOn, "alarme qui clignote")
+	-- le pilleur passe le portail
+	local crossed = false
+	for i = 0, 30 do
+		LaunchIntro.step(scene, raid + 1.4 + i * 0.06)
+		local p = localPos(raider.parts.Torso)
+		if p.Z < Items.Layout.Gate.z then
+			crossed = true
+			assert(math.abs(p.X) < 12, "le pilleur sort par le portail, pas à travers la clôture")
+		end
+	end
+	assert(crossed, "le pilleur s'enfuit hors de la base")
+
+	-- caméra : pas de saut en dehors des coupes, toujours au-dessus du sol
+	local previous = LaunchIntro.cameraAt(scene, 0)
+	local t = 0
+	while t < Intro.Duration do
+		t += 1 / 60
+		local eye, target = LaunchIntro.cameraAt(scene, t)
+		assert(eye == eye and target == target, "caméra valide")
+		assert(eye.Y > 1.5, string.format("caméra sous le sol à t = %.2f", t))
+		local nearCut = false
+		for _, cut in LaunchIntro.Cuts do
+			nearCut = nearCut or math.abs(t - cut) < 1 / 30
+		end
+		if not nearCut then
+			assert((eye - previous).Magnitude < 3, string.format("saut de caméra à t = %.2f", t))
+		end
+		previous = eye
+	end
+	assert(LaunchIntro.fadeAt(0) > 0.99 and LaunchIntro.fadeAt(1.5) < 0.01, "ouverture en fondu")
+	for _, cut in LaunchIntro.Cuts do
+		assert(LaunchIntro.fadeAt(cut) > 0.99, "les coupes passent par le noir")
+	end
+	assert(LaunchIntro.fadeAt(Intro.Duration) > 0.99, "fondu au noir final")
+
+	-- interface
+	local gui = LaunchIntro.buildGui(playerGui)
+	local function captions(): { string }
+		local list = {}
+		for _, label in gui:FindFirstChild("Captions"):GetChildren() do
+			if label.TextTransparency < 0.5 then
+				table.insert(list, label.Text)
+			end
+		end
+		return list
+	end
+	LaunchIntro.updateGui(gui, 0.2)
+	assert(not gui:FindFirstChild("Skip").Visible, "pas de bouton Passer tout de suite")
+	LaunchIntro.updateGui(gui, 1.5)
+	assert(gui:FindFirstChild("Skip").Visible, "bouton Passer")
+	assert(captions()[1] == Intro.Captions[1].text, "légende du plan 1")
+	LaunchIntro.updateGui(gui, 5)
+	assert(captions()[1] == Intro.Captions[2].text, "légende du plan 2")
+	LaunchIntro.updateGui(gui, 7.8)
+	assert(captions()[1] == Intro.Captions[3].text, "légende du plan 3")
+	LaunchIntro.updateGui(gui, 9.5)
+	assert(gui:FindFirstChild("Title"):FindFirstChild("Main").TextTransparency < 0.5, "titre du jeu à la fin")
+	gui:Destroy()
+	world:Destroy()
 end)
 
 local guis = 0
