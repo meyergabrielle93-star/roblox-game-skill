@@ -57,18 +57,23 @@ function Actors.new(parent: Instance, team: Color3, name: string): Actor
 	local model = Instance.new("Model")
 	model.Name = name
 	local parts: { [string]: BasePart } = {}
-	parts.Torso = piece(model, "Torso", Vector3.new(2, 2, 1), SUIT)
+	parts.Torso = piece(model, "Torso", Vector3.new(2, 2, 1), SUIT, Enum.Material.Fabric)
 	parts.Chest = piece(model, "Chest", Vector3.new(2.1, 1.1, 1.1), team, Enum.Material.Metal)
 	parts.Belt = piece(model, "Belt", Vector3.new(2.1, 0.3, 1.1), DARK, Enum.Material.Metal)
 	parts.Helmet = piece(model, "Helmet", Vector3.new(1.8, 1.8, 1.8), SUIT, nil, Enum.PartType.Ball)
+	parts.VisorRim = piece(model, "VisorRim", Vector3.new(1.45, 0.95, 0.45), DARK, Enum.Material.Metal)
 	parts.Visor = piece(model, "Visor", Vector3.new(1.3, 0.8, 0.5), VISOR, Enum.Material.Glass)
-	parts.Visor.Reflectance = 0.25
+	parts.Visor.Reflectance = 0.35
+	parts.Antenna = piece(model, "Antenna", Vector3.new(0.12, 1, 0.12), DARK, Enum.Material.Metal)
+	parts.AntennaTip = piece(model, "AntennaTip", Vector3.new(0.32, 0.32, 0.32), team, Enum.Material.Neon, Enum.PartType.Ball)
 	parts.Pack = piece(model, "Pack", Vector3.new(1.6, 1.7, 0.7), DARK, Enum.Material.Metal)
 	parts.PackLight = piece(model, "PackLight", Vector3.new(0.9, 0.2, 0.1), team, Enum.Material.Neon)
 	for _, side in { "Left", "Right" } do
-		parts[side .. "Arm"] = piece(model, side .. "Arm", Vector3.new(1, 2, 1), SUIT)
+		parts[side .. "Arm"] = piece(model, side .. "Arm", Vector3.new(1, 2, 1), SUIT, Enum.Material.Fabric)
+		parts[side .. "Shoulder"] = piece(model, side .. "Shoulder", Vector3.new(1.25, 0.5, 1.25), team, Enum.Material.Metal)
 		parts[side .. "Glove"] = piece(model, side .. "Glove", Vector3.new(1.08, 0.5, 1.08), team)
-		parts[side .. "Leg"] = piece(model, side .. "Leg", Vector3.new(1, 2, 1), SUIT)
+		parts[side .. "Leg"] = piece(model, side .. "Leg", Vector3.new(1, 2, 1), SUIT, Enum.Material.Fabric)
+		parts[side .. "Knee"] = piece(model, side .. "Knee", Vector3.new(0.85, 0.6, 0.16), DARK, Enum.Material.Metal)
 		parts[side .. "Boot"] = piece(model, side .. "Boot", Vector3.new(1.08, 0.6, 1.2), DARK)
 	end
 	parts.Gun = piece(model, "Gun", Vector3.new(0.4, 0.55, 1.9), DARK, Enum.Material.Metal)
@@ -105,6 +110,9 @@ function Actors.pose(actor: Actor, pose: Pose)
 	p.Belt.CFrame = root * CFrame.new(0, -0.8, 0)
 	p.Helmet.CFrame = root * CFrame.new(0, 1.75, 0)
 	p.Visor.CFrame = root * CFrame.new(0, 1.8, -0.72)
+	p.VisorRim.CFrame = root * CFrame.new(0, 1.8, -0.66)
+	p.Antenna.CFrame = root * CFrame.new(0.55, 2.85, 0.2)
+	p.AntennaTip.CFrame = root * CFrame.new(0.55, 3.4, 0.2)
 	p.Pack.CFrame = root * CFrame.new(0, 0.1, 0.85)
 	p.PackLight.CFrame = root * CFrame.new(0, 0.55, 1.22)
 	p.Loot.CFrame = root * CFrame.new(0, 0.5, 1.6)
@@ -122,6 +130,8 @@ function Actors.pose(actor: Actor, pose: Pose)
 	p.LeftArm.CFrame = leftCF
 	p.RightGlove.CFrame = rightCF * CFrame.new(0, -0.8, 0)
 	p.LeftGlove.CFrame = leftCF * CFrame.new(0, -0.8, 0)
+	p.RightShoulder.CFrame = rightCF * CFrame.new(0, 0.78, 0)
+	p.LeftShoulder.CFrame = leftCF * CFrame.new(0, 0.78, 0)
 	local function leg(side: number, angle: number): CFrame
 		return root * CFrame.new(side * 0.5, -1, 0) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -1, 0)
 	end
@@ -131,6 +141,8 @@ function Actors.pose(actor: Actor, pose: Pose)
 	p.LeftLeg.CFrame = leftLeg
 	p.RightBoot.CFrame = rightLeg * CFrame.new(0, -0.75, -0.08)
 	p.LeftBoot.CFrame = leftLeg * CFrame.new(0, -0.75, -0.08)
+	p.RightKnee.CFrame = rightLeg * CFrame.new(0, -0.05, -0.55)
+	p.LeftKnee.CFrame = leftLeg * CFrame.new(0, -0.05, -0.55)
 
 	-- arme dans la main droite, dans l'axe du bras
 	local gun = rightCF * CFrame.new(0, -1.15, 0) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.new(0, 0, -0.55)

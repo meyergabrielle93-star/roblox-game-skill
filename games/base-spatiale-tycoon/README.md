@@ -199,6 +199,15 @@ montagnes, donc personne d'autre ne la voit. Les personnages sont des astronaute
 Le bouton « Passer » (après 0,8 s) saute aussi la cinématique de la saison.
 Minutage, légendes et bâtiments : `src/shared/Intro.luau` ; mise en scène : `src/client/Controllers/LaunchIntro.luau`.
 
+**Effets de cinéma** (les deux cinématiques, `src/client/UI/CinemaFx.luau`) : étalonnage des couleurs par plan
+(chaud pour la construction, froid et contrasté pour le combat, rouge qui pulse avec l'alarme, bleuté pour Noël),
+flou d'arrière-plan sur le sujet filmé, halo lumineux renforcé, vignette, caméra « à l'épaule » avec des chocs
+(atterrissage des bâtiments, joueur touché, explosion du coffre), particules (poussière de construction,
+étincelles d'impact, feu, fumée et pièces d'or à l'explosion, traînée dorée du butin, poussière d'étoiles
+derrière le traîneau), tirs qui éclairent ce qu'ils frôlent, titres qui arrivent avec un rebond et un reflet.
+Tout est local au joueur et retiré à la fin ; l'image du jeu revient comme avant. Les réglages de chaque plan
+sont dans `LaunchIntro.Looks` et `SeasonIntro.Looks`.
+
 **Cinématique de saison** (pendant la saison, à chaque connexion, juste après la précédente) : vol de caméra
 au-dessus de la carte, le traîneau du Père Noël suivi de près, puis les deux grands prix de la saison
 **en silhouette** (environ 13 s, bouton « Passer » après 1,5 s).
@@ -547,7 +556,7 @@ src/
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
     ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
-    └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques)
+    └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques), CinemaFx (effets de cinéma)
 ```
 
 **Sécurité** : toute l'économie est calculée par le serveur. Le client ne fait qu'afficher les attributs

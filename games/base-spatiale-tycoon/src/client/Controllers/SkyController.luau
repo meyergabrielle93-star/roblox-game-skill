@@ -221,6 +221,14 @@ function SkyController.sleighFrame(): CFrame?
 	return CFrame.lookAt(position, position + tangent)
 end
 
+-- Le modèle du traîneau (nil hors saison) : la cinématique y accroche une traînée d'étoiles.
+function SkyController.sleighModel(): Model?
+	if not christmas or not sleigh or not sleigh.Parent then
+		return nil
+	end
+	return sleigh
+end
+
 function SkyController.isChristmas(): boolean
 	return christmas
 end

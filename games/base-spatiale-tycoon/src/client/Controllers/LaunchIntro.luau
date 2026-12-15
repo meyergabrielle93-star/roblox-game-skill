@@ -10,6 +10,7 @@
 	en blocs (UI/Actors). « Passer » saute aussi la cinématique de la saison.
 ]]
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,6 +23,7 @@ local Items = require(Shared.Items)
 
 local UI = script.Parent.Parent.UI
 local Actors = require(UI.Actors)
+local CinemaFx = require(UI.CinemaFx)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
@@ -119,8 +121,16 @@ export type Scene = {
 	alarms: { BasePart },
 	alarmSpots: { Vector3 },
 	lights: { PointLight },
+	boltLights: { PointLight },
+	holders: { [string]: BasePart },
+	emitters: { [string]: ParticleEmitter },
+	blastLight: PointLight,
+	fired: { [string]: boolean },
 	t: number,
 }
+
+-- Moment de l'explosion du coffre (plan 3).
+local BLAST = 0.45
 
 local function piece(parent: Instance, props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -179,6 +189,11 @@ function LaunchIntro.buildScene(parent: Instance, template: Model?): Scene
 		alarms = {},
 		alarmSpots = {},
 		lights = {},
+		boltLights = {},
+		holders = {},
+		emitters = {},
+		blastLight = Instance.new("PointLight"),
+		fired = {},
 		t = 0,
 	}
 
@@ -239,15 +254,21 @@ function LaunchIntro.buildScene(parent: Instance, template: Model?): Scene
 
 	-- tirs (une réserve de traits lumineux réutilisés)
 	for i = 1, 12 do
-		table.insert(
-			scene.bolts,
-			piece(folder, {
-				Name = "Bolt" .. i,
-				Size = Vector3.new(0.3, 0.3, 3.6),
-				Material = Enum.Material.Neon,
-				Transparency = 1,
-			})
-		)
+		local bolt = piece(folder, {
+			Name = "Bolt" .. i,
+			Size = Vector3.new(0.3, 0.3, 3.6),
+			Material = Enum.Material.Neon,
+			Transparency = 1,
+		})
+		table.insert(scene.bolts, bolt)
+		-- chaque tir éclaire ce qu'il frôle
+		local glow = Instance.new("PointLight")
+		glow.Range = 10
+		glow.Brightness = 3
+		glow.Shadows = false
+		glow.Enabled = false
+		glow.Parent = bolt
+		table.insert(scene.boltLights, glow)
 	end
 	for i = 1, 6 do
 		table.insert(
@@ -283,6 +304,27 @@ function LaunchIntro.buildScene(parent: Instance, template: Model?): Scene
 		table.insert(scene.alarmSpots, at(scene, spot.X, spot.Y, spot.Z))
 		table.insert(scene.lights, light)
 	end
+
+	-- particules : poussière des constructions, étincelles des impacts, explosion du coffre, butin
+	local dust = CinemaFx.holder(folder, "FxDust")
+	local impact = CinemaFx.holder(folder, "FxImpact")
+	local blast = CinemaFx.holder(folder, "FxBlast")
+	scene.holders = { dust = dust, impact = impact, blast = blast }
+	scene.emitters = {
+		dust = CinemaFx.emitter(dust, "dust"),
+		dustSparkle = CinemaFx.emitter(dust, "sparkle"),
+		impact = CinemaFx.emitter(impact, "sparks"),
+		fire = CinemaFx.emitter(blast, "fire"),
+		smoke = CinemaFx.emitter(blast, "smoke"),
+		blastSparks = CinemaFx.emitter(blast, "sparks"),
+		coins = CinemaFx.emitter(blast, "coins"),
+		trail = CinemaFx.emitter(scene.actors.Raider.parts.Loot, "trail"),
+	}
+	blast.CFrame = CFrame.new(at(scene, v.X, 3, v.Z))
+	scene.blastLight.Color = Color3.fromRGB(255, 150, 80)
+	scene.blastLight.Range = 40
+	scene.blastLight.Brightness = 0
+	scene.blastLight.Parent = blast
 
 	LaunchIntro.planShots(scene)
 	folder.Parent = parent
@@ -419,13 +461,23 @@ function LaunchIntro.cues(scene: Scene): { Cue }
 		add(s.at, s.sound or "Shoot", 0.6)
 		add(s.at + BOLT_TIME, "Impact", if s.hit then 0.9 else 0.4)
 	end
-	add(Intro.Shots[3].from + 0.45, "VaultBlast", 0.9)
+	add(Intro.Shots[3].from + BLAST, "VaultBlast", 0.9)
 	add(Intro.Shots[3].from + 0.5, "Alarm", 0.8)
 	add(Intro.TitleFrom, "CineTitle")
 	table.sort(list, function(x, y)
 		return x.at < y.at
 	end)
 	return list
+end
+
+-- Déclenche fn une seule fois quand t passe `at` (et se réarme si on revient en arrière).
+local function trigger(scene: Scene, key: string, at: number, t: number, fn: () -> ())
+	if t < at then
+		scene.fired[key] = nil
+	elseif not scene.fired[key] and t < at + 0.5 then
+		scene.fired[key] = true
+		fn()
+	end
 end
 
 -- Place tout pour le temps t (personnages, bâtiments, tirs, alarme).
@@ -439,7 +491,14 @@ function LaunchIntro.step(scene: Scene, t: number)
 	end
 
 	-- Plan 1 : construction
-	for _, rise in scene.rises do
+	for index, rise in scene.rises do
+		trigger(scene, "rise" .. index, rise.at, t, function()
+			local holder = scene.holders.dust
+			holder.Size = Vector3.new(rise.size, 0.2, rise.size)
+			holder.CFrame = origin * CFrame.new(rise.center.X, 0.4, rise.center.Z)
+			CinemaFx.emit(scene.emitters.dust, 40)
+			CinemaFx.emit(scene.emitters.dustSparkle, 18)
+		end)
 		local k = (t - rise.at) / RISE_TIME
 		local e = easeOutBack(k)
 		local drop = (1 - e) * (rise.height + 0.5)
@@ -526,6 +585,15 @@ function LaunchIntro.step(scene: Scene, t: number)
 			Actors.pose(a.Defender, { root = origin * dRoot, phase = dTraveled * 0.6, swing = if dDir then 1 else 0, aim = dDir == nil })
 		end
 	end
+	-- explosion du coffre : feu, fumée, étincelles et pièces d'or, éclair orangé
+	trigger(scene, "blast", Intro.Shots[3].from + BLAST, t, function()
+		CinemaFx.emit(scene.emitters.fire, 36)
+		CinemaFx.emit(scene.emitters.smoke, 22)
+		CinemaFx.emit(scene.emitters.blastSparks, 50)
+		CinemaFx.emit(scene.emitters.coins, 30)
+	end)
+	scene.blastLight.Brightness = 9 * CinemaFx.kick(t, Intro.Shots[3].from + BLAST, 0.7)
+	scene.emitters.trail.Enabled = shot == "raid" and u3 >= 0.5
 	for index, beacon in scene.alarms do
 		local pulse = (math.sin(t * 14 + index) + 1) / 2
 		beacon.Transparency = if alarmOn then 0.1 + 0.5 * (1 - pulse) else 1
@@ -536,8 +604,15 @@ function LaunchIntro.step(scene: Scene, t: number)
 	-- tirs en vol (le départ et l'arrivée sont figés au moment du tir)
 	local boltIndex = 0
 	local sparkIndex = 0
-	for _, s in scene.shots do
+	for shotIndex, s in scene.shots do
 		local k = (t - s.at) / BOLT_TIME
+		trigger(scene, "impact" .. shotIndex, s.at + BOLT_TIME, t, function()
+			if s.target then
+				scene.holders.impact.CFrame = CFrame.new(s.target :: Vector3)
+				scene.emitters.impact.Color = ColorSequence.new(Color3.new(1, 1, 1), s.color)
+				CinemaFx.emit(scene.emitters.impact, if s.hit then 26 else 10)
+			end
+		end)
 		if k < 0 then
 			s.origin, s.target = nil, nil
 		elseif k <= 1 then
@@ -561,6 +636,9 @@ function LaunchIntro.step(scene: Scene, t: number)
 				end
 				bolt.Color = s.color
 				bolt.Transparency = 0
+				local glow = scene.boltLights[boltIndex]
+				glow.Color = s.color
+				glow.Enabled = true
 			end
 		elseif k <= 1 + 0.25 / BOLT_TIME and s.target then
 			-- impact : petite étincelle
@@ -578,6 +656,7 @@ function LaunchIntro.step(scene: Scene, t: number)
 	end
 	for i = boltIndex + 1, #scene.bolts do
 		scene.bolts[i].Transparency = 1
+		scene.boltLights[i].Enabled = false
 	end
 	for i = sparkIndex + 1, #scene.sparks do
 		scene.sparks[i].Transparency = 1
@@ -632,6 +711,58 @@ function LaunchIntro.fovAt(t: number): number
 	return 46
 end
 
+-- Étalonnage de l'image : chaud pour la construction, froid et contrasté pour le combat,
+-- rouge qui pulse avec l'alarme pendant le braquage, arrière-plan flou derrière le titre.
+LaunchIntro.Looks = {
+	build = CinemaFx.look({ tint = Color3.fromRGB(255, 238, 214), contrast = 0.12, saturation = 0.18, brightness = 0.02, bloom = 0.4, blur = 0.6 }),
+	fight = CinemaFx.look({ tint = Color3.fromRGB(226, 236, 255), contrast = 0.2, saturation = 0.08, bloom = 0.6, blur = 0.7 }),
+	raid = CinemaFx.look({ tint = Color3.fromRGB(255, 228, 222), contrast = 0.22, saturation = 0.1, bloom = 0.7, blur = 0.5 }),
+	alarm = CinemaFx.look({ tint = Color3.fromRGB(255, 188, 182), contrast = 0.26, saturation = 0.05, bloom = 0.9, blur = 0.5 }),
+	title = CinemaFx.look({ tint = Color3.fromRGB(240, 236, 255), contrast = 0.1, saturation = -0.2, brightness = -0.08, bloom = 0.5, blur = 1 }),
+}
+
+function LaunchIntro.lookAt(t: number): CinemaFx.Look
+	local looks = LaunchIntro.Looks
+	local shot = Intro.shotAt(t)
+	local look = looks[shot]
+	if shot == "raid" then
+		local u = t - Intro.Shots[3].from
+		if u >= 0.5 then
+			look = CinemaFx.blend(looks.raid, looks.alarm, (math.sin(t * 14) + 1) / 2)
+		end
+	end
+	return CinemaFx.blend(look, looks.title, (t - Intro.TitleFrom) / 0.5)
+end
+
+-- Amplitude du tremblé de caméra (degrés) : léger en continu, chocs à l'atterrissage des bâtiments,
+-- au joueur touché et à l'explosion du coffre.
+function LaunchIntro.shakeAt(scene: Scene, t: number): number
+	local amount = 0.25
+	for _, rise in scene.rises do
+		amount += 0.7 * CinemaFx.kick(t, rise.at + RISE_TIME * 0.6, 0.35)
+	end
+	local fight = Intro.Shots[2].from
+	amount += 0.9 * CinemaFx.kick(t, fight + LaunchIntro.HitTime, 0.4)
+	local raid = Intro.Shots[3].from
+	amount += 2.4 * CinemaFx.kick(t, raid + BLAST, 0.9)
+	if t >= raid + CUT and t < Intro.TitleFrom then
+		amount += 0.35 -- la fuite, caméra à l'épaule
+	end
+	if t >= Intro.TitleFrom then
+		amount = 0.1
+	end
+	return amount
+end
+
+-- Éclair blanc à l'écran (explosion du coffre, joueur touché).
+function LaunchIntro.flashAt(t: number): number
+	local raid = Intro.Shots[3].from
+	return math.max(
+		0.75 * CinemaFx.kick(t, raid + BLAST, 0.3),
+		0.25 * CinemaFx.kick(t, Intro.Shots[2].from + LaunchIntro.HitTime, 0.18)
+	)
+end
+
 -------------------------------------------------------------------------------------------------
 -- Interface (bandes noires, légendes, titre, alarme, fondus, bouton Passer)
 
@@ -675,6 +806,16 @@ function LaunchIntro.buildGui(parent: Instance): ScreenGui
 			Parent = gui,
 		})
 	end
+	CinemaFx.vignette(gui, 1, 0.5)
+	new("Frame", {
+		Name = "Flash",
+		BackgroundColor3 = Color3.fromRGB(255, 244, 228),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+		Parent = gui,
+	})
 	-- alarme : bords de l'écran qui clignotent en rouge
 	local alarm = new("Frame", { Name = "Alarm", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = gui })
 	for _, info in {
@@ -719,7 +860,7 @@ function LaunchIntro.buildGui(parent: Instance): ScreenGui
 		label:SetAttribute("To", caption.to)
 	end
 	local title = new("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = gui })
-	Widgets.title({
+	local main = Widgets.title({
 		Name = "Main",
 		Text = "Base Spatiale",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -732,7 +873,9 @@ function LaunchIntro.buildGui(parent: Instance): ScreenGui
 		ZIndex = 6,
 		Parent = title,
 	})
-	Widgets.title({
+	new("UIScale", { Name = "Pop", Scale = 1, Parent = main })
+	CinemaFx.shine(main)
+	local sub = Widgets.title({
 		Name = "Sub",
 		Text = "Tycoon",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -746,6 +889,7 @@ function LaunchIntro.buildGui(parent: Instance): ScreenGui
 		ZIndex = 6,
 		Parent = title,
 	})
+	new("UIScale", { Name = "Pop", Scale = 1, Parent = sub })
 	new("Frame", {
 		Name = "Fade",
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -779,15 +923,29 @@ end
 function LaunchIntro.updateGui(gui: ScreenGui, t: number)
 	for _, label in (gui:FindFirstChild("Captions") :: Frame):GetChildren() do
 		if label:IsA("TextLabel") then
-			setTextAlpha(label, captionAlpha(t, label:GetAttribute("From") :: number, label:GetAttribute("To") :: number))
+			local alpha = captionAlpha(t, label:GetAttribute("From") :: number, label:GetAttribute("To") :: number)
+			setTextAlpha(label, alpha)
+			-- la légende glisse légèrement vers le haut en apparaissant
+			label.Position = UDim2.fromScale(0.5, 0.8 + (1 - alpha) * 0.025)
 		end
 	end
 	local titleAlpha = captionAlpha(t, Intro.TitleFrom, Intro.Duration + 1)
-	for _, label in (gui:FindFirstChild("Title") :: Frame):GetChildren() do
-		if label:IsA("TextLabel") then
+	for index, label in { (gui:FindFirstChild("Title") :: Frame):FindFirstChild("Main"), (gui:FindFirstChild("Title") :: Frame):FindFirstChild("Sub") } do
+		if label and label:IsA("TextLabel") then
 			setTextAlpha(label, titleAlpha)
+			local pop = label:FindFirstChild("Pop")
+			if pop and pop:IsA("UIScale") then
+				pop.Scale = CinemaFx.pop((t - Intro.TitleFrom - (index - 1) * 0.15) / 0.5)
+			end
+			local shine = label:FindFirstChild("ShineText")
+			local gradient = shine and shine:FindFirstChild("Shine")
+			if gradient and gradient:IsA("UIGradient") then
+				CinemaFx.sweep(gradient, (t - Intro.TitleFrom - 0.35) / 0.55)
+			end
 		end
 	end
+	local flash = gui:FindFirstChild("Flash") :: Frame
+	flash.BackgroundTransparency = 1 - LaunchIntro.flashAt(t)
 	local u = t - Intro.Shots[3].from
 	local alarmAlpha = if u >= 0.5 and t < Intro.Duration then (math.sin(t * 14) + 1) / 2 else 0
 	for _, edge in (gui:FindFirstChild("Alarm") :: Frame):GetChildren() do
@@ -858,6 +1016,7 @@ function LaunchIntro.play(keepCinema: boolean?)
 	local fov = camera.FieldOfView
 	local scene = LaunchIntro.buildScene(Workspace, template)
 	local gui = LaunchIntro.buildGui(playerGui)
+	local fx = CinemaFx.start(Lighting)
 	if Hud.gui then
 		Hud.gui.Enabled = false
 	end
@@ -878,6 +1037,7 @@ function LaunchIntro.play(keepCinema: boolean?)
 		end
 		scene.folder:Destroy()
 		gui:Destroy()
+		CinemaFx.stop(fx)
 		if alarm then
 			alarm:Stop()
 		end
@@ -911,8 +1071,12 @@ function LaunchIntro.play(keepCinema: boolean?)
 		end
 		LaunchIntro.step(scene, t)
 		local eye, target = LaunchIntro.cameraAt(scene, t)
-		camera.CFrame = CFrame.lookAt(eye, target)
-		camera.FieldOfView = LaunchIntro.fovAt(t)
+		camera.CFrame = CFrame.lookAt(eye, target) * CinemaFx.shake(t, LaunchIntro.shakeAt(scene, t))
+		-- petit coup de zoom à l'explosion du coffre
+		camera.FieldOfView = LaunchIntro.fovAt(t) + 5 * CinemaFx.kick(t, Intro.Shots[3].from + BLAST, 0.5)
+		local look = LaunchIntro.lookAt(t)
+		look.focus = (eye - target).Magnitude
+		CinemaFx.apply(fx, look)
 		LaunchIntro.updateGui(gui, t)
 	end)
 	over.Event:Wait()

@@ -628,6 +628,7 @@ local clientLoad = makeLoader({
 		GetProductInfo = function() return { PriceInRobux = 99 } end,
 	},
 	SoundService = wrap(dataModel:GetService("SoundService")),
+	Lighting = wrap(dataModel:GetService("Lighting")),
 	Debris = { AddItem = function() end },
 	TextChatService = {},
 	StarterGui = { SetCoreGuiEnabled = function() end },
@@ -1593,6 +1594,17 @@ step("cinématique d'annonce de la saison", function()
 		local viewport = box:FindFirstChildOfClass("ViewportFrame")
 		assert(string.find(viewport:GetAttribute("PreviewState"), "#sil", 1, true), "grand prix " .. name .. " en silhouette")
 	end
+	assert(gui:FindFirstChild("PrizeGlows").Visible, "halos derrière les grands prix")
+	assert(SeasonIntro.lookAt(6).blur > SeasonIntro.lookAt(1).blur, "flou d'arrière-plan sur le traîneau")
+	assert(SeasonIntro.lookAt(SeasonIntro.Duration).blur < 0.01, "image normale à la fin")
+	assert(SeasonIntro.shakeAt(6) > SeasonIntro.shakeAt(1) and SeasonIntro.shakeAt(SeasonIntro.Duration) == 0, "tremblé plus fort derrière le traîneau, nul à la fin")
+	local flakes = 0
+	for _, flake in gui:FindFirstChild("Snow"):GetChildren() do
+		if flake:GetAttribute("Layer") == 2 then
+			flakes += 1
+		end
+	end
+	assert(flakes >= 10, "flocons au premier plan")
 	SeasonIntro.update(gui, SeasonIntro.Duration)
 	assert(gui:FindFirstChild("BarTop").Size.Y.Scale == 0 and #visibleCaptions() == 0, "tout se referme à la fin")
 	gui:Destroy()
@@ -1774,6 +1786,55 @@ step("cinématique de lancement : base filmée, personnages, tirs", function()
 	assert(captions()[1] == Intro.Captions[3].text, "légende du plan 3")
 	LaunchIntro.updateGui(gui, 9.5)
 	assert(gui:FindFirstChild("Title"):FindFirstChild("Main").TextTransparency < 0.5, "titre du jeu à la fin")
+	-- effets de cinéma : étalonnage par plan, chocs de caméra, éclair, particules, reflet du titre
+	local CinemaFx = clientLoad("client/UI/CinemaFx")
+	local raid = Intro.Shots[3].from
+	local buildLook, fightLook = LaunchIntro.lookAt(1), LaunchIntro.lookAt(Intro.Shots[2].from + 1)
+	assert(buildLook.tint.B < buildLook.tint.R and fightLook.tint.B > fightLook.tint.R, "construction chaude, combat froid")
+	assert(LaunchIntro.lookAt(Intro.Duration - 0.1).blur > 0.9, "arrière-plan flou derrière le titre")
+	assert(LaunchIntro.shakeAt(scene, raid + 0.5) > 2 * LaunchIntro.shakeAt(scene, raid + 2), "secousse à l'explosion du coffre")
+	assert(LaunchIntro.shakeAt(scene, 0.2) < 0.5, "tremblé léger en temps normal")
+	assert(LaunchIntro.flashAt(raid + 0.47) > 0.5 and LaunchIntro.flashAt(raid + 1.5) == 0, "éclair blanc bref à l'explosion")
+	for _, key in { "dust", "impact", "fire", "smoke", "coins", "trail" } do
+		assert(scene.emitters[key] and scene.emitters[key]:IsA("ParticleEmitter"), "particules : " .. key)
+	end
+	assert(scene.emitters.trail.Parent == scene.actors.Raider.parts.Loot, "traînée dorée sur le sac du pilleur")
+	for t = 0, Intro.Duration, 1 / 30 do
+		LaunchIntro.step(scene, t) -- les déclencheurs de particules passent tous sans erreur
+	end
+	assert(scene.fired.blast and scene.fired.rise1 and scene.fired.impact1, "explosion, poussière et impacts déclenchés")
+	LaunchIntro.step(scene, 0)
+	assert(not scene.fired.blast, "les effets se réarment si on revient au début")
+	LaunchIntro.step(scene, raid + 1)
+	assert(scene.emitters.trail.Enabled, "le butin laisse une traînée pendant la fuite")
+	local shine = gui:FindFirstChild("Title"):FindFirstChild("Main"):FindFirstChild("ShineText")
+	assert(shine and shine.Text == "Base Spatiale", "reflet sur le titre")
+	LaunchIntro.updateGui(gui, Intro.TitleFrom + 0.6)
+	assert(shine.Visible, "le reflet traverse le titre")
+	LaunchIntro.updateGui(gui, Intro.Duration - 0.05)
+	assert(not shine.Visible, "reflet passé")
+	-- les effets d'image s'ajoutent puis se retirent, le halo de la carte est remis comme avant
+	local lighting = dataModel:GetService("Lighting")
+	local bloom = lighting:FindFirstChildOfClass("BloomEffect")
+	local ownBloom = bloom == nil
+	if not bloom then
+		bloom = roblox.Instance.new("BloomEffect")
+		bloom.Parent = lighting
+	end
+	bloom.Intensity = 0.4
+	local fx = CinemaFx.start(wrap(lighting))
+	CinemaFx.apply(fx, (function()
+		local look = LaunchIntro.lookAt(raid + 0.6)
+		look.focus = 30
+		return look
+	end)())
+	assert(lighting:FindFirstChild("CinemaGrade") and lighting:FindFirstChild("CinemaFocus").Enabled, "étalonnage et flou actifs")
+	assert(bloom.Intensity > 0.5, "halo renforcé")
+	CinemaFx.stop(fx)
+	assert(lighting:FindFirstChild("CinemaGrade") == nil and math.abs(bloom.Intensity - 0.4) < 1e-6, "effets retirés, halo remis")
+	if ownBloom then
+		bloom:Destroy()
+	end
 	gui:Destroy()
 	world:Destroy()
 end)

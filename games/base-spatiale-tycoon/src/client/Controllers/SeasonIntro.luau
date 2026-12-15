@@ -7,6 +7,7 @@
 	nouveaux joueurs peut commencer.
 ]]
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,7 @@ local Net = require(Shared.Net)
 local Season = require(Shared.Season)
 
 local UI = script.Parent.Parent.UI
+local CinemaFx = require(UI.CinemaFx)
 local Preview = require(UI.Preview)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
@@ -110,6 +112,28 @@ function SeasonIntro.cameraAt(t: number, sleigh: CFrame?, home: CFrame): (Vector
 	return eye, target
 end
 
+-- Étalonnage hivernal : bleuté et lumineux ; flou d'arrière-plan sur le traîneau et derrière les titres.
+SeasonIntro.Looks = {
+	sky = CinemaFx.look({ tint = Color3.fromRGB(228, 238, 255), contrast = 0.1, saturation = 0.12, brightness = 0.03, bloom = 0.7, blur = 0.45 }),
+	sleigh = CinemaFx.look({ tint = Color3.fromRGB(240, 242, 255), contrast = 0.14, saturation = 0.18, brightness = 0.02, bloom = 0.9, blur = 0.75 }),
+	station = CinemaFx.look({ tint = Color3.fromRGB(236, 240, 255), contrast = 0.1, saturation = 0.1, bloom = 0.6, blur = 0.85 }),
+}
+
+function SeasonIntro.lookAt(t: number): CinemaFx.Look
+	local looks = SeasonIntro.Looks
+	local look = CinemaFx.blend(looks.sky, looks.sleigh, (t - 3.4) / 1.8)
+	look = CinemaFx.blend(look, looks.station, (t - 7.4) / 1.8)
+	-- retour à l'image normale du jeu à la fin
+	return CinemaFx.blend(look, CinemaFx.Neutral, (t - (SeasonIntro.Duration - 1.2)) / 1.2)
+end
+
+-- Tremblé de caméra (degrés) : très léger, un peu plus derrière le traîneau.
+function SeasonIntro.shakeAt(t: number): number
+	local sleigh = math.clamp(math.min((t - 4) / 1, (8.5 - t) / 1), 0, 1)
+	local fade = math.clamp((SeasonIntro.Duration - 1.2 - t) / 0.6, 0, 1)
+	return (0.12 + 0.3 * sleigh) * fade
+end
+
 -- Légendes affichées au fil de la cinématique : { début, fin, texte, style }.
 SeasonIntro.Captions = {
 	{ from = 0.6, to = 4.6, text = "Saison " .. tostring(Season.Current.number or 1), style = "title" },
@@ -136,6 +160,7 @@ local function captionLabel(parent: Instance, caption: { [string]: any }): TextL
 		props.StrokeThickness = 4
 		props.Rotation = -2
 		label = Widgets.title(props)
+		CinemaFx.shine(label)
 	elseif caption.style == "subtitle" then
 		props.Size = UDim2.new(0.6, 0, 0.07, 0)
 		props.Position = UDim2.fromScale(0.5, 0.48)
@@ -155,6 +180,8 @@ local function captionLabel(parent: Instance, caption: { [string]: any }): TextL
 	end
 	label:SetAttribute("From", caption.from)
 	label:SetAttribute("To", caption.to)
+	label:SetAttribute("BaseY", label.Position.Y.Scale)
+	new("UIScale", { Name = "Pop", Scale = 1, Parent = label })
 	return label
 end
 
@@ -188,23 +215,72 @@ function SeasonIntro.build(parent: Instance): ScreenGui
 			Parent = gui,
 		})
 	end
+	CinemaFx.vignette(gui, 1, 0.45)
+	-- flocons sur trois plans : petits et nets au loin, gros, lents et flous tout près
 	local flakes = new("Frame", { Name = "Snow", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = gui })
-	for index = 1, 36 do
-		local size = 4 + (index * 7) % 7
-		new("Frame", {
+	for index = 1, 54 do
+		local layer = index % 3 -- 0 loin, 1 milieu, 2 près
+		local size = if layer == 0 then 3 + index % 3 elseif layer == 1 then 6 + index % 4 else 16 + (index * 5) % 14
+		local flake = new("Frame", {
 			Name = "Flake",
 			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.15 + (index % 4) * 0.15,
+			BackgroundTransparency = if layer == 2 then 0.55 + (index % 3) * 0.1 else 0.1 + (index % 4) * 0.12,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(size, size),
 			Position = UDim2.fromScale(((index * 37) % 100) / 100, ((index * 53) % 100) / 100),
 			ZIndex = 2,
 			Parent = flakes,
 		}, { Widgets.corner(size) })
+		flake:SetAttribute("Layer", layer)
+		if layer == 2 then
+			-- bord adouci : ressemble à un flocon flou, hors de la mise au point
+			new("UIGradient", {
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.4) }),
+				Parent = flake,
+			})
+		end
 	end
 	local captions = new("Frame", { Name = "Captions", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = gui })
 	for _, caption in SeasonIntro.Captions do
 		captionLabel(captions, caption)
+	end
+	-- halos dorés qui tournent derrière les deux grands prix (frères des cases, dessinés dessous)
+	local glows = new("Frame", {
+		Name = "PrizeGlows",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(420, 220),
+		Visible = false,
+		ZIndex = 4,
+		Parent = gui,
+	})
+	for index, name in { "Free", "Premium" } do
+		local glow = new("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, (index * 2 - 3) * 104, 0, 105),
+			Size = UDim2.fromOffset(300, 300),
+			BackgroundColor3 = if name == "Free" then Color3.fromRGB(160, 230, 200) else Color3.fromRGB(255, 205, 110),
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			ZIndex = 4,
+			Parent = glows,
+		}, { Widgets.corner(999) })
+		new("UIGradient", {
+			Name = "Rays",
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.2, 0.25),
+				NumberSequenceKeypoint.new(0.35, 1),
+				NumberSequenceKeypoint.new(0.5, 0.4),
+				NumberSequenceKeypoint.new(0.65, 1),
+				NumberSequenceKeypoint.new(0.8, 0.25),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Parent = glow,
+		})
+		new("UIScale", { Name = "Pop", Scale = 0, Parent = glow })
 	end
 	-- les deux grands prix de la saison, en ombre (à deviner)
 	local prizes = new("Frame", {
@@ -262,28 +338,52 @@ function SeasonIntro.update(gui: ScreenGui, t: number)
 	end
 	for _, label in (gui:FindFirstChild("Captions") :: Frame):GetChildren() do
 		if label:IsA("TextLabel") then
-			local alpha = SeasonIntro.captionAlpha(t, label:GetAttribute("From") :: number, label:GetAttribute("To") :: number)
+			local from = label:GetAttribute("From") :: number
+			local alpha = SeasonIntro.captionAlpha(t, from, label:GetAttribute("To") :: number)
 			label.TextTransparency = 1 - alpha
 			local outline = label:FindFirstChild("TextOutline")
 			if outline and outline:IsA("UIStroke") then
 				outline.Transparency = 1 - alpha
 			end
+			-- arrivée : léger rebond et glissement vers le haut, puis reflet sur le grand titre
+			local pop = label:FindFirstChild("Pop")
+			if pop and pop:IsA("UIScale") then
+				pop.Scale = CinemaFx.pop((t - from) / 0.5)
+			end
+			local baseY = label:GetAttribute("BaseY")
+			if typeof(baseY) == "number" then
+				label.Position = UDim2.fromScale(0.5, baseY + (1 - alpha) * 0.02)
+			end
+			local shine = label:FindFirstChild("ShineText")
+			local gradient = shine and shine:FindFirstChild("Shine")
+			if gradient and gradient:IsA("UIGradient") then
+				CinemaFx.sweep(gradient, (t - from - 0.6) / 0.7)
+			end
 		end
 	end
 	local prizes = gui:FindFirstChild("Prizes") :: Frame
 	prizes.Visible = t >= 9 and t < 12.4
+	local glows = gui:FindFirstChild("PrizeGlows") :: Frame
+	glows.Visible = prizes.Visible
 	for index, name in { "Free", "Premium" } do
 		local box = prizes:FindFirstChild(name) :: Frame
 		local pop = box:FindFirstChild("Pop") :: UIScale
 		local k = math.clamp((t - 9.1 - (index - 1) * 0.35) / 0.4, 0, 1)
 		pop.Scale = if k <= 0 then 0 else math.min(1.08, 1 - (1 - k) ^ 3 + math.sin(k * math.pi) * 0.12)
+		local glow = glows:FindFirstChild(name) :: Frame
+		local rays = glow:FindFirstChild("Rays") :: UIGradient
+		rays.Rotation = (t * 40 + index * 45) % 360
+		glow.BackgroundTransparency = 0.3 + 0.15 * math.sin(t * 3 + index);
+		(glow:FindFirstChild("Pop") :: UIScale).Scale = pop.Scale
 	end
 	for index, flake in (gui:FindFirstChild("Snow") :: Frame):GetChildren() do
 		if flake:IsA("Frame") then
-			local speed = 0.05 + (index % 5) * 0.012
+			local layer = (flake:GetAttribute("Layer") or 1) :: number
+			local speed = (0.035 + (index % 5) * 0.008) * (1 + layer * 0.6)
+			local sway = 0.006 * (1 + layer)
 			local x0 = ((index * 37) % 100) / 100
 			local y0 = ((index * 53) % 100) / 100
-			flake.Position = UDim2.fromScale(x0 + math.sin(t * 0.8 + index) * 0.01, (y0 + t * speed) % 1.05 - 0.03)
+			flake.Position = UDim2.fromScale(x0 + math.sin(t * (0.6 + layer * 0.2) + index) * sway, (y0 + t * speed) % 1.08 - 0.05)
 		end
 	end
 	local skip = gui:FindFirstChild("Skip") :: TextButton
@@ -294,12 +394,23 @@ end
 SeasonIntro.hideMapLabels = LaunchIntro.hideMapLabels
 SeasonIntro.showMapLabels = LaunchIntro.showMapLabels
 
+local activeFx: CinemaFx.Fx? = nil
+local sleighTrail: Attachment? = nil
+
 local function finish(gui: ScreenGui?, connection: RBXScriptConnection?)
 	if done then
 		return
 	end
 	done = true
 	playing = false
+	if activeFx then
+		CinemaFx.stop(activeFx)
+		activeFx = nil
+	end
+	if sleighTrail then
+		sleighTrail:Destroy()
+		sleighTrail = nil
+	end
 	Audio.setMusicOverride(nil)
 	SeasonIntro.showMapLabels()
 	if connection then
@@ -339,6 +450,19 @@ function SeasonIntro.play(home: CFrame?)
 	camera.CameraType = Enum.CameraType.Scriptable
 	SeasonIntro.hideMapLabels(Workspace)
 	Audio.setMusicOverride("Christmas")
+	local fx = CinemaFx.start(Lighting)
+	activeFx = fx
+	-- traînée de poussière d'étoiles derrière le traîneau, le temps de la cinématique
+	local sleighModel = SkyController.sleighModel()
+	local anchor = sleighModel and (sleighModel.PrimaryPart or sleighModel:FindFirstChildWhichIsA("BasePart"))
+	if anchor then
+		local attachment = Instance.new("Attachment")
+		attachment.Name = "IntroTrail"
+		attachment.Parent = anchor
+		local trail = CinemaFx.emitter(attachment, "stardust")
+		trail.Enabled = true
+		sleighTrail = attachment
+	end
 	local bells = false
 	local laughed = false
 	local started = os.clock()
@@ -373,7 +497,10 @@ function SeasonIntro.play(home: CFrame?)
 			Audio.play("SantaLaugh")
 		end
 		local eye, target = SeasonIntro.cameraAt(t, SkyController.sleighFrame(), homeFrame)
-		camera.CFrame = CFrame.lookAt(eye, target)
+		camera.CFrame = CFrame.lookAt(eye, target) * CinemaFx.shake(t, SeasonIntro.shakeAt(t))
+		local look = SeasonIntro.lookAt(t)
+		look.focus = (eye - target).Magnitude
+		CinemaFx.apply(fx, look)
 		SeasonIntro.update(gui, t)
 	end)
 end
