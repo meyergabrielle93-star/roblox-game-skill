@@ -25,6 +25,7 @@ local Actors = require(UI.Actors)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
+local Audio = require(script.Parent.Audio)
 
 local new = Widgets.new
 local player = Players.LocalPlayer
@@ -101,6 +102,7 @@ export type Shot = {
 	at: number,
 	color: Color3,
 	hit: boolean?,
+	sound: string?, -- bruitage du tir (Shoot par défaut)
 	origin: Vector3?, -- calculés au départ du tir
 	target: Vector3?,
 }
@@ -385,12 +387,44 @@ function LaunchIntro.planShots(scene: Scene)
 		end
 	end
 	for _, info in { { "tower_1", 1.55 }, { "tower_2", 1.8 }, { "tower_1", 2.05 }, { "tower_2", 2.35 }, { "tower_1", 2.7 } } do
-		table.insert(list, { from = tower(info[1]), to = behind, at = raidStart + info[2], color = scene.actors.Defender.team })
+		table.insert(list, {
+			from = tower(info[1]),
+			to = behind,
+			at = raidStart + info[2],
+			color = scene.actors.Defender.team,
+			sound = "TowerShot",
+		})
 	end
 	for _, time in { 2.7, 2.95 } do
 		table.insert(list, { from = muzzle(a.Defender), to = behind, at = raidStart + time, color = a.Defender.team })
 	end
 	scene.shots = list
+end
+
+-- Bruitages de la cinématique, triés par temps : { at, name, volume }.
+export type Cue = { at: number, name: string, volume: number }
+function LaunchIntro.cues(scene: Scene): { Cue }
+	local list: { Cue } = {}
+	local function add(at: number, name: string, volume: number?)
+		table.insert(list, { at = at, name = name, volume = volume or 1 })
+	end
+	add(0, "CineWhoosh")
+	for _, cut in { Intro.Shots[2].from, Intro.Shots[3].from } do
+		add(cut - 0.15, "CineWhoosh")
+	end
+	for _, rise in scene.rises do
+		add(rise.at, "Build", 0.8)
+	end
+	for _, s in scene.shots do
+		add(s.at, s.sound or "Shoot", 0.6)
+		add(s.at + BOLT_TIME, "Impact", if s.hit then 0.9 else 0.4)
+	end
+	add(Intro.Shots[3].from + 0.5, "Alarm", 0.8)
+	add(Intro.TitleFrom, "CineTitle")
+	table.sort(list, function(x, y)
+		return x.at < y.at
+	end)
+	return list
 end
 
 -- Place tout pour le temps t (personnages, bâtiments, tirs, alarme).
@@ -830,6 +864,7 @@ function LaunchIntro.play(keepCinema: boolean?)
 	LaunchIntro.hideMapLabels(Workspace)
 
 	local over = Instance.new("BindableEvent")
+	local alarm: Sound? = nil
 	local closed = false
 	local connection: RBXScriptConnection? = nil
 	local function close()
@@ -842,6 +877,9 @@ function LaunchIntro.play(keepCinema: boolean?)
 		end
 		scene.folder:Destroy()
 		gui:Destroy()
+		if alarm then
+			alarm:Stop()
+		end
 		over:Fire()
 	end
 	Widgets.onClick(gui:FindFirstChild("Skip") :: TextButton, function()
@@ -854,11 +892,21 @@ function LaunchIntro.play(keepCinema: boolean?)
 		task.delay(0.25, close)
 	end)
 	local started = os.clock()
+	local cues = LaunchIntro.cues(scene)
+	local nextCue = 1
 	connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - started
 		if t >= Intro.Duration then
 			close()
 			return
+		end
+		while cues[nextCue] and cues[nextCue].at <= t do
+			local cue = cues[nextCue]
+			nextCue += 1
+			local sound = Audio.play(cue.name, { volume = cue.volume })
+			if cue.name == "Alarm" then
+				alarm = sound
+			end
 		end
 		LaunchIntro.step(scene, t)
 		local eye, target = LaunchIntro.cameraAt(scene, t)

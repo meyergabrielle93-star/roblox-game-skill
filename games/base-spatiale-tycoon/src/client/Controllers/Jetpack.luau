@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
+local Audio = require(script.Parent.Audio)
 
 local new = Widgets.new
 local player = Players.LocalPlayer
@@ -47,10 +48,25 @@ local function jumpHeld(): boolean
 		or os.clock() - lastJumpRequest < JUMP_HOLD
 end
 
+local thrustSound: Sound? = nil
+
 local function setThrust(on: boolean)
 	if on ~= thrusting then
 		thrusting = on
 		Net.get("JetpackThrust"):FireServer(on)
+		-- souffle des réacteurs, accroché au personnage
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if on and root then
+			if not (thrustSound and thrustSound.Parent == root) then
+				thrustSound = Audio.loop("Jetpack", root)
+			end
+			if thrustSound then
+				thrustSound:Play()
+			end
+		elseif thrustSound then
+			thrustSound:Stop()
+		end
 	end
 end
 

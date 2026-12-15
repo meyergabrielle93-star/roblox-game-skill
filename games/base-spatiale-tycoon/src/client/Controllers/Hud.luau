@@ -23,6 +23,7 @@ local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local State = require(script.Parent.State)
+local Audio = require(script.Parent.Audio)
 
 local new = Widgets.new
 local player = Players.LocalPlayer
@@ -208,6 +209,9 @@ Hud.Opened = openedEvent.Event -- (name)
 function Hud.open(name: string)
 	if Hud.tutorialMode and name ~= "Settings" then
 		return -- pendant le tutoriel, seuls les réglages s'ouvrent
+	end
+	if not Hud.isOpen(name) then
+		Audio.play("MenuOpen")
 	end
 	for modalName, frame in modals do
 		frame.Visible = modalName == name

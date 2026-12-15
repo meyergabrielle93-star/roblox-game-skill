@@ -23,6 +23,7 @@ local Preview = require(UI.Preview)
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
+local Audio = require(script.Parent.Audio)
 local LaunchIntro = require(script.Parent.LaunchIntro)
 local SkyController = require(script.Parent.SkyController)
 
@@ -38,6 +39,8 @@ local finished = Instance.new("BindableEvent")
 SeasonIntro.Finished = finished.Event
 local playing = false
 local done = false
+
+SeasonIntro.BellsAt = 4.3 -- grelots juste avant le plan du traîneau
 
 -- La cinématique se joue-t-elle ? (saison en cours ; elle repasse à chaque connexion)
 function SeasonIntro.shouldPlay(time: number): boolean
@@ -296,6 +299,7 @@ local function finish(gui: ScreenGui?, connection: RBXScriptConnection?)
 	end
 	done = true
 	playing = false
+	Audio.setMusicOverride(nil)
 	SeasonIntro.showMapLabels()
 	if connection then
 		connection:Disconnect()
@@ -333,6 +337,8 @@ function SeasonIntro.play(home: CFrame?)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	SeasonIntro.hideMapLabels(Workspace)
+	Audio.setMusicOverride("Christmas")
+	local bells = false
 	local started = os.clock()
 	local connection: RBXScriptConnection? = nil
 	local skip = gui:FindFirstChild("Skip") :: TextButton
@@ -355,6 +361,10 @@ function SeasonIntro.play(home: CFrame?)
 		if t >= SeasonIntro.Duration then
 			finish(gui, connection)
 			return
+		end
+		if not bells and t >= SeasonIntro.BellsAt then
+			bells = true
+			Audio.play("SleighBells")
 		end
 		local eye, target = SeasonIntro.cameraAt(t, SkyController.sleighFrame(), homeFrame)
 		camera.CFrame = CFrame.lookAt(eye, target)

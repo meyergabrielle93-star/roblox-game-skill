@@ -1,27 +1,97 @@
 --[[
-	Sounds — identifiants des sons (modifiables).
+	Sounds — tous les sons du jeu, à remplir avec des sons de la bibliothèque Roblox.
 
-	Remplace les valeurs par des sons de la bibliothèque Roblox (Creator Store > Audio),
-	au format "rbxassetid://123456789". Une valeur vide "" désactive le son.
-	Les sons "rbxasset://" sont fournis avec Roblox Studio lui-même.
+	Pour chaque emplacement :
+	  id     : "rbxassetid://123456789" (Boîte à outils de Studio > Audio, clic droit > Copier l'ID).
+	           Vide "" = pas de son. Les "rbxasset://" sont fournis avec Roblox lui-même.
+	  volume : 0 à 1.
+	  search : mots à taper dans la recherche Audio de la Boîte à outils (en anglais, ça marche mieux).
+	  vary   : variation de hauteur au hasard (0.08 = ±8 %), pour que les sons répétés ne lassent pas.
+
+	Les sons « 3D » (tirs, impacts, construction…) sont joués à l'endroit où ils se passent :
+	on les entend moins de loin.
 ]]
 
-return {
-	Purchase = "rbxasset://sounds/electronicpingshort.wav",
-	Error = "",
-	Notify = "rbxasset://sounds/electronicpingshort.wav",
-	Meteor = "",
-	Invite = "rbxasset://sounds/electronicpingshort.wav",
-	Rebirth = "",
-	Collect = "rbxasset://sounds/electronicpingshort.wav", -- coffre vidé
-	Alarm = "", -- coffre en train d'être pillé
-	Zap = "", -- touché par une barrière laser
-	Flag = "rbxasset://sounds/electronicpingshort.wav", -- drapeau capturé
-	PackOpen = "rbxasset://sounds/electronicpingshort.wav", -- un paquet de scientifiques se déchire
-	RareScientist = "rbxasset://sounds/electronicpingshort.wav", -- scientifique Épique ou mieux
-	Research = "rbxasset://sounds/electronicpingshort.wav", -- avancée scientifique terminée
-	Teleport = "rbxasset://sounds/electronicpingshort.wav", -- boutons « Ma base » / « Boutique »
-	Airdrop = "rbxasset://sounds/electronicpingshort.wav", -- largage offert à tout le serveur
-	Revenge = "rbxasset://sounds/electronicpingshort.wav", -- foudre de la Vengeance
-	Music = "", -- musique d'ambiance en boucle (ex. "rbxassetid://...")
+export type Entry = {
+	id: string,
+	volume: number,
+	search: string,
+	vary: number?,
+	loop: boolean?,
+	spatial: boolean?, -- joué dans le monde (sinon dans l'interface)
 }
+
+local PING = "rbxasset://sounds/electronicpingshort.wav" -- son de secours fourni avec Roblox
+
+local Sounds = {}
+
+Sounds.Effects = {
+	-- Interface
+	Click = { id = "", volume = 0.3, search = "ui click soft", vary = 0.05 },
+	MenuOpen = { id = "", volume = 0.3, search = "ui whoosh open menu" },
+	Notify = { id = PING, volume = 0.4, search = "notification pop" },
+	Error = { id = "", volume = 0.4, search = "ui error buzz" },
+	Teleport = { id = PING, volume = 0.6, search = "sci-fi teleport" },
+	Invite = { id = PING, volume = 0.5, search = "message notification chime" },
+
+	-- Économie et construction
+	Purchase = { id = PING, volume = 0.6, search = "cash register purchase" },
+	Build = { id = "", volume = 0.7, search = "construction build pop", spatial = true, vary = 0.06 },
+	Collect = { id = PING, volume = 0.6, search = "coins collect" },
+	CrystalPick = { id = "", volume = 0.5, search = "crystal chime pickup", vary = 0.1 },
+	Meteor = { id = "", volume = 0.7, search = "meteor falling whoosh", spatial = true },
+	MeteorImpact = { id = "", volume = 0.8, search = "explosion rumble impact", spatial = true, vary = 0.08 },
+	Rebirth = { id = "", volume = 0.8, search = "rocket launch" },
+	Airdrop = { id = PING, volume = 0.6, search = "parachute drop crate" },
+
+	-- Combat
+	Shoot = { id = "", volume = 0.5, search = "laser gun shot", spatial = true, vary = 0.08 },
+	ShootHeavy = { id = "", volume = 0.6, search = "railgun heavy laser shot", spatial = true, vary = 0.05 },
+	Melee = { id = "", volume = 0.5, search = "punch swing whoosh", spatial = true, vary = 0.1 },
+	TowerShot = { id = "", volume = 0.5, search = "turret laser shot", spatial = true, vary = 0.08 },
+	Impact = { id = "", volume = 0.45, search = "laser impact hit", spatial = true, vary = 0.12 },
+	Hurt = { id = "", volume = 0.5, search = "hurt damage hit", vary = 0.08 },
+	Eliminated = { id = "", volume = 0.6, search = "game over knockout" },
+	Zap = { id = "", volume = 0.5, search = "electric zap shock" },
+	Jetpack = { id = "", volume = 0.4, search = "jetpack thruster loop", loop = true },
+	Revenge = { id = PING, volume = 0.8, search = "thunder lightning strike" },
+
+	-- Pillage
+	Alarm = { id = "", volume = 0.6, search = "alarm siren sci-fi" },
+	RaidSuccess = { id = "", volume = 0.7, search = "treasure loot success" },
+
+	-- Recherche et paquets
+	PackOpen = { id = PING, volume = 0.6, search = "paper tear card pack" },
+	RareScientist = { id = PING, volume = 0.7, search = "magic reveal sparkle" },
+	Research = { id = PING, volume = 0.6, search = "level up success" },
+
+	-- Événements de l'Arène
+	EventAnnounce = { id = "", volume = 0.6, search = "countdown beep" },
+	EventStart = { id = "", volume = 0.6, search = "air horn start" },
+	EventEnd = { id = "", volume = 0.7, search = "victory fanfare short" },
+	Flag = { id = PING, volume = 0.6, search = "flag capture" },
+
+	-- Saison, récompenses, tutoriel
+	Reward = { id = "", volume = 0.6, search = "reward chest open" },
+	SeasonTier = { id = "", volume = 0.6, search = "level up chime" },
+	Premium = { id = "", volume = 0.7, search = "fanfare celebration" },
+	NovaTalk = { id = "", volume = 0.15, search = "robot beep blip", vary = 0.15 },
+	Diploma = { id = "", volume = 0.7, search = "fanfare win" },
+
+	-- Cinématiques
+	CineWhoosh = { id = "", volume = 0.5, search = "cinematic whoosh transition" },
+	CineTitle = { id = "", volume = 0.7, search = "cinematic impact boom" },
+	SleighBells = { id = "", volume = 0.5, search = "sleigh bells" },
+
+	-- Ambiance (en boucle, très bas)
+	Ambience = { id = "", volume = 0.15, search = "space ambience wind loop", loop = true },
+}
+
+-- Musiques (en boucle). Fondu de l'une à l'autre selon ce qui se passe.
+Sounds.Music = {
+	Game = { id = "", volume = 0.3, search = "bande son du jeu" },
+	Arena = { id = "", volume = 0.35, search = "bande son des mini-jeux (événements de l'Arène)" },
+	Christmas = { id = "", volume = 0.45, search = "bande son du trailer de Noël (cinématique de saison)" },
+}
+
+return Sounds

@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Textures = require(ReplicatedStorage:WaitForChild("Shared").Textures)
 Net.setup()
 
 local Services = script.Parent:WaitForChild("Services")
@@ -87,6 +88,11 @@ ResearchService.init(plots, {
 	notify = notify,
 })
 TitleService.init()
+-- textures des surfaces (shared/Textures.luau), si des emplacements sont remplis
+local texturesOk, texturesErr = pcall(Textures.apply, game:GetService("MaterialService"))
+if not texturesOk then
+	warn("[Textures] " .. tostring(texturesErr))
+end
 -- aperçus 3D des récompenses pour les menus (ReplicatedStorage.Previews)
 local previewsOk, previewsErr = pcall(PreviewModels.publish)
 if not previewsOk then

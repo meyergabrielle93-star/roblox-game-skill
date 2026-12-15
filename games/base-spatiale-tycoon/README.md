@@ -350,7 +350,7 @@ Les rapports s'affichent dans la fenêtre *Sortie*, du plus récent au plus anci
 | Changer la durée du bouton de Vengeance ou l'attente de la foudre | `src/shared/Config.luau` (`Config.Revenge`) |
 | Changer les prix, revenus, noms, défenses, ajouter des constructions | `src/shared/Items.luau` (puis lance les tests) |
 | Changer les décorations (prix, étapes, emplacement des chantiers) | `src/shared/Items.luau` (section *Décorations* et `Layout.Decor`) ; leurs modèles 3D : `src/server/Services/DecorModels.luau` |
-| Ajouter des sons / une musique | `src/shared/Sounds.luau` (identifiants `rbxassetid://…`) |
+| Ajouter des sons, des musiques ou des textures | `src/shared/Sounds.luau` et `src/shared/Textures.luau` (voir [Sons, musiques et textures](#sons-musiques-et-textures)) |
 | Remplacer un bâtiment par mon propre modèle 3D | Crée un dossier `CustomModels` dans **ServerStorage** et mets-y un Model nommé comme l'objet (ex. `dome`). Son pivot est placé au centre de l'emprise, au niveau du sol. |
 | Modifier l'apparence générée | `src/server/Services/ModelLibrary.luau` (bâtiments) et `WorldBuilder.luau` (décor) |
 | Changer les couleurs du sol de la planète, la lumière, l'horizon | `WorldBuilder.luau` (tableau `Planet` et `setupLighting`) |
@@ -383,6 +383,93 @@ les 4,5 s. Il reste affiché au moins 2,5 s, propose « Passer » après 6 s et 
 - Les bâtiments restent des assemblages de formes simples générées par code. Pour un rendu vraiment détaillé,
   remplace-les par des modèles 3D (dossier `CustomModels`, voir *Personnaliser*).
 
+## Sons, musiques et textures
+
+Tous les emplacements sont déjà branchés dans le jeu. Il ne reste qu'à coller des identifiants. Un emplacement vide reste silencieux (ou garde le matériau Roblox d'origine), sans erreur.
+
+### Bruitages (`src/shared/Sounds.luau`)
+
+1. Dans Studio : *Affichage > Boîte à outils*, catégorie **Audio**. Tape les mots de la colonne « Chercher ».
+2. Écoute et choisis de préférence un son **publié par Roblox** (utilisable dans tous les jeux).
+3. Clic droit sur le son > **Copier l'ID de la ressource**, puis colle-le dans `id = "rbxassetid://…"`.
+
+Les tirs, impacts, constructions et météorites sont joués à l'endroit où ils se passent : on les entend moins de loin. « Son de secours » = le petit « ping » fourni avec Roblox, en attendant mieux.
+
+| Emplacement | Quand | Chercher | État |
+|---|---|---|---|
+| `Click` | clic sur un bouton | ui click soft | vide |
+| `MenuOpen` | ouverture d'un menu | ui whoosh open menu | vide |
+| `Notify` | notification | notification pop | son de secours |
+| `Error` | action refusée | ui error buzz | vide |
+| `Teleport` | téléportation | sci-fi teleport | son de secours |
+| `Invite` | invitation d'équipe | message notification chime | son de secours |
+| `Purchase` | achat | cash register purchase | son de secours |
+| `Build` | bâtiment qui apparaît | construction build pop | vide |
+| `Collect` | météorite récoltée, coffre vidé | coins collect | son de secours |
+| `CrystalPick` | cristal ramassé | crystal chime pickup | vide |
+| `Meteor` | météorite qui tombe | meteor falling whoosh | vide |
+| `MeteorImpact` | météorite qui touche le sol | explosion rumble impact | vide |
+| `Rebirth` | saut hyperespace | rocket launch | vide |
+| `Airdrop` | largage | parachute drop crate | son de secours |
+| `Shoot` | tir | laser gun shot | vide |
+| `ShootHeavy` | tir du fusil à rail ou du canon à ions | railgun heavy laser shot | vide |
+| `Melee` | coup de matraque | punch swing whoosh | vide |
+| `TowerShot` | tir d'une tour | turret laser shot | vide |
+| `Impact` | impact d'un tir | laser impact hit | vide |
+| `Hurt` | tu es touché | hurt damage hit | vide |
+| `Eliminated` | tu es éliminé | game over knockout | vide |
+| `Zap` | barrière laser | electric zap shock | vide |
+| `Jetpack` | jet pack (en boucle) | jetpack thruster loop | vide |
+| `Revenge` | foudre de la Vengeance | thunder lightning strike | son de secours |
+| `Alarm` | alarme de pillage | alarm siren sci-fi | vide |
+| `RaidSuccess` | butin ramené | treasure loot success | vide |
+| `PackOpen` | ouverture d'un paquet | paper tear card pack | son de secours |
+| `RareScientist` | scientifique rare | magic reveal sparkle | son de secours |
+| `Research` | avancée terminée | level up success | son de secours |
+| `EventAnnounce` | annonce d'un événement | countdown beep | vide |
+| `EventStart` | début d'un événement | air horn start | vide |
+| `EventEnd` | fin d'un événement | victory fanfare short | vide |
+| `Flag` | drapeau capturé | flag capture | son de secours |
+| `Reward` | récompense récupérée | reward chest open | vide |
+| `SeasonTier` | palier du passe | level up chime | vide |
+| `Premium` | passe premium acheté | fanfare celebration | vide |
+| `NovaTalk` | NOVA qui parle (tutoriel) | robot beep blip | vide |
+| `Diploma` | diplôme du tutoriel | fanfare win | vide |
+| `CineWhoosh` | changement de plan des cinématiques | cinematic whoosh transition | vide |
+| `CineTitle` | titre du jeu à la fin de la cinématique | cinematic impact boom | vide |
+| `SleighBells` | traîneau du Père Noël (cinématique de saison) | sleigh bells | vide |
+| `Ambience` | ambiance de fond (en boucle, très bas) | space ambience wind loop | vide |
+
+### Musiques (`Sounds.Music`)
+
+| Emplacement | Quand |
+|---|---|
+| `Game` | en jeu, tout le temps |
+| `Arena` | pendant un mini-jeu de l'Arène (fondu depuis et vers la musique du jeu) |
+| `Christmas` | pendant la cinématique de la saison de Noël |
+
+Pour mettre tes propres bandes son : *Creator Dashboard > Créations > Développement > Audio > Importer*, ou dans Studio *Fenêtre > Gestionnaire de ressources > Importer*. Une fois la modération passée, copie l'identifiant et colle-le dans `id`. Une musique vide laisse jouer celle du jeu. Le réglage « Musique » du menu Réglages coupe tout.
+
+### Textures (`src/shared/Textures.luau`)
+
+Chaque emplacement remplace un matériau dans **tout** le jeu (pièces et terrain) et garde la couleur des pièces : une texture grise ou peu colorée marche le mieux.
+
+1. *Boîte à outils*, catégorie **Images** ou **Décalques** : tape les mots de la colonne « Chercher » et prends une texture *seamless* (qui se répète sans raccord).
+2. Glisse-la sur n'importe quelle pièce, sélectionne le décalque créé et copie sa propriété **Texture** (`rbxassetid://…`). C'est l'identifiant de l'image : celui de la page du décalque ne marche pas dans un script.
+3. Colle-le dans `color`, puis supprime le décalque. `normal` (relief) est facultatif, même méthode. `studsPerTile` règle la taille d'une répétition.
+
+| Emplacement | Où dans le jeu | Chercher |
+|---|---|---|
+| `Sand` | sol de la planète, dunes | mars sand texture seamless, red desert ground |
+| `Rock` | montagnes, rochers, aiguilles | alien rock texture seamless, mars rock |
+| `Ground` | cratères, sommets des montagnes | cracked ground texture seamless, dry soil |
+| `Sandstone` | taches claires du sol, rebords de cratères | sandstone texture seamless |
+| `Metal` | clôtures, bâtiments, tours, lampadaires | sci-fi metal panel texture seamless, brushed metal |
+| `DiamondPlate` | sols des bases, de la station, de l'Arène, allées | sci-fi floor texture seamless, metal floor plate |
+| `SmoothPlastic` | murs des bâtiments et de la tour, décorations | sci-fi wall panel texture seamless, spaceship hull |
+| `Concrete` | socles et fondations | concrete texture seamless |
+| `Snow` | neige de l'atelier du Père Noël (saison) | snow texture seamless |
+
 ## Architecture
 
 ```
@@ -404,7 +491,8 @@ src/
 │   ├── Net.luau             RemoteEvents
 │   ├── Spaceships.luau      vaisseaux générés par code (posés au sol et dans le ciel)
 │   ├── Intro.luau           cinématique de lancement (minutage, légendes, base filmée)
-│   └── Sounds.luau
+│   ├── Sounds.luau
+│   └── Textures.luau
 ├── server/                  → ServerScriptService.Server
 │   ├── Main.server.luau     démarrage
 │   ├── Packages/ProfileStore.luau   sauvegarde (MadStudio, licence Apache 2.0)
@@ -446,7 +534,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
+    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
     └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques)
 ```
 

@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local WeaponList = require(Shared.Weapons)
 
 local Effects = require(script.Parent.Effects)
+local Audio = require(script.Parent.Audio)
 
 local player = Players.LocalPlayer
 
@@ -130,6 +131,8 @@ local function onShot(from: unknown, to: unknown, weaponId: unknown, _shooterId:
 	end
 	if weaponId == "tower" then
 		drawBeam(from, to, TOWER_COLOR, 0.3)
+		Audio.play("TowerShot", { at = from })
+		Audio.play("Impact", { at = to })
 		return
 	end
 	local weapon = WeaponList.ById[weaponId]
@@ -139,9 +142,13 @@ local function onShot(from: unknown, to: unknown, weaponId: unknown, _shooterId:
 	local color = Color3.fromRGB(weapon.color[1], weapon.color[2], weapon.color[3])
 	if weapon.kind == "melee" then
 		Effects.burst(to, color, 12)
+		Audio.play("Melee", { at = to })
 		return
 	end
 	drawBeam(from, to, color, if weapon.id == "railgun" then 0.45 elseif weapon.id == "ion" then 0.6 else 0.2)
+	local heavy = weapon.id == "railgun" or weapon.id == "ion"
+	Audio.play(if heavy then "ShootHeavy" else "Shoot", { at = from })
+	Audio.play("Impact", { at = to })
 	if weapon.splash > 0 then
 		Effects.burst(to, color, 40)
 	end

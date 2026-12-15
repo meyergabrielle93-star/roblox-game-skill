@@ -192,9 +192,16 @@ function Widgets.setEnabled(button: TextButton, enabled: boolean)
 	end
 end
 
+-- Appelé à chaque clic sur un bouton actif (le contrôleur Audio y branche le son de clic).
+Widgets.clickHook = nil :: (() -> ())?
+
 function Widgets.onClick(button: TextButton, callback: () -> ())
 	button.Activated:Connect(function()
 		if button:GetAttribute("Enabled") ~= false then
+			local hook = Widgets.clickHook
+			if hook then
+				hook()
+			end
 			callback()
 		end
 	end)

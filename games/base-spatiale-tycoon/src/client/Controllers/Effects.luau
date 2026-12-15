@@ -5,7 +5,6 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -15,8 +14,8 @@ local Format = require(Shared.Format)
 local Items = require(Shared.Items)
 local Net = require(Shared.Net)
 local Research = require(Shared.Research)
-local Sounds = require(Shared.Sounds)
 
+local Audio = require(script.Parent.Audio)
 local PackOpening = require(script.Parent.PackOpening)
 local State = require(script.Parent.State)
 
@@ -24,19 +23,9 @@ local player = Players.LocalPlayer
 
 local Effects = {}
 
-local music: Sound? = nil
-
-function Effects.playSound(name: string, volume: number?)
-	local id = (Sounds :: any)[name]
-	if typeof(id) ~= "string" or id == "" or not State.setting("sfx") then
-		return
-	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = volume or 0.5
-	sound.Parent = SoundService
-	sound:Play()
-	Debris:AddItem(sound, 6)
+-- Joue un bruitage du catalogue (voir Audio). at : position dans le monde (son 3D).
+function Effects.playSound(name: string, _volume: number?, at: Vector3?)
+	Audio.play(name, if at then { at = at } else nil)
 end
 
 local function anchorAt(position: Vector3): Part
@@ -412,46 +401,37 @@ function Effects.revenge(position: Vector3, buyer: string, target: string)
 	Debris:AddItem(bolt, 0.7)
 end
 
-local function updateMusic()
-	local id = Sounds.Music
-	if id == "" then
-		return
-	end
-	if not music then
-		local sound = Instance.new("Sound")
-		sound.Name = "Music"
-		sound.SoundId = id
-		sound.Looped = true
-		sound.Volume = 0.3
-		sound.Parent = SoundService
-		music = sound
-	end
-	local sound = music :: Sound
-	if State.setting("music") then
-		if not sound.IsPlaying then
-			sound:Play()
-		end
-	else
-		sound:Stop()
-	end
-end
-
 function Effects.init()
+	-- sifflement des météorites qui tombent sur les bases
+	task.spawn(function()
+		local plots = Workspace:WaitForChild("Plots", 30)
+		if not plots then
+			return
+		end
+		plots.DescendantAdded:Connect(function(part)
+			if part.Name == "Meteor" and part:IsA("BasePart") then
+				Audio.play("Meteor", { at = part.CFrame.Position - Vector3.new(0, 100, 0) })
+			end
+		end)
+	end)
+
 	Net.get("Effect").OnClientEvent:Connect(function(kind, a, b, c, d)
 		if kind == "purchase" and typeof(a) == "string" and typeof(b) == "Vector3" then
 			local item = Items.ById[a]
-			Effects.playSound("Purchase", 0.6)
+			Effects.playSound("Purchase")
+			Effects.playSound("Build", nil, b)
 			Effects.burst(b + Vector3.new(0, 4, 0), Color3.fromRGB(90, 255, 140), 50)
 			if item then
 				Effects.floatingText(b + Vector3.new(0, 8, 0), item.name, Color3.fromRGB(255, 255, 255))
 			end
 			task.spawn(popBuilding, a)
 		elseif kind == "meteor" and typeof(a) == "Vector3" and typeof(b) == "number" then
-			Effects.playSound("Meteor")
+			Effects.playSound("Collect", nil, a)
 			Effects.burst(a, Color3.fromRGB(255, 140, 40), 35)
 			local who = if typeof(c) == "string" then " (" .. c .. ")" else ""
 			Effects.floatingText(a + Vector3.new(0, 3, 0), "+" .. Format.credits(b) .. who, Color3.fromRGB(255, 200, 60))
 		elseif kind == "meteorLanded" and typeof(a) == "Vector3" then
+			Effects.playSound("MeteorImpact", nil, a)
 			Effects.burst(a, Color3.fromRGB(255, 110, 30), 25)
 		elseif kind == "launch" then
 			Effects.playSound("Rebirth", 0.8)
@@ -467,7 +447,7 @@ function Effects.init()
 		elseif kind == "raided" then
 			Effects.playSound("Alarm", 0.7)
 		elseif kind == "raidSuccess" then
-			Effects.playSound("Purchase", 0.7)
+			Effects.playSound("RaidSuccess")
 			flash(Color3.fromRGB(255, 210, 70))
 		elseif kind == "zap" and typeof(a) == "Vector3" then
 			Effects.playSound("Zap", 0.5)
@@ -496,16 +476,16 @@ function Effects.init()
 			flash(Color3.fromRGB(120, 230, 255))
 		elseif kind == "eventAnnounce" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
-			Effects.playSound("Flag", 0.6)
+			Effects.playSound("EventAnnounce")
 			Effects.banner(event.icon .. " " .. event.name, "Dans 1 min, à l'Arène", Color3.fromRGB(255, 200, 60), 5)
 		elseif kind == "eventStart" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
-			Effects.playSound("Alarm", 0.6)
+			Effects.playSound("EventStart")
 			flash(Color3.fromRGB(255, 200, 60))
 			Effects.banner(event.icon .. " " .. string.upper(event.name), event.description, Color3.fromRGB(255, 90, 90), 6)
 		elseif kind == "eventEnd" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
-			Effects.playSound("Research", 0.8)
+			Effects.playSound("EventEnd")
 			local winners = if typeof(b) == "string" and b ~= "" then b else nil
 			Effects.banner(
 				if winners then winners else event.name .. " terminé",
@@ -518,17 +498,17 @@ function Effects.init()
 		elseif kind == "crystalFall" and typeof(a) == "Vector3" and typeof(b) == "Color3" then
 			Effects.crystalFall(a, b)
 		elseif kind == "crystalPicked" and typeof(a) == "Vector3" and typeof(b) == "number" then
-			Effects.playSound("Collect", 0.5)
+			Effects.playSound("CrystalPick", nil, a)
 			Effects.burst(a, Color3.fromRGB(110, 230, 255), 25)
 			Effects.floatingText(a + Vector3.new(0, 3, 0), "+" .. b .. " pt" .. (if b > 1 then "s" else ""), Color3.fromRGB(255, 220, 90))
 		elseif kind == "reward" and typeof(a) == "string" and typeof(b) == "string" then
-			Effects.playSound("Purchase", 0.7)
+			Effects.playSound("Reward")
 			Effects.banner("🎁 " .. a, b, Color3.fromRGB(90, 230, 140), 3.5)
 		elseif kind == "seasonTier" and typeof(a) == "number" then
-			Effects.playSound("Purchase", 0.8)
+			Effects.playSound("SeasonTier")
 			Effects.banner("Palier " .. a, "Récompense dans le menu Saison", Color3.fromRGB(230, 80, 90), 3.5)
 		elseif kind == "seasonPremium" and typeof(a) == "string" then
-			Effects.playSound("RareScientist", 0.8)
+			Effects.playSound("Premium")
 			Effects.banner(
 				"Passe premium",
 				if a ~= "" then "Offert par " .. a else "Récompenses premium débloquées",
@@ -538,12 +518,6 @@ function Effects.init()
 		end
 	end)
 
-	updateMusic()
-	State.Changed:Connect(function(name)
-		if name == "Setting_music" then
-			updateMusic()
-		end
-	end)
 end
 
 return Effects

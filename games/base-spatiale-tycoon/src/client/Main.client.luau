@@ -8,6 +8,7 @@ end
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 local State = require(Controllers.State)
+local Audio = require(Controllers.Audio)
 local Hud = require(Controllers.Hud)
 local Panels = require(Controllers.Panels)
 local Effects = require(Controllers.Effects)
@@ -26,6 +27,7 @@ local SeasonIntro = require(Controllers.SeasonIntro)
 local TutorialController = require(Controllers.TutorialController)
 
 State.init()
+Audio.init()
 Hud.init()
 Panels.init()
 ReportPanel.init()

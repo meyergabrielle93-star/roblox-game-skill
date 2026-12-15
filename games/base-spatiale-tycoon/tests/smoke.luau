@@ -1705,6 +1705,19 @@ step("cinématique de lancement : base filmée, personnages, tirs", function()
 		end
 		return list
 	end
+	-- bruitages : triés, dans la durée, tous dans le catalogue
+	local Sounds = clientLoad("shared/Sounds")
+	local cues = LaunchIntro.cues(scene)
+	local seen: { [string]: boolean } = {}
+	for index, cue in cues do
+		assert((Sounds.Effects :: any)[cue.name], "bruitage inconnu : " .. cue.name)
+		assert(cue.at >= 0 and cue.at < Intro.Duration, "bruitage hors de la cinématique : " .. cue.name)
+		assert(index == 1 or cues[index - 1].at <= cue.at, "bruitages triés")
+		seen[cue.name] = true
+	end
+	for _, name in { "CineWhoosh", "Build", "Shoot", "TowerShot", "Impact", "Alarm", "CineTitle" } do
+		assert(seen[name], "bruitage manquant dans la cinématique : " .. name)
+	end
 	LaunchIntro.updateGui(gui, 0.2)
 	assert(not gui:FindFirstChild("Skip").Visible, "pas de bouton Passer tout de suite")
 	LaunchIntro.updateGui(gui, 1.5)
@@ -1718,6 +1731,79 @@ step("cinématique de lancement : base filmée, personnages, tirs", function()
 	assert(gui:FindFirstChild("Title"):FindFirstChild("Main").TextTransparency < 0.5, "titre du jeu à la fin")
 	gui:Destroy()
 	world:Destroy()
+end)
+
+step("sons et textures", function()
+	local Sounds = clientLoad("shared/Sounds")
+	local Textures = clientLoad("shared/Textures")
+	local Audio = clientLoad("client/Controllers/Audio")
+	Audio.init()
+	-- emplacements vides : rien ne joue, rien ne casse
+	for name, entry in Sounds.Effects do
+		assert(type(entry.search) == "string" and #entry.search > 3, "mots de recherche pour " .. name)
+		assert(entry.volume > 0 and entry.volume <= 1, "volume de " .. name)
+		if entry.id == "" then
+			assert(Audio.play(name) == nil, "emplacement vide silencieux : " .. name)
+		end
+	end
+	assert(Audio.play("Inconnu") == nil, "nom inconnu ignoré")
+	for _, track in { "Game", "Arena", "Christmas" } do
+		assert((Sounds.Music :: any)[track], "musique " .. track)
+	end
+	-- musique voulue : Arène pendant un événement, sinon le jeu ; piste vide → celle du jeu
+	local saved = { Sounds.Music.Game.id, Sounds.Music.Arena.id, Sounds.Music.Christmas.id }
+	Sounds.Music.Game.id, Sounds.Music.Arena.id, Sounds.Music.Christmas.id = "", "", ""
+	assert(Audio.wantedTrack("running") == nil, "aucune musique tant que rien n'est renseigné")
+	Sounds.Music.Game.id = "rbxassetid://1"
+	assert(Audio.wantedTrack("idle") == "Game", "musique du jeu")
+	assert(Audio.wantedTrack("running") == "Game", "Arène vide → musique du jeu")
+	Sounds.Music.Arena.id = "rbxassetid://2"
+	assert(Audio.wantedTrack("running") == "Arena", "musique de l'Arène pendant un événement")
+	assert(Audio.wantedTrack("results") == "Game", "retour à la musique du jeu")
+	Audio.setMusicOverride("Christmas")
+	assert(Audio.wantedTrack("running") == "Game", "Noël vide → musique du jeu")
+	Sounds.Music.Christmas.id = "rbxassetid://3"
+	assert(Audio.wantedTrack("running") == "Christmas", "musique de Noël pendant la cinématique")
+	Audio.setMusicOverride(nil)
+	Sounds.Music.Game.id, Sounds.Music.Arena.id, Sounds.Music.Christmas.id = saved[1], saved[2], saved[3]
+	-- un bruitage renseigné joue bien (dans le monde s'il est spatial)
+	local savedShot = Sounds.Effects.Shoot.id
+	Sounds.Effects.Shoot.id = "rbxassetid://4"
+	local sound = Audio.play("Shoot", { at = Vector3.new(0, 5, 0) })
+	assert(sound and sound.SoundId == "rbxassetid://4", "bruitage renseigné joué")
+	assert(sound.Parent and sound.Parent:IsA("BasePart"), "tir placé dans le monde")
+	Sounds.Effects.Shoot.id = savedShot
+
+	-- textures : vides par défaut ; remplies, elles créent une variante par matériau
+	local materials = roblox.Instance.new("MaterialService")
+	local before = {}
+	for name, slot in Textures.Slots do
+		assert(#slot.search > 3 and #slot.usedFor > 3, "texte d'aide pour " .. name)
+		before[name] = slot.color
+		slot.color = "rbxassetid://" .. #name
+	end
+	Textures.Slots.Metal.normal = "rbxassetid://99"
+	local count = Textures.apply(materials)
+	local total = 0
+	for _ in Textures.Slots do
+		total += 1
+	end
+	assert(count == total, "une texture par emplacement rempli")
+	local metal = materials:FindFirstChild(Textures.Prefix .. "Metal")
+	assert(metal and metal.BaseMaterial == roblox.Enum.Material.Metal, "variante du métal")
+	assert(metal.NormalMap == "rbxassetid://99", "relief du métal")
+	assert(Textures.apply(materials) == total and #materials:GetChildren() == total, "pas de doublon au second passage")
+	for name, slot in Textures.Slots do
+		slot.color = before[name]
+	end
+	Textures.Slots.Metal.normal = nil
+	print(string.format("      %d bruitages, 3 musiques, %d textures", (function()
+		local n = 0
+		for _ in Sounds.Effects do
+			n += 1
+		end
+		return n
+	end)(), total))
 end)
 
 local guis = 0

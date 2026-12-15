@@ -29,6 +29,7 @@ local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
 local Hud = require(script.Parent.Hud)
 local SeasonIntro = require(script.Parent.SeasonIntro)
+local Audio = require(script.Parent.Audio)
 
 local new = Widgets.new
 local player = Players.LocalPlayer
@@ -401,6 +402,9 @@ function TutorialController.render(gui: ScreenGui, state: { step: string, credit
 
 	local diploma = gui:FindFirstChild("Diploma") :: Frame
 	local graduating = step == "graduate"
+	if graduating and not diploma.Visible then
+		Audio.play("Diploma")
+	end
 	diploma.Visible = graduating
 	nova.Visible = not graduating
 	goal.Visible = not graduating
@@ -473,6 +477,7 @@ function TutorialController.init()
 	local remote = Net.get("Tutorial")
 	local spokenStep = ""
 	local spokenAt = 0
+	local lastBlip = 0
 	local skipArmedAt = -math.huge
 	local active = false
 
@@ -547,6 +552,11 @@ function TutorialController.init()
 				speech.Text = if count >= total
 					then full
 					else string.sub(full, 1, (utf8.offset(full, count + 1) or 1) - 1)
+				-- petit « bip » de NOVA pendant qu'elle écrit (un tous les 4 caractères)
+				if count < total and os.clock() - lastBlip > 4 / TutorialController.TypeSpeed then
+					lastBlip = os.clock()
+					Audio.play("NovaTalk")
+				end
 			end
 
 			skip.Text = if os.clock() - skipArmedAt < TutorialController.SkipConfirm
