@@ -162,7 +162,7 @@ local function buildPack(stage: Frame, pack: Research.Pack, glowColor: Color3): 
 		-- dents de la soudure
 		frame({ Size = UDim2.fromOffset(13, 13), Position = UDim2.fromOffset(10 + i * 20, 60), Rotation = 45, BackgroundColor3 = color:Lerp(DARK, 0.35) }, top)
 	end
-	label("DÉCHIRER ICI ✂", { Size = UDim2.fromOffset(170, 18), Position = UDim2.fromOffset(100, 28), TextColor3 = Color3.fromRGB(235, 240, 255), Font = Enum.Font.FredokaOne }, top)
+	label("Déchirer ici", { Size = UDim2.fromOffset(170, 18), Position = UDim2.fromOffset(100, 28), TextColor3 = Color3.fromRGB(235, 240, 255), Font = Enum.Font.FredokaOne }, top)
 	-- corps du paquet
 	local bottom = frame({ Name = "Bottom", Size = UDim2.fromOffset(200, 222), Position = UDim2.fromOffset(100, 169), BackgroundColor3 = color }, root)
 	round(bottom, UDim.new(0, 14))
@@ -178,7 +178,7 @@ local function buildPack(stage: Frame, pack: Research.Pack, glowColor: Color3): 
 	bottom.ClipsDescendants = true
 	label("🧪", { Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(100, 70), ZIndex = 3 }, bottom)
 	label(string.upper(pack.name), { Size = UDim2.fromOffset(180, 34), Position = UDim2.fromOffset(100, 140), ZIndex = 3 }, bottom)
-	label("5 scientifiques à découvrir", { Size = UDim2.fromOffset(170, 16), Position = UDim2.fromOffset(100, 172), ZIndex = 3, Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(230, 235, 250) }, bottom)
+	label("5 scientifiques", { Size = UDim2.fromOffset(170, 16), Position = UDim2.fromOffset(100, 172), ZIndex = 3, Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(230, 235, 250) }, bottom)
 	local stroke = make("UIStroke", { Color = glowColor, Thickness = 4, Transparency = 0.1 }, bottom)
 	return root, top, bottom, stroke
 end
@@ -205,7 +205,7 @@ local function buildCard(scene: Scene, stage: Frame, kind: Research.ScientistTyp
 	label(stars, { Size = UDim2.fromScale(0.6, 0.07), Position = UDim2.fromScale(0.5, 0.54), TextColor3 = color }, face)
 	label(kind.name, { Name = "ScientistName", Size = UDim2.fromScale(0.9, 0.1), Position = UDim2.fromScale(0.5, 0.64), TextColor3 = color }, face)
 	label(kind.title, { Size = UDim2.fromScale(0.86, 0.06), Position = UDim2.fromScale(0.5, 0.73), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(205, 212, 235) }, face)
-	label(string.upper(rarity.name) .. " · " .. rarity.chance .. " %", { Size = UDim2.fromScale(0.8, 0.07), Position = UDim2.fromScale(0.5, 0.83), TextColor3 = color }, face)
+	label(rarity.name .. " · " .. rarity.chance .. " %", { Size = UDim2.fromScale(0.8, 0.07), Position = UDim2.fromScale(0.5, 0.83), TextColor3 = color }, face)
 	label(Research.speedText(kind.speed) .. " PR/s", { Size = UDim2.fromScale(0.6, 0.065), Position = UDim2.fromScale(0.5, 0.92), Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(225, 230, 245) }, face)
 	if scene.style.shimmer then
 		-- reflet qui balaie la carte (Légendaire et Mythique)
@@ -226,7 +226,7 @@ local function buildCard(scene: Scene, stage: Frame, kind: Research.ScientistTyp
 	if isNew then
 		local badge = frame({ Name = "NewBadge", Size = UDim2.fromOffset(120, 30), Position = UDim2.new(1, -18, 0, 14), Rotation = 14, BackgroundColor3 = Color3.fromRGB(255, 90, 90), Visible = false, ZIndex = 6 }, card)
 		round(badge, UDim.new(0, 8))
-		label("NOUVEAU !", { Size = UDim2.fromScale(0.86, 0.75), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7 }, badge)
+		label("Nouveau", { Size = UDim2.fromScale(0.86, 0.75), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7 }, badge)
 		scene.newBadge = badge
 	end
 	scene.card = card
@@ -313,7 +313,7 @@ function PackOpening.build(parent: Instance, kindId: string, isNew: boolean, pla
 		ZIndex = 8,
 	}, stage)
 	make("UIStroke", { Color = DARK, Thickness = 3, Transparency = 0.2 }, scene.banner)
-	scene.hint = label("Touche l'écran pour continuer", {
+	scene.hint = label("Touche pour continuer", {
 		Name = "Hint",
 		Size = UDim2.fromOffset(360, 24),
 		Position = UDim2.fromOffset(0, 205),

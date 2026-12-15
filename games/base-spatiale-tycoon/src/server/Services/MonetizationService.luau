@@ -75,7 +75,7 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 		plot.base.credits += amount
 		BaseService.refreshStats(plot)
 		for _, member in plot.members do
-			notify(member, player.DisplayName .. " a ajouté " .. Format.credits(amount) .. " à la base !", "success")
+			notify(member, player.DisplayName .. " ajoute " .. Format.credits(amount) .. ".", "success")
 		end
 		return true
 	elseif product.kind == "starter" then
@@ -93,7 +93,7 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 		player:SetAttribute("StarterPackBought", true)
 		PlayerService.applyCosmetics(player)
 		for _, member in plot.members do
-			notify(member, "🎁 " .. player.DisplayName .. " a ouvert le Pack de départ : " .. kind.name .. ", Surcharge x2 et Traînée cosmique !", "success")
+			notify(member, player.DisplayName .. " ouvre le pack de départ : " .. kind.name .. ".", "success")
 		end
 		return true
 	elseif product.kind == "airdrop" then
@@ -116,9 +116,9 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 			end
 		end
 		for _, other in Players:GetPlayers() do
-			local text = "🎁 " .. player.DisplayName .. " a offert un LARGAGE à tout le serveur !"
+			local text = player.DisplayName .. " offre un largage au serveur."
 			if not received[other] then
-				text ..= " Revendique une base pour profiter du prochain."
+				text ..= " Prends une base pour le prochain."
 			end
 			notify(other, text, "success")
 		end
@@ -137,10 +137,10 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 			current.base.credits += amount
 			BaseService.refreshStats(current)
 			local why = if reason == "left"
-				then tostring(targetName) .. " a quitté le serveur avant la foudre."
-				elseif reason == "timeout" then tostring(targetName) .. " n'est pas revenu en jeu à temps."
+				then tostring(targetName) .. " est parti avant la foudre."
+				elseif reason == "timeout" then tostring(targetName) .. " n'est pas revenu à temps."
 				else "Plus personne à venger."
-			notify(player, "⚡ " .. why .. " Tu reçois " .. Format.credits(amount) .. " à la place.", "info")
+			notify(player, why .. " Tu reçois " .. Format.credits(amount) .. ".", "info")
 		end
 		local result = CombatService.revenge(player, compensate)
 		if result == "none" then
@@ -157,7 +157,7 @@ local function grantProduct(product: Monetization.Product, player: Player, plot:
 	elseif product.kind == "boost" then
 		BaseService.addBoost(plot, Config.BoostDuration)
 		for _, member in plot.members do
-			notify(member, "⚡ Surcharge activée par " .. player.DisplayName .. " : revenus x2 pendant 15 min !", "success")
+			notify(member, player.DisplayName .. " active la surcharge : x2 pendant 15 min.", "success")
 		end
 		return true
 	end
@@ -191,7 +191,7 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		if seasonProduct then
 			plot = nil -- le passe de saison n'a pas besoin de base
 		else
-			notify(player, "Achat en attente : revendique ou rejoins une base pour le recevoir.", "info")
+			notify(player, "Achat en attente. Prends une base pour le recevoir.", "info")
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 	end
@@ -234,7 +234,7 @@ function MonetizationService.init(deps: { PlotService: any, BaseService: any, Pl
 		local pass = Monetization.passById(passId)
 		if pass then
 			applyPass(player, pass)
-			notify(player, "Merci ! " .. pass.name .. " est activé.", "success")
+			notify(player, pass.name .. " activé. Merci.", "success")
 		end
 	end)
 end

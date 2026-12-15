@@ -107,11 +107,11 @@ end
 
 -- Légendes affichées au fil de la cinématique : { début, fin, texte, style }.
 SeasonIntro.Captions = {
-	{ from = 0.6, to = 4.6, text = "SAISON " .. tostring(Season.Current.number or 1), style = "title" },
+	{ from = 0.6, to = 4.6, text = "Saison " .. tostring(Season.Current.number or 1), style = "title" },
 	{ from = 1.2, to = 4.6, text = Season.Current.name, style = "subtitle" },
-	{ from = 5, to = 8.5, text = "Le Père Noël spatial fait sa tournée des bases !", style = "caption" },
-	{ from = 9, to = 12.2, text = Season.Current.tiers .. " paliers de cadeaux à débloquer… sauras-tu deviner les grands prix ?", style = "caption" },
-	{ from = 11.2, to = 12.6, text = "Ouvre le menu 🎄 Saison pour commencer !", style = "hint" },
+	{ from = 5, to = 8.5, text = "Le Père Noël passe dans le coin.", style = "caption" },
+	{ from = 9, to = 12.2, text = Season.Current.tiers .. " paliers. Devine les grands prix.", style = "caption" },
+	{ from = 11.2, to = 12.6, text = "Menu Saison pour commencer", style = "hint" },
 }
 
 local function captionLabel(parent: Instance, caption: { [string]: any }): TextLabel
@@ -285,12 +285,45 @@ function SeasonIntro.update(gui: ScreenGui, t: number)
 	skip.Visible = t >= SeasonIntro.SkipAfter and t < SeasonIntro.Duration - 0.8
 end
 
+-- Pendant la cinématique, les textes flottants de la carte (noms des lieux, prix, coffres...) sont
+-- cachés pour ce joueur seulement (PlayerToHideFrom ne se réplique pas), puis remis à la fin.
+local hiddenLabels: { BillboardGui } = {}
+local labelWatcher: RBXScriptConnection? = nil
+
+local function hideLabel(gui: Instance)
+	if gui:IsA("BillboardGui") and gui.PlayerToHideFrom == nil then
+		gui.PlayerToHideFrom = player
+		table.insert(hiddenLabels, gui)
+	end
+end
+
+function SeasonIntro.hideMapLabels(root: Instance)
+	for _, descendant in root:GetDescendants() do
+		hideLabel(descendant)
+	end
+	labelWatcher = root.DescendantAdded:Connect(hideLabel)
+end
+
+function SeasonIntro.showMapLabels()
+	if labelWatcher then
+		labelWatcher:Disconnect()
+		labelWatcher = nil
+	end
+	for _, gui in hiddenLabels do
+		if gui.PlayerToHideFrom == player then
+			gui.PlayerToHideFrom = nil
+		end
+	end
+	table.clear(hiddenLabels)
+end
+
 local function finish(gui: ScreenGui?, connection: RBXScriptConnection?)
 	if done then
 		return
 	end
 	done = true
 	playing = false
+	SeasonIntro.showMapLabels()
 	if connection then
 		connection:Disconnect()
 	end
@@ -326,6 +359,7 @@ function SeasonIntro.play()
 		Hud.gui.Enabled = false -- l'interface du jeu revient à la fin
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	SeasonIntro.hideMapLabels(Workspace)
 	local started = os.clock()
 	local connection: RBXScriptConnection? = nil
 	local skip = gui:FindFirstChild("Skip") :: TextButton

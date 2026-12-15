@@ -101,20 +101,20 @@ local function refreshVisuals(plot: Plot)
 	if #plot.members == 0 then
 		model:SetAttribute("TeamName", "")
 		for _, label in slot.signLabels do
-			label.Text = "BASE " .. plot.id .. " — LIBRE"
+			label.Text = "Base " .. plot.id .. " · libre"
 		end
 		slot.claimPad.Color = WorldBuilder.FreeColor
-		slot.claimLabel.Text = "LIBRE\nMarche ici pour revendiquer !"
+		slot.claimLabel.Text = "Base libre\nmarche ici"
 		slot.claimLabel.TextColor3 = WorldBuilder.FreeColor
 	else
 		local name = teamName(plot)
 		model:SetAttribute("TeamName", name)
-		local title = if partner then "BASE DUO : " else "BASE DE "
+		local title = if partner then "Duo : " else "Base de "
 		for _, label in slot.signLabels do
 			label.Text = string.upper(title .. name)
 		end
 		slot.claimPad.Color = slot.color
-		slot.claimLabel.Text = if plot.status == "loading" then "Chargement de la base duo..." else name
+		slot.claimLabel.Text = if plot.status == "loading" then "Chargement..." else name
 		slot.claimLabel.TextColor3 = slot.color
 	end
 end
@@ -193,7 +193,7 @@ local function mountDuo(plot: Plot)
 
 	if not profile then
 		for _, member in plot.members do
-			notify(member, "Impossible de charger la base duo. Réessayez plus tard.", "error")
+			notify(member, "La base duo ne charge pas. Réessaie plus tard.", "error")
 		end
 		local partner = plot.members[2]
 		if partner then
@@ -214,7 +214,7 @@ local function mountDuo(plot: Plot)
 			plot.duoProfile = nil
 			local partner = plot.members[2]
 			if partner then
-				notify(partner, "La base duo a été ouverte ailleurs.", "error")
+				notify(partner, "Ta base duo est ouverte sur un autre serveur.", "error")
 				PlotService.removeMember(plot, partner)
 			end
 		end
@@ -226,7 +226,7 @@ local function mountDuo(plot: Plot)
 	for _, member in plot.members do
 		notify(
 			member,
-			if isNew then "Nouvelle base duo ! L'argent est partagé (+20 % de revenus)." else "Base duo chargée. Bon retour !",
+			if isNew then "Nouvelle base duo. Argent partagé, +20 % de revenus." else "Base duo chargée.",
 			"success"
 		)
 	end
@@ -316,7 +316,7 @@ function PlotService.claim(player: Player, plot: Plot)
 	plot.members = { player }
 	setPlayerPlot(player, plot)
 	mountSolo(plot)
-	notify(player, "Base " .. plot.id .. " revendiquée ! Marche sur les boutons verts pour construire.", "success")
+	notify(player, "Base " .. plot.id .. " à toi. Marche sur les boutons verts pour construire.", "success")
 end
 
 -- Libère complètement une base (plus aucun membre).
@@ -345,7 +345,7 @@ function PlotService.removeMember(plot: Plot, player: Player)
 	mountSolo(plot)
 	local remaining = plot.members[1]
 	if remaining then
-		notify(remaining, player.DisplayName .. " a quitté l'équipe. Ta base solo est rechargée.", "info")
+		notify(remaining, player.DisplayName .. " est parti. Tu retrouves ta base solo.", "info")
 	end
 end
 
@@ -375,7 +375,7 @@ function PlotService.leave(player: Player)
 	end
 	PlotService.removeMember(plot, player)
 	PlotService.teleportToHub(player)
-	notify(player, "Tu as quitté la base. Revendique une base libre ou rejoins un ami.", "info")
+	notify(player, "Tu as quitté la base.", "info")
 end
 
 function PlotService.kickPartner(player: Player)
@@ -389,7 +389,7 @@ function PlotService.kickPartner(player: Player)
 	end
 	PlotService.removeMember(plot, partner)
 	PlotService.teleportToHub(partner)
-	notify(partner, player.DisplayName .. " t'a retiré de son équipe.", "info")
+	notify(partner, player.DisplayName .. " t'a retiré de l'équipe.", "info")
 end
 
 -- Invitations --------------------------------------------------------------------------------------
@@ -407,16 +407,16 @@ function PlotService.onInviteSend(player: Player, targetUserId: unknown)
 	end
 	local tutorialStep = target:GetAttribute("TutorialStep")
 	if typeof(tutorialStep) == "string" and tutorialStep ~= "" then
-		notify(player, target.DisplayName .. " termine son tutoriel : invite-le dans quelques minutes !", "info")
+		notify(player, target.DisplayName .. " fait le tutoriel. Réessaie dans quelques minutes.", "info")
 		return
 	end
 	local plot = playerPlot[player]
 	if not plot or plot.status ~= "active" then
-		notify(player, "Revendique d'abord une base pour inviter un ami.", "error")
+		notify(player, "Prends d'abord une base.", "error")
 		return
 	end
 	if #plot.members >= Config.TeamSize then
-		notify(player, "Ton équipe est déjà complète.", "error")
+		notify(player, "Ton équipe est complète.", "error")
 		return
 	end
 	local targetPlot = playerPlot[target]

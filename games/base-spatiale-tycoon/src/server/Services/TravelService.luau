@@ -54,21 +54,21 @@ function TravelService.check(player: Player, destination: string): (boolean, str
 	if destination == "base" then
 		local plot = PlotService.getPlot(player)
 		if not plot or plot.status ~= "active" then
-			return false, "Tu n'as pas encore de base : marche sur le cercle vert d'une base libre."
+			return false, "Tu n'as pas encore de base."
 		end
 	end
 	local loot = player:GetAttribute("Loot")
 	local science = player:GetAttribute("LootResearch")
 	if (typeof(loot) == "number" and loot > 0) or (typeof(science) == "number" and science > 0) then
-		return false, "Impossible de te téléporter avec un butin : ramène-le à pied !"
+		return false, "Pas de téléport avec un butin. À pied !"
 	end
 	if CombatService.lastHitAge(player) < Config.Travel.combatLock then
-		return false, "Impossible de te téléporter en plein combat. Mets-toi à l'abri quelques secondes."
+		return false, "Pas de téléport en plein combat."
 	end
 	local now = Workspace:GetServerTimeNow()
 	local ready = readyAt[player] or 0
 	if now < ready then
-		return false, "Téléporteur en recharge : encore " .. math.ceil(ready - now) .. " s."
+		return false, "Recharge : " .. math.ceil(ready - now) .. " s."
 	end
 	return true, nil
 end

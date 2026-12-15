@@ -204,9 +204,9 @@ function DefenseService.damageTower(plot: any, towerId: string, amount: number, 
 		tower.hp = 0
 		tower.disabledUntil = os.clock() + Config.Combat.towerRespawn
 		setDestroyedLook(tower, true)
-		notify(attacker, "💥 " .. tower.item.name .. " détruite !", "success")
+		notify(attacker, tower.item.name .. " détruite.", "success")
 		for _, member in plot.members do
-			notify(member, "⚠️ " .. attacker.DisplayName .. " a détruit ta " .. tower.item.name .. " ! Réparation dans " .. Config.Combat.towerRespawn .. " s.", "error")
+			notify(member, attacker.DisplayName .. " a détruit ta " .. tower.item.name .. ". Réparée dans " .. Config.Combat.towerRespawn .. " s.", "error")
 		end
 	end
 	return true

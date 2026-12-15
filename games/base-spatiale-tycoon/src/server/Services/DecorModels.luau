@@ -291,7 +291,7 @@ function recipes.guard_sign(model, o, accent)
 		Material = M.Metal,
 	})
 	model.PrimaryPart = sign
-	paintText(sign, "POSTE DE GARDE", rgb(245, 245, 250))
+	paintText(sign, "Poste de garde", rgb(245, 245, 250))
 	for _, x in { -2.3, 2.3 } do
 		local lamp = h.part(model, {
 			Size = Vector3.new(0.5, 0.5, 0.25),
@@ -667,7 +667,7 @@ function recipes.statue_base(model, o, _accent)
 		Color = rgb(170, 140, 70),
 		Material = M.Metal,
 	})
-	paintText(plaque, "AUX PREMIERS COLONS", rgb(40, 30, 15))
+	paintText(plaque, "Aux premiers colons", rgb(40, 30, 15))
 end
 
 function recipes.statue(model, o, accent)

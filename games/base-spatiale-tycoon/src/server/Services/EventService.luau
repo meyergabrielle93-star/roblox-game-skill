@@ -258,7 +258,7 @@ local function buildGoldFlag(parent: Instance): Model
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextColor3 = GOLD
-	label.Text = "🏴 DRAPEAU D'OR"
+	label.Text = "Drapeau d'or"
 	label.Parent = gui
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2
@@ -346,9 +346,9 @@ local function pickUpFlag(player: Player, root: BasePart)
 		glow.FillTransparency = 0.75
 		glow.Parent = character
 	end
-	setAttr("EventInfo", "🏴 " .. player.DisplayName .. " porte le drapeau d'or")
+	setAttr("EventInfo", player.DisplayName .. " a le drapeau d'or")
 	for other in participants do
-		notify(other, "🏴 " .. player.DisplayName .. " (" .. teamLabel(participants[player]) .. ") a pris le drapeau d'or !", if participants[other] == participants[player] then "success" else "info")
+		notify(other, player.DisplayName .. " prend le drapeau d'or.", if participants[other] == participants[player] then "success" else "info")
 	end
 end
 
@@ -457,7 +457,7 @@ local function moveZone()
 	if zone.part then
 		zone.part.CFrame = CFrame.new(zone.center + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	end
-	setAttr("EventInfo", "🎯 La zone s'est déplacée !")
+	setAttr("EventInfo", "La zone a bougé")
 end
 
 local function tickZone(dt: number)
@@ -657,7 +657,7 @@ local function tickDelivery()
 				gift.part:Destroy()
 				table.remove(gifts, index)
 				carry(player, gift.value)
-				notify(player, "🎁 Cadeau ramassé ! Rapporte-le dans la cheminée de ton équipe.", "success")
+				notify(player, "Cadeau pris. Porte-le à ta cheminée.", "success")
 				break
 			end
 		end
@@ -681,7 +681,7 @@ local function tickDelivery()
 				Net.get("Effect"):FireClient(player, "crystalPicked", chimney + Vector3.new(0, 6, 0), gift.value)
 				for member in participants do
 					if participants[member] == plot and member ~= player then
-						notify(member, "🎁 " .. player.DisplayName .. " a livré un cadeau (+" .. gift.value .. ") !", "success")
+						notify(member, player.DisplayName .. " livre un cadeau (+" .. gift.value .. ").", "success")
 					end
 				end
 			end
@@ -825,7 +825,7 @@ function EventService.announce(eventId: string?, delay: number?)
 	setPhase("announce")
 	local seconds = math.floor(startsAt - clock() + 0.5)
 	for _, player in Players:GetPlayers() do
-		notify(player, "📣 Dans " .. seconds .. " s : " .. event.icon .. " " .. event.name .. " dans l'Arène ! Toutes les équipes y seront téléportées.", "info")
+		notify(player, event.name .. " dans " .. seconds .. " s, à l'Arène.", "info")
 	end
 	Net.get("Effect"):FireAllClients("eventAnnounce", event.id, startsAt)
 	return true
@@ -836,7 +836,7 @@ local function start()
 	local teams = activeTeams()
 	if #teams < minTeams() then
 		for _, player in Players:GetPlayers() do
-			notify(player, "⏭️ " .. event.name .. " annulé : il faut au moins " .. minTeams() .. " équipes connectées.", "info")
+			notify(player, event.name .. " annulé, pas assez d'équipes.", "info")
 		end
 		current = nil
 		scheduleNext()
@@ -871,11 +871,11 @@ local function start()
 	for player in participants do
 		placeInArena(player)
 		shield(player)
-		notify(player, event.icon .. " " .. event.name .. " ! " .. event.description, "success")
+		notify(player, event.name .. ". " .. event.description, "success")
 	end
 	for _, player in Players:GetPlayers() do
 		if not participants[player] then
-			notify(player, event.icon .. " " .. event.name .. " a commencé ! Revendique une base pour participer au prochain événement.", "info")
+			notify(player, event.name .. " a commencé. Prends une base pour jouer au prochain.", "info")
 		end
 	end
 	Net.get("Effect"):FireAllClients("eventStart", event.id, endsAt)
@@ -914,9 +914,9 @@ local function finish()
 		BaseService.refreshStats(plot)
 		for _, member in plot.members do
 			if isWinner[plot] then
-				notify(member, "🏆 Victoire ! +" .. Format.credits(amount) .. ", +" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % de revenus et le titre « " .. event.title .. " » jusqu'au prochain événement !", "success")
+				notify(member, "Gagné. +" .. Format.credits(amount) .. " et +" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % jusqu'au prochain.", "success")
 			else
-				notify(member, "Merci d'avoir participé : +" .. Format.credits(amount) .. " pour ta base.", "info")
+				notify(member, "Participation : +" .. Format.credits(amount) .. ".", "info")
 			end
 		end
 	end
@@ -926,9 +926,9 @@ local function finish()
 	EventService.refreshChampions()
 	for _, player in Players:GetPlayers() do
 		if #names == 0 then
-			notify(player, event.icon .. " " .. event.name .. " terminé : personne n'a marqué de point.", "info")
+			notify(player, event.name .. " fini, personne n'a marqué.", "info")
 		elseif not participants[player] then
-			notify(player, "🏆 " .. winnerText .. " " .. (if #names > 1 then "remportent" else "remporte") .. " « " .. event.name .. " » !", "info")
+			notify(player, winnerText .. " " .. (if #names > 1 then "gagnent" else "gagne") .. " " .. event.name .. ".", "info")
 		end
 	end
 	Net.get("Effect"):FireAllClients("eventEnd", event.id, winnerText, Events.encodeScores((function()
@@ -1039,14 +1039,14 @@ local function onDeath(victim: Player, killer: Player?)
 		local root = CombatService.rootOf(victim)
 		dropGift(victim, if root then root.Position else nil)
 		for player in participants do
-			notify(player, "🎁 " .. victim.DisplayName .. " a lâché son cadeau : vite, ramassez-le !", "info")
+			notify(player, victim.DisplayName .. " a lâché son cadeau.", "info")
 		end
 	end
 	if current.id == "goldflag" and flag.carrier == victim then
 		local root = CombatService.rootOf(victim)
 		dropFlag(if root then root.Position else flag.position)
 		for player in participants do
-			notify(player, "🏴 " .. victim.DisplayName .. " a lâché le drapeau d'or !", "info")
+			notify(player, victim.DisplayName .. " a lâché le drapeau d'or.", "info")
 		end
 	end
 end
@@ -1069,10 +1069,10 @@ function EventService.init(deps: { BaseService: any, PlotService: any, ArenaServ
 		return nil
 	end
 	RaidService.blockReason = function(): string?
-		return if phase == "running" then "Pas de pillage pendant un événement de l'Arène !" else nil
+		return if phase == "running" then "Pas de pillage pendant un événement." else nil
 	end
 	deps.TravelService.blockReason = function(player: Player): string?
-		return if EventService.isParticipant(player) then "Impossible de quitter l'Arène pendant l'événement !" else nil
+		return if EventService.isParticipant(player) then "Tu ne peux pas quitter l'Arène maintenant." else nil
 	end
 	deps.TitleService.addProvider(EventService.titleOf)
 	CombatService.onDeath(onDeath)

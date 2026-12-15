@@ -18,8 +18,8 @@ Reports.maxStored = 300 -- rapports gardés (les plus anciens sont effacés au-d
 Reports.adminPageSize = 40 -- rapports affichés dans le menu du créateur
 
 Reports.Kinds = {
-	{ id = "bug", label = "🐞 Bug", placeholder = "Que s'est-il passé ? Où étais-tu, que faisais-tu ? Qu'aurait-il dû se passer ?" },
-	{ id = "idea", label = "💡 Suggestion", placeholder = "Ton idée ou ta recommandation pour améliorer le jeu…" },
+	{ id = "bug", label = "🐞 Bug", placeholder = "Que s'est-il passé, et où ?" },
+	{ id = "idea", label = "💡 Suggestion", placeholder = "Ton idée..." },
 }
 Reports.KindById = {} :: { [string]: { id: string, label: string, placeholder: string } }
 for _, kind in Reports.Kinds do

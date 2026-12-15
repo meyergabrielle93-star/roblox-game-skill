@@ -70,16 +70,16 @@ function ReportService.submit(player: Player, kind: unknown, text: unknown, devi
 	end
 	local clean = Reports.sanitize(text)
 	if not clean then
-		notify(player, "Message trop court : décris le problème en quelques mots (" .. Reports.minLength .. " caractères minimum).", "error")
+		notify(player, "Un peu court (" .. Reports.minLength .. " caractères min).", "error")
 		return
 	end
 	if (sent[player] or 0) >= Reports.perSession then
-		notify(player, "Merci ! Tu as déjà envoyé " .. Reports.perSession .. " messages pendant cette partie.", "error")
+		notify(player, "Tu as déjà envoyé " .. Reports.perSession .. " messages cette partie.", "error")
 		return
 	end
 	local readyAt = player:GetAttribute("ReportReadyAt")
 	if typeof(readyAt) == "number" and readyAt > Workspace:GetServerTimeNow() then
-		notify(player, "Attends un peu avant d'envoyer un autre message.", "error")
+		notify(player, "Attends un peu avant le suivant.", "error")
 		return
 	end
 	if not RateLimiter.allow(player, "Report", 2) then
@@ -107,19 +107,19 @@ function ReportService.submit(player: Player, kind: unknown, text: unknown, devi
 		print("[Rapport reçu] " .. Reports.summary(report))
 	end
 	if ReportService.store.add(report) then
-		notify(player, "Merci ! Ton message a bien été envoyé à l'équipe du jeu.", "success")
+		notify(player, "Message envoyé, merci.", "success")
 	else
 		-- l'envoi a échoué : le joueur peut réessayer tout de suite
 		sent[player] -= 1
 		player:SetAttribute("ReportReadyAt", 0)
-		notify(player, "Envoi impossible pour l'instant, réessaie dans un moment.", "error")
+		notify(player, "Envoi raté, réessaie plus tard.", "error")
 	end
 end
 
 local function sendList(player: Player)
 	local list = ReportService.store.list()
 	if not list then
-		notify(player, "Impossible de lire les rapports pour l'instant.", "error")
+		notify(player, "Lecture des rapports impossible.", "error")
 		return
 	end
 	local page = {}
@@ -149,7 +149,7 @@ function ReportService.admin(player: Player, action: unknown, id: unknown)
 	end
 	if action == "delete" and type(id) == "string" and #id <= 64 then
 		if not ReportService.store.remove(id) then
-			notify(player, "Suppression impossible pour l'instant.", "error")
+			notify(player, "Suppression impossible.", "error")
 		end
 		sendList(player)
 	elseif action == "list" then

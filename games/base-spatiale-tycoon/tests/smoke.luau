@@ -758,7 +758,7 @@ step("boutons de téléportation", function()
 	assert(string.find(travel:FindFirstChild("Travel_shop").Text, "s", 1, true), "compte à rebours absent")
 	attributes.TravelReadyAt = 0
 	Hud.refreshTravel()
-	assert(travel:FindFirstChild("Travel_base").Text == "🏠 Ma base", "bouton Ma base")
+	assert(travel:FindFirstChild("Travel_base").Text == "Ma base", "bouton Ma base")
 end)
 
 step("carte de recrutement d'un scientifique", function()
@@ -1062,7 +1062,7 @@ step("récompenses, événements et titres", function()
 	assert(RewardsPanel.hasClaimable(), "récompense du jour disponible")
 	local claim = content:FindFirstChild("ClaimDaily")
 	if clientLoad("client/Controllers/State").plot then
-		assert(claim.Text == "🎁 Récupérer le jour 1" and claim:GetAttribute("Enabled") ~= false, "bouton Récupérer le jour 1")
+		assert(claim.Text == "Récupérer le jour 1" and claim:GetAttribute("Enabled") ~= false, "bouton Récupérer le jour 1")
 	else
 		assert(string.find(claim.Text, "base", 1, true), "sans base : bouton qui l'explique (" .. claim.Text .. ")")
 	end
@@ -1464,7 +1464,7 @@ step("tutoriel : stations d'entraînement, interface de NOVA et diplôme", funct
 	assert(gui:FindFirstChild("Nova"):FindFirstChild("Continue").Visible, "bouton Continuer à l'accueil")
 	render("drill_1")
 	assert(not gui:FindFirstChild("Nova"):FindFirstChild("Continue").Visible, "plus de Continuer ensuite")
-	assert(string.find(gui:FindFirstChild("Goal"):FindFirstChild("Text").Text, "offerte", 1, true), "première foreuse offerte")
+	assert(string.find(gui:FindFirstChild("Goal"):FindFirstChild("Text").Text, "gratuit", 1, true), "première foreuse offerte")
 	render("solar", 0)
 	assert(string.find(gui:FindFirstChild("Goal"):FindFirstChild("Text").Text, "coffre", 1, true), "objectif : vider le coffre si pas assez")
 	assert(string.find(gui:FindFirstChild("Wallet"):FindFirstChild("Vault").Text, "35", 1, true), "coffre de la station affiché")

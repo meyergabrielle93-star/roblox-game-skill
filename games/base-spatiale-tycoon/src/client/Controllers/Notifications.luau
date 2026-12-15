@@ -167,10 +167,7 @@ local function showInvite(fromUserId: number, fromName: string)
 				inviteFrame.Visible = false
 				break
 			end
-			inviteLabel.Text = fromName
-				.. " t'invite à construire sa base en DUO !\nArgent partagé, +20 % de revenus. ("
-				.. left
-				.. " s)"
+			inviteLabel.Text = fromName .. " t'invite en duo (" .. left .. " s)"
 			task.wait(0.5)
 		end
 	end)

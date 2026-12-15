@@ -59,13 +59,13 @@ function TutorialController.goalText(stepId: string, credits: number): string
 	if step.item then
 		local cost = Tutorial.cost(step.item)
 		if cost <= 0 then
-			return "🎯 " .. step.goal .. " · offerte !"
+			return step.goal .. " · gratuit"
 		elseif credits >= cost then
-			return "🎯 " .. step.goal .. " · " .. Format.credits(cost)
+			return step.goal .. " · " .. Format.credits(cost)
 		end
-		return "🎯 " .. step.goal .. " · " .. Format.credits(cost) .. " (vide ton coffre !)"
+		return step.goal .. " · " .. Format.credits(cost) .. " · vide le coffre"
 	end
-	return "🎯 " .. step.goal
+	return step.goal
 end
 
 -- Quelle pièce de la station montrer avec la flèche pour cette étape.
@@ -169,7 +169,7 @@ function TutorialController.build(parent: Instance): ScreenGui
 	Hud.scaled(wallet)
 	Widgets.label({
 		Name = "Caption",
-		Text = "CRÉDITS D'ENTRAÎNEMENT",
+		Text = "Crédits d'entraînement",
 		Font = Theme.FontBold,
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, -16, 0, 20),
@@ -198,10 +198,10 @@ function TutorialController.build(parent: Instance): ScreenGui
 	})
 
 	-- Passer le tutoriel (haut, gauche)
-	local skip = Widgets.button("Passer le tutoriel", Theme.PanelLight, {
+	local skip = Widgets.button("Passer", Theme.PanelLight, {
 		Name = "Skip",
 		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.fromOffset(190, 38),
+		Size = UDim2.fromOffset(120, 34),
 		Parent = gui,
 	})
 	Hud.scaled(skip)
@@ -254,7 +254,7 @@ function TutorialController.build(parent: Instance): ScreenGui
 		MaxTextSize = 18,
 		Parent = nova,
 	})
-	local continue = Widgets.button("Continuer ▸", Theme.Mint, {
+	local continue = Widgets.button("OK", Theme.Mint, {
 		Name = "Continue",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -14, 1, -10),
@@ -278,7 +278,7 @@ function TutorialController.build(parent: Instance): ScreenGui
 	Hud.addSnowCap(diploma)
 	Widgets.title({
 		Name = "Title",
-		Text = "🎓 DIPLÔME",
+		Text = "Diplôme",
 		TextColor3 = Theme.TitleFill,
 		Position = UDim2.fromOffset(0, 22),
 		Size = UDim2.new(1, 0, 0, 50),
@@ -297,7 +297,7 @@ function TutorialController.build(parent: Instance): ScreenGui
 	})
 	Widgets.label({
 		Name = "PrizeCaption",
-		Text = "Ta prime de diplôme t'attend dans ta base :",
+		Text = "Ta prime t'attend dans ta base",
 		TextColor3 = Theme.TextDim,
 		Position = UDim2.fromOffset(20, 112),
 		Size = UDim2.new(1, -40, 0, 22),
@@ -356,7 +356,7 @@ function TutorialController.build(parent: Instance): ScreenGui
 	end
 	prizeCard("Credits", 1, "💰", Theme.Gold)
 	prizeCard("Scientist", 2, "🧪", Theme.Accent)
-	Widgets.button("🚀  Atterrir sur la planète", Theme.Pink, {
+	Widgets.button("Descendre sur la planète", Theme.Pink, {
 		Name = "Land",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -20),
@@ -393,7 +393,7 @@ function TutorialController.render(gui: ScreenGui, state: { step: string, credit
 	local creditsLabel = wallet:FindFirstChild("Credits") :: TextLabel
 	local vaultLabel = wallet:FindFirstChild("Vault") :: TextLabel
 	creditsLabel.Text = Format.credits(math.floor(state.credits))
-	vaultLabel.Text = "🔐 Coffre : " .. Format.credits(math.floor(state.vault))
+	vaultLabel.Text = "Coffre : " .. Format.credits(math.floor(state.vault))
 
 	local nova = gui:FindFirstChild("Nova") :: Frame
 	local continue = nova:FindFirstChild("Continue") :: TextButton
@@ -419,7 +419,7 @@ function TutorialController.render(gui: ScreenGui, state: { step: string, credit
 		end
 		local creditsCard = prizes:FindFirstChild("Credits") :: Frame
 		setText(creditsCard, "Value", Format.credits(Tutorial.graduationCredits()))
-		setText(creditsCard, "Detail", "de quoi rebâtir tes 5 constructions")
+		setText(creditsCard, "Detail", "de quoi tout reconstruire")
 		local scientistCard = prizes:FindFirstChild("Scientist") :: Frame
 		local kind = Research.ScientistById[state.scientist]
 		local rarity = kind and Research.RarityById[kind.rarity]
@@ -550,8 +550,8 @@ function TutorialController.init()
 			end
 
 			skip.Text = if os.clock() - skipArmedAt < TutorialController.SkipConfirm
-				then "Sûr ? Re-clique"
-				else "Passer le tutoriel"
+				then "Vraiment ?"
+				else "Passer"
 
 			-- flèche au-dessus de la cible, qui rebondit
 			local folder = Workspace:FindFirstChild("Tutorial")

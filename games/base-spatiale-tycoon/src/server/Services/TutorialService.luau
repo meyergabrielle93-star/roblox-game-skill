@@ -189,7 +189,7 @@ function TutorialService.buildStation(parent: Instance, origin: CFrame, name: st
 		CanCollide = false,
 		CFrame = origin * CFrame.new(0, 16, f.z1 + 4),
 	})
-	billboard(sign, "STATION D'ENTRAÎNEMENT", Vector2.new(420, 60), 0, Color3.fromRGB(255, 209, 220))
+	billboard(sign, "Entraînement", Vector2.new(180, 30), 0, Color3.fromRGB(255, 209, 220))
 
 	-- ligne de production, coffre (rapproché de l'entrée) et boutons d'achat des 5 constructions
 	ModelLibrary.buildLine(static, origin, 1, STATION_COLOR)
@@ -236,7 +236,7 @@ function TutorialService.buildStation(parent: Instance, origin: CFrame, name: st
 		Transparency = 0.6,
 		CanCollide = false,
 	})
-	billboard(head, "NOVA", Vector2.new(120, 32), 2.6, Color3.fromRGB(150, 210, 255))
+	billboard(head, "NOVA", Vector2.new(80, 22), 2.6, Color3.fromRGB(150, 210, 255))
 	nova.Parent = static
 
 	-- présentoir du paquet de bienvenue
@@ -266,7 +266,7 @@ function TutorialService.buildStation(parent: Instance, origin: CFrame, name: st
 	packPrompt.RequiresLineOfSight = false
 	packPrompt.Enabled = false
 	packPrompt.Parent = column
-	billboard(column, "🎁 Paquet de bienvenue", Vector2.new(220, 30), 6.5)
+	billboard(column, "Cadeau", Vector2.new(110, 22), 6.5)
 	stand.Parent = static
 
 	model.Parent = parent
@@ -287,7 +287,7 @@ local function publish(session: Session)
 	player:SetAttribute("TutorialCredits", math.floor(session.wallet))
 	player:SetAttribute("TutorialVault", math.floor(session.vault))
 	player:SetAttribute("TutorialScientist", session.scientist or "")
-	session.vaultInfo.label.Text = if session.vault > 0 then Format.credits(math.floor(session.vault)) else "COFFRE"
+	session.vaultInfo.label.Text = if session.vault > 0 then Format.credits(math.floor(session.vault)) else "Coffre"
 	-- seul le bouton de l'étape en cours est visible (vert s'il est payable, rouge sinon)
 	local current = Tutorial.StepById[session.step]
 	for itemId, pad in session.pads do
@@ -347,14 +347,14 @@ local function spawnDrone(session: Session)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "RepelPrompt"
-	prompt.ActionText = "Repousser le drone"
+	prompt.ActionText = "Chasser"
 	prompt.ObjectText = "Drone pillard"
 	prompt.HoldDuration = Tutorial.Drone.holdDuration
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = 16
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
-	billboard(body, "⚠ DRONE PILLARD", Vector2.new(200, 30), 3, Color3.fromRGB(255, 120, 120))
+	billboard(body, "Drone pillard", Vector2.new(130, 22), 3, Color3.fromRGB(255, 120, 120))
 	drone.Parent = session.model
 	session.drone = drone
 	TutorialService.connect(prompt, "Triggered", function(who)
@@ -429,7 +429,7 @@ function TutorialService.purchase(session: Session, itemId: string): boolean
 	if session.wallet < cost then
 		if os.clock() - session.lastWarning > 3 then
 			session.lastWarning = os.clock()
-			notify(session.player, "Pas assez de crédits d'entraînement : vide ton coffre-fort !", "error")
+			notify(session.player, "Pas assez. Vide le coffre.", "error")
 		end
 		return false
 	end
@@ -563,7 +563,7 @@ function TutorialService.finish(player: Player, graduated: boolean)
 			deps.RewardService.addPending(player, {
 				credits = Tutorial.graduationCredits(),
 				scientist = session.scientist,
-			}, "🎓 Prime de diplôme")
+			}, "Prime du tutoriel")
 		end
 	end
 	cleanup(session)
@@ -576,12 +576,12 @@ function TutorialService.finish(player: Player, graduated: boolean)
 	end
 	if graduated then
 		if plot then
-			notify(player, "🎓 Diplôme obtenu ! Ta prime de diplôme arrive dans ta base.", "success")
+			notify(player, "Tutoriel fini. Ta prime arrive dans ta base.", "success")
 		else
-			notify(player, "🎓 Diplôme obtenu ! Revendique une base libre (cercle vert) : ta prime de diplôme t'y attend.", "success")
+			notify(player, "Tutoriel fini. Prends une base libre, ta prime t'y attend.", "success")
 		end
 	else
-		notify(player, "Bienvenue sur la planète ! Choisis une base libre (cercle vert) pour commencer.", "info")
+		notify(player, "Prends une base libre (cercle vert) pour commencer.", "info")
 	end
 end
 
@@ -619,7 +619,7 @@ function TutorialService.restart(player: Player): boolean
 	local loot = player:GetAttribute("Loot")
 	local research = player:GetAttribute("LootResearch")
 	if (typeof(loot) == "number" and loot > 0) or (typeof(research) == "number" and research > 0) then
-		notify(player, "Rapporte d'abord ton butin à ta base !", "error")
+		notify(player, "Ramène d'abord ton butin.", "error")
 		return false
 	end
 	return TutorialService.start(player) ~= nil
@@ -700,7 +700,7 @@ function TutorialService.init(dependencies: { PlotService: any, RewardService: a
 		local previous = TravelService.blockReason
 		TravelService.blockReason = function(player: Player): string?
 			if sessions[player] then
-				return "Termine (ou passe) le tutoriel d'abord !"
+				return "Finis ou passe le tutoriel d'abord."
 			end
 			return if previous then previous(player) else nil
 		end

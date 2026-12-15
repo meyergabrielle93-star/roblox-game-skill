@@ -304,14 +304,14 @@ function ModelLibrary.buildLine(parent: Instance, o: CFrame, lineIndex: number, 
 
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "Sign"
-	sign.Size = UDim2.fromOffset(160, 40)
+	sign.Size = UDim2.fromOffset(100, 24)
 	sign.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
-	sign.MaxDistance = 120
+	sign.MaxDistance = 80
 	sign.Parent = model:FindFirstChild("Refinery")
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = "RAFFINERIE " .. lineIndex
+	label.Text = "Raffinerie " .. lineIndex
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.4
 	label.Font = Enum.Font.FredokaOne
@@ -817,7 +817,7 @@ function ModelLibrary.buildVault(parent: Instance, o: CFrame, plotColor: Color3)
 	-- jauge au-dessus du coffre
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "VaultGui"
-	gui.Size = UDim2.fromOffset(220, 60)
+	gui.Size = UDim2.fromOffset(140, 38)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
 	gui.MaxDistance = 150
 	gui.LightInfluence = 0
@@ -830,7 +830,7 @@ function ModelLibrary.buildVault(parent: Instance, o: CFrame, plotColor: Color3)
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(255, 210, 70)
 	label.TextStrokeTransparency = 0.3
-	label.Text = "COFFRE"
+	label.Text = "Coffre"
 	label.Parent = gui
 
 	local function prompt(name: string, action: string, hold: number, key: Enum.KeyCode): ProximityPrompt
@@ -901,7 +901,7 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 	screen.Font = Enum.Font.FredokaOne
 	screen.TextScaled = true
 	screen.TextColor3 = Color3.fromRGB(120, 230, 255)
-	screen.Text = "CENTRE DE RECHERCHE"
+	screen.Text = "Labo"
 	screen.Parent = gui
 	local holo = ball(model, lo * CFrame.new(t.x, 8.6, t.z), 1.6, {
 		Name = "Holo",
@@ -921,8 +921,8 @@ function ModelLibrary.buildResearchLab(parent: Instance, o: CFrame, plotColor: C
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "LabPrompt"
-	prompt.ActionText = "Recruter / rechercher"
-	prompt.ObjectText = "Centre de recherche"
+	prompt.ActionText = "Ouvrir"
+	prompt.ObjectText = "Labo"
 	prompt.HoldDuration = 0
 	prompt.KeyboardKeyCode = Enum.KeyCode.R
 	prompt.MaxActivationDistance = 12

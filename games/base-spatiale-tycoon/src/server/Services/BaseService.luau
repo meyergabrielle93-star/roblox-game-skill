@@ -222,7 +222,7 @@ function BaseService.collectVault(plot: any, player: Player)
 	end
 	local amount = math.floor(base.vault)
 	if amount <= 0 then
-		notify(player, "Le coffre est vide pour l'instant.", "info")
+		notify(player, "Le coffre est vide.", "info")
 		return
 	end
 	base.vault -= amount
@@ -328,7 +328,7 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	for _, weapon in Weapons.List do
 		if weapon.unlockedBy == itemId then
 			for _, member in plot.members do
-				notify(member, "🔫 Nouvelle arme débloquée : " .. weapon.name .. " ! (" .. weapon.description .. ")", "success")
+				notify(member, "Nouvelle arme : " .. weapon.name .. ".", "success")
 			end
 		end
 	end
@@ -339,7 +339,7 @@ function BaseService.tryPurchase(plot: any, itemId: string, player: Player)
 	end
 	if item.kind == "rocket" then
 		for _, member in plot.members do
-			notify(member, "🚀 La fusée est prête ! Ouvre le menu HYPERESPACE pour faire le saut.", "success")
+			notify(member, "La fusée est prête. Menu Hyperespace pour sauter.", "success")
 		end
 	end
 end
@@ -394,7 +394,7 @@ function BaseService.rebirth(plot: any, player: Player)
 		return
 	end
 	if not Economy.canRebirth(base.owned) then
-		notify(player, "Construis d'abord la Fusée interstellaire !", "error")
+		notify(player, "Il faut d'abord la fusée.", "error")
 		return
 	end
 	plot.busy = true
@@ -423,7 +423,7 @@ function BaseService.rebirth(plot: any, player: Player)
 	for _, member in plot.members do
 		notify(
 			member,
-			"SAUT HYPERESPACE n°" .. base.rebirths .. " ! Revenus permanents " .. Format.multiplier(1 + Config.RebirthBonus * base.rebirths) .. ".",
+			"Saut n°" .. base.rebirths .. ". Revenus " .. Format.multiplier(1 + Config.RebirthBonus * base.rebirths) .. " pour toujours.",
 			"success"
 		)
 	end

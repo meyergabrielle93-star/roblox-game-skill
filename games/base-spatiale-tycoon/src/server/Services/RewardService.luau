@@ -161,7 +161,7 @@ function RewardService.grant(player: Player, reward: Rewards.Reward, reason: str
 		end
 	end
 	BaseService.refreshStats(plot)
-	notify(player, "🎁 " .. reason .. " : " .. (if #parts > 0 then table.concat(parts, ", ") else "paquet offert") .. " !", "success")
+	notify(player, reason .. " : " .. (if #parts > 0 then table.concat(parts, ", ") else "un paquet") .. ".", "success")
 	if reward.pack then
 		ResearchService.grantPack(plot, player, reward.pack) -- annonce le scientifique lui-même
 	end
@@ -210,7 +210,7 @@ function RewardService.claim(player: Player, kind: unknown)
 		return
 	end
 	if not activePlot(player) then
-		notify(player, "Revendique d'abord une base : les récompenses vont dans ta base.", "error")
+		notify(player, "Prends d'abord une base.", "error")
 		return
 	end
 	local data = profile.Data
@@ -218,17 +218,17 @@ function RewardService.claim(player: Player, kind: unknown)
 	if kind == "daily" then
 		local reward, streak = Rewards.claimDaily(data.daily, time)
 		if not reward then
-			notify(player, "Tu as déjà récupéré ta récompense du jour. Reviens demain !", "info")
+			notify(player, "Déjà récupéré. À demain.", "info")
 			return
 		end
-		RewardService.grant(player, reward, "Connexion jour " .. (((streak - 1) % #Rewards.Daily) + 1) .. " (série de " .. streak .. " j)")
+		RewardService.grant(player, reward, "Jour " .. (((streak - 1) % #Rewards.Daily) + 1))
 	else
 		local reward = Rewards.claimPlaytime(data.playtime, time)
 		if not reward then
-			notify(player, "Ce cadeau n'est pas encore prêt : continue de jouer !", "info")
+			notify(player, "Pas encore prêt.", "info")
 			return
 		end
-		RewardService.grant(player, reward, "Cadeau de temps de jeu")
+		RewardService.grant(player, reward, "Temps de jeu")
 	end
 	RewardService.publish(player)
 end
@@ -246,9 +246,9 @@ function RewardService.creditInviter(inviter: Player, friendId: number, friendNa
 		return
 	end
 	local count = profile.Data.referrals.count
-	notify(inviter, "🎉 " .. (friendName or "Un ami") .. " a rejoint le jeu grâce à toi ! (" .. count .. " ami" .. (if count > 1 then "s" else "") .. " invité" .. (if count > 1 then "s" else "") .. ")", "success")
+	notify(inviter, (friendName or "Un ami") .. " a rejoint grâce à toi (" .. count .. ").", "success")
 	for index, reward in earned do
-		local reason = if index == 1 then "Parrainage" else "Palier de parrainage (" .. count .. " amis)"
+		local reason = if index == 1 then "Parrainage" else "Parrainage, " .. count .. " amis"
 		if not RewardService.grant(inviter, reward, reason) then
 			RewardService.addPending(inviter, reward, reason)
 		end
@@ -268,8 +268,8 @@ local function handleJoinReferral(player: Player, profile: any)
 	local referrals = profile.Data.referrals
 	if not referrals.welcomed then
 		referrals.welcomed = true
-		RewardService.addPending(player, Rewards.Referral.welcome, "Bienvenue de la part de ton ami")
-		notify(player, "👋 Bienvenue ! Ton ami t'a invité : un cadeau t'attend dès que tu as une base.", "success")
+		RewardService.addPending(player, Rewards.Referral.welcome, "Cadeau de bienvenue")
+		notify(player, "Ton ami t'a invité. Un cadeau t'attend dans ta future base.", "success")
 	end
 	local inviter = Players:GetPlayerByUserId(referrer)
 	if inviter and profileOf(inviter) then
@@ -347,7 +347,7 @@ function RewardService.refreshFriends()
 			if count > before then
 				local bonus = math.floor((Rewards.friendMultiplier(count) - 1) * 100 + 0.5)
 				for _, member in plot.members do
-					notify(member, "👥 Bonus entre amis : +" .. bonus .. " % de revenus (" .. count .. " ami" .. (if count > 1 then "s" else "") .. " sur le serveur) !", "success")
+					notify(member, "Amis sur le serveur : +" .. bonus .. " % de revenus.", "success")
 				end
 			end
 		end
@@ -371,7 +371,7 @@ function RewardService.setupPlayer(player: Player, profile: any)
 	handleJoinReferral(player, profile)
 	task.spawn(pollReferrals, player)
 	if (Rewards.dailyStatus(data.daily, now())) then
-		notify(player, "🎁 Ta récompense de connexion du jour t'attend dans le menu Récompenses !", "success")
+		notify(player, "Cadeau du jour dispo dans Récompenses.", "success")
 	end
 end
 

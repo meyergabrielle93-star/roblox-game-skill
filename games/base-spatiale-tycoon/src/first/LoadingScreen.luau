@@ -22,28 +22,26 @@ LoadingScreen.TIMEOUT = 30 -- fermeture forcée (connexion très lente)
 LoadingScreen.TIP_INTERVAL = 4.5
 
 LoadingScreen.Tips = {
-	"Tes revenus s'accumulent dans le coffre : vide-le souvent avant qu'on te le pille !",
-	"Pille le coffre des autres équipes, puis ramène le butin à pied jusqu'à ta base.",
-	"Le drapeau de l'Arène donne +15 % de revenus à l'équipe qui le tient.",
-	"Les scientifiques rares travaillent beaucoup plus vite : ouvre des paquets à la boutique.",
-	"Un braquage vole aussi un peu de la recherche de l'autre équipe.",
-	"En duo, l'argent est partagé et les revenus augmentent de 20 %.",
-	"Les tours de contrôle et les barrières laser défendent ta base même quand tu es absent.",
-	"Le saut hyperespace remet tout à zéro, mais donne +50 % de revenus pour toujours.",
-	"Les boutons « Ma base » et « Boutique » en haut de l'écran te téléportent.",
-	"Toutes les 30 minutes, un événement dans l'Arène : l'équipe gagnante a +25 % de revenus et un titre !",
-	"Connecte-toi chaque jour : le 7e jour de suite donne un Paquet Prix Nobel.",
-	"Invite tes amis : chaque ami qui rejoint te rapporte un Paquet Ingénieur.",
+	"Vide ton coffre souvent, sinon on te le pille.",
+	"Un butin se ramène à pied.",
+	"Le drapeau de l'Arène donne +15 % de revenus.",
+	"Les scientifiques rares cherchent plus vite.",
+	"Un pillage vole aussi un peu de recherche.",
+	"En duo, +20 % de revenus.",
+	"Tes tours défendent la base même sans toi.",
+	"Le saut hyperespace donne +50 % pour toujours.",
+	"Événement dans l'Arène toutes les 30 min.",
+	"7 jours de connexion d'affilée : un paquet Prix Nobel.",
+	"Un ami invité, un paquet Ingénieur.",
 }
 
 -- Saison de Noël (mêmes dates que shared/Season.luau : ce module ne peut pas le charger).
 LoadingScreen.Christmas = { startsAt = 1796083200, endsAt = 1800057600 }
 LoadingScreen.ChristmasTips = {
-	"🎄 Saison Noël Galactique : gagne des étoiles avec les défis du menu 🎄 Saison !",
-	"🎁 Pendant la saison, l'Arène accueille la Livraison du Père Noël : vole les cadeaux des autres !",
-	"🎅 Le passe premium débloque l'armure du Père Noël, le jet pack traîneau et le Père Noël Quantique.",
-	"📅 Du 24 décembre au 4 janvier : un cadeau par jour dans le calendrier des 12 jours de Noël.",
-	"💝 Tu peux offrir le passe de saison à un ami depuis le menu 🎄 Saison.",
+	"Les défis de saison donnent des étoiles.",
+	"Nouvel événement : la Livraison du Père Noël.",
+	"Un cadeau par jour du 24 décembre au 4 janvier.",
+	"Le passe de saison peut s'offrir.",
 }
 
 function LoadingScreen.isChristmas(time: number): boolean
@@ -208,7 +206,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	})
 	label(center, {
 		Name = "Subtitle",
-		Text = if LoadingScreen.isChristmas(os.time()) then "🎄  T Y C O O N  ·  É D I T I O N   N O Ë L  🎄" else "T  Y  C  O  O  N",
+		Text = if LoadingScreen.isChristmas(os.time()) then "T Y C O O N  ·  N O Ë L" else "T Y C O O N",
 		Font = Enum.Font.FredokaOne,
 		TextColor3 = MUTED,
 		Position = UDim2.fromScale(0.5, 0.39),
@@ -236,7 +234,7 @@ function LoadingScreen.create(parent: Instance): Screen
 
 	local status = label(center, {
 		Name = "Status",
-		Text = "Connexion au serveur…",
+		Text = "Connexion...",
 		TextColor3 = TEXT,
 		Position = UDim2.fromScale(0.5, 0.78),
 		Size = UDim2.new(1, 0, 0, 20),
@@ -262,7 +260,7 @@ function LoadingScreen.create(parent: Instance): Screen
 
 	local skip = make("TextButton", {
 		Name = "Skip",
-		Text = "Passer  ›",
+		Text = "Passer",
 		Font = Enum.Font.FredokaOne,
 		TextColor3 = TEXT,
 		TextScaled = true,
@@ -341,20 +339,20 @@ end
 -- Étapes du chargement : texte affiché et test « cette étape est terminée ».
 LoadingScreen.Stages = {
 	{
-		status = "Connexion au serveur…",
+		status = "Connexion...",
 		done = function(): boolean
 			return game:IsLoaded()
 		end,
 	},
 	{
-		status = "Construction de la planète…",
+		status = "La planète...",
 		done = function(): boolean
 			local world = Workspace:FindFirstChild("World")
 			return world ~= nil and world:FindFirstChild("Arena") ~= nil
 		end,
 	},
 	{
-		status = "Préparation des 5 bases…",
+		status = "Les bases...",
 		done = function(): boolean
 			local plots = Workspace:FindFirstChild("Plots")
 			if not plots then
@@ -370,14 +368,14 @@ LoadingScreen.Stages = {
 		end,
 	},
 	{
-		status = "Chargement de l'interface…",
+		status = "L'interface...",
 		done = function(): boolean
 			local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 			return playerGui ~= nil and playerGui:FindFirstChild("BaseSpatialeUI") ~= nil
 		end,
 	},
 	{
-		status = "Arrivée à la station…",
+		status = "Presque prêt...",
 		done = function(): boolean
 			local character = Players.LocalPlayer.Character
 			return character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil
@@ -417,7 +415,7 @@ function LoadingScreen.run()
 		local done = LoadingScreen.completedStages()
 		local total = #LoadingScreen.Stages
 		local stage = LoadingScreen.Stages[math.min(done + 1, total)]
-		screen:setStatus(if done >= total then "C'est parti !" else stage.status)
+		screen:setStatus(if done >= total then "Prêt" else stage.status)
 
 		-- la barre avance en douceur dans l'étape en cours (jusqu'à 80 % de l'étape), sans jamais reculer
 		if done ~= lastDone then

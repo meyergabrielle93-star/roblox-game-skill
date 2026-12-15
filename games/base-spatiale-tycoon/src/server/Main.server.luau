@@ -144,7 +144,7 @@ local function onPlayerAdded(player: Player)
 	RewardService.setupPlayer(player, profile)
 	SeasonService.setupPlayer(player, profile)
 	if not TutorialService.setupPlayer(player, profile) then
-		notify(player, "Bienvenue ! Choisis une base libre (cercle vert) pour commencer. La station est une zone sûre.", "info")
+		notify(player, "Prends une base libre (cercle vert) pour commencer.", "info")
 	end
 end
 

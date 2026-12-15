@@ -152,7 +152,7 @@ function DataService.loadPlayer(player: Player): any
 	})
 	if profile == nil then
 		if player.Parent == Players then
-			player:Kick("Impossible de charger ta sauvegarde. Réessaie dans un instant !")
+			player:Kick("Ta sauvegarde ne charge pas. Reconnecte-toi.")
 		end
 		return nil
 	end
@@ -164,7 +164,7 @@ function DataService.loadPlayer(player: Player): any
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		if player.Parent == Players then
-			player:Kick("Ta sauvegarde a été ouverte ailleurs. Reconnecte-toi !")
+			player:Kick("Ta sauvegarde est ouverte ailleurs. Reconnecte-toi.")
 		end
 	end)
 

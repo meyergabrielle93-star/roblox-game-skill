@@ -948,7 +948,7 @@ plotB.base.credits = 1e9
 clock += 1
 rollRemote(bob, "intern")
 check(#plotB.base.research.scientists == 0, "pas d'achat loin de la boutique")
-check(string.find(lastNotification(bob), "Boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
+check(string.find(lastNotification(bob), "boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
 bob.Character = makeCharacter(shopPosition + Vector3.new(Config.Shop.radius + 2, 0, 0)) -- au bord de la boutique
 plotB.base.credits = 0
 clock += 1
@@ -1082,7 +1082,7 @@ check(sentTeleport, "effet de téléportation")
 clock += 1
 travelRemote(bob, "base")
 check(ResearchService.isAtShop(bob.Character.root.Position), "pas de nouvelle téléportation pendant la recharge")
-check(string.find(lastNotification(bob), "recharge", 1, true) ~= nil, "Bob est prévenu de la recharge")
+check(string.find(lastNotification(bob), "Recharge", 1, true) ~= nil, "Bob est prévenu de la recharge")
 clock += Config.Travel.cooldown
 travelRemote(bob, "base")
 check(flatDistance(bob.Character.root.Position, plotB.slot.spawnCFrame.Position) < 1, "« Ma base » ramène à sa base")
@@ -1148,7 +1148,7 @@ local gold = color3(Themes.ById.gold.accent)
 clock += 2
 themeRemote(bob, "gold")
 check((plotB.base.theme or "default") == "default", "pas de thème Or sans le pass")
-check(string.find(lastNotification(bob), "Boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
+check(string.find(lastNotification(bob), "boutique", 1, true) ~= nil, "Bob est envoyé à la boutique")
 bob:SetAttribute("Pass_ThemeGold", true)
 clock += 2
 themeRemote(bob, "gold")
@@ -1212,9 +1212,9 @@ check(MonetizationService.grantProduct(airdrop, alice, plotA) == true, "largage 
 eq(plotA.base.credits - creditsA, Monetization.creditPackAmount(airdrop, 100) * Monetization.AirdropGiverMultiplier, "l'équipe d'Alice reçoit le double")
 eq(plotB.base.credits - creditsB, Monetization.creditPackAmount(airdrop, 0), "l'équipe de Bob reçoit sa part (minimum)")
 for _, who in { alice, bob, carl } do
-	check(string.find(lastNotification(who), "LARGAGE", 1, true) ~= nil, who.Name .. " voit l'annonce du largage")
+	check(string.find(lastNotification(who), "largage", 1, true) ~= nil, who.Name .. " voit l'annonce du largage")
 end
-check(string.find(lastNotification(carl), "Revendique", 1, true) ~= nil, "Carl (sans base) est invité à revendiquer une base")
+check(string.find(lastNotification(carl), "Prends une base", 1, true) ~= nil, "Carl (sans base) est invité à revendiquer une base")
 local drops = 0
 for i = sentBeforeDrop + 1, #sent do
 	if sent[i].remote == "Effect" and sent[i].args[2] == "airdrop" and sent[i].args[3] == "Alice" then
@@ -1276,8 +1276,8 @@ for i = sentBefore + 1, #sent do
 	end
 end
 check(bolt, "tout le serveur voit l'éclair")
-check(heard(bob, "s'est vengé de toi"), "Bob sait qui l'a foudroyé")
-check(heard(alice, "Vengeance accomplie"), "Alice est prévenue")
+check(heard(bob, "s'est vengé"), "Bob sait qui l'a foudroyé")
+check(heard(alice, "est foudroyé"), "Alice est prévenue")
 check(alice:GetAttribute("RevengeTarget") == nil, "une seule vengeance par mort (bouton masqué)")
 check(CombatService.revengeTarget(bob) == nil and bob:GetAttribute("RevengeTarget") == nil, "pas de contre-vengeance pour Bob")
 
@@ -1305,7 +1305,7 @@ bob.Character.shield = {}
 notifications = {}
 MonetizationService.grantProduct(revenge, alice, plotA)
 check(bob.Character.humanoid.Health > 0, "le bouclier retarde la foudre")
-check(heard(alice, "dès son retour"), "Alice sait que la foudre attend")
+check(heard(alice, "dès qu'il revient"), "Alice sait que la foudre attend")
 bob.Character.shield = nil
 advance(1)
 eq(bob.Character.humanoid.Health, 0, "Bob est foudroyé dès la fin de son bouclier")
@@ -1330,7 +1330,7 @@ MonetizationService.grantProduct(revenge, alice, plotA)
 creditsBefore = plotA.base.credits
 notifications = {}
 CombatService.clear(bob)
-check(plotA.base.credits > creditsBefore and heard(alice, "quitté le serveur"), "cible partie : compensation")
+check(plotA.base.credits > creditsBefore and heard(alice, "est parti avant la foudre"), "cible partie : compensation")
 bob.Character.shield = nil
 
 -- la cible quitte le serveur avant l'achat : le bouton disparaît
@@ -1449,7 +1449,7 @@ check(report ~= nil and report.text == "Le tapis roulant\nse bloque près de la 
 check(report ~= nil and report.kind == "bug" and report.userId == bob.UserId and report.name == "Bob", "type et auteur joints")
 check(report ~= nil and report.plotId == plotB.id and report.device == "mobile" and report.placeVersion == 42, "contexte joint (base, appareil, version)")
 check(report ~= nil and report.filtered ~= nil, "texte filtré par Roblox pour l'affichage en jeu")
-check(heard(bob, "Merci"), "Bob est remercié")
+check(heard(bob, "merci"), "Bob est remercié")
 check((bob:GetAttribute("ReportReadyAt") or 0) > clock, "délai avant le prochain envoi")
 clock += 3
 submit(bob, "idea", "Une deuxième idée tout de suite", "pc")
@@ -1458,7 +1458,7 @@ bob:SetAttribute("ReportReadyAt", 0)
 clock += 3
 submit(bob, "idea", "court", "pc")
 eq(#stored, 1, "message trop court refusé")
-check(heard(bob, "trop court"), "Bob apprend que son message est trop court")
+check(heard(bob, "Un peu court"), "Bob apprend que son message est trop court")
 clock += 3
 submit(bob, "spam", "Un type de message inconnu", "pc")
 submit(bob, "idea", { "pas du texte" }, "pc")
@@ -1645,7 +1645,7 @@ for _, player in { alice, bob, carl } do
 	RewardService.setupPlayer(player, player.profile)
 end
 eq(alice:GetAttribute("DailyStreak"), 0, "série de connexion à 0")
-check(string.find(lastNotification(alice), "connexion", 1, true) ~= nil, "la récompense du jour est annoncée")
+check(string.find(lastNotification(alice), "Cadeau du jour", 1, true) ~= nil, "la récompense du jour est annoncée")
 local before = plotA.base.credits
 clock += 1
 remotes.ClaimReward.fire(alice, "daily")
@@ -1655,7 +1655,7 @@ before = plotA.base.credits
 clock += 1
 remotes.ClaimReward.fire(alice, "daily")
 eq(plotA.base.credits, before, "une seule récompense par jour")
-check(string.find(lastNotification(alice), "déjà", 1, true) ~= nil, "message : déjà récupérée")
+check(string.find(lastNotification(alice), "Déjà", 1, true) ~= nil, "message : déjà récupérée")
 clock += 1
 remotes.ClaimReward.fire(carl, "daily")
 check(string.find(lastNotification(carl), "base", 1, true) ~= nil, "sans base : il faut une base")
@@ -1743,7 +1743,7 @@ local multBefore = plotA.multiplier
 RewardService.refreshFriends()
 eq(plotA.friends, 1, "un ami (Bob) sur le serveur")
 check(math.abs(plotA.multiplier - multBefore * Rewards.friendMultiplier(1)) < 1e-6, "+10 % de revenus entre amis")
-check(string.find(lastNotification(alice), "amis", 1, true) ~= nil, "bonus entre amis annoncé")
+check(string.find(lastNotification(alice), "Amis", 1, true) ~= nil, "bonus entre amis annoncé")
 eq(plotC.friends or 0, 0, "Dan n'a pas d'ami sur le serveur")
 
 -- Événements de l'Arène -----------------------------------------------------------------------------------

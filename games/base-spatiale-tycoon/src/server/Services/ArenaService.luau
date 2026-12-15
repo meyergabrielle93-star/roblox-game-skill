@@ -65,17 +65,17 @@ local function setOwner(plot: any?)
 	arena.flag.Material = Enum.Material.Fabric -- tissu aux couleurs de l'équipe (sans néon)
 	local bonus = math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
 	arena.flagLabel.Text = if plot
-		then "DRAPEAU : " .. string.upper(teamLabel(plot)) .. "\n+" .. bonus .. " % de revenus"
-		else "DRAPEAU LIBRE\nViens le capturer !"
+		then teamLabel(plot) .. "\n+" .. bonus .. " %"
+		else "Drapeau libre"
 	arena.flagLabel.TextColor3 = if plot then plot.slot.color else NEUTRAL
 
 	local effect = Net.get("Effect")
 	for _, player in Players:GetPlayers() do
 		if plot then
-			notify(player, "🚩 " .. teamLabel(plot) .. " a capturé le drapeau de l'Arène (+" .. bonus .. " % de revenus) !", if plot.members[1] == player or plot.members[2] == player then "success" else "info")
+			notify(player, teamLabel(plot) .. " prend le drapeau (+" .. bonus .. " %).", if plot.members[1] == player or plot.members[2] == player then "success" else "info")
 			effect:FireClient(player, "flag", plot.id)
 		elseif previous then
-			notify(player, "🏳️ Le drapeau de l'Arène est de nouveau libre !", "info")
+			notify(player, "Le drapeau est libre.", "info")
 		end
 	end
 end

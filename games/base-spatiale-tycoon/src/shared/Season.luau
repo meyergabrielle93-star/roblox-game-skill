@@ -61,7 +61,7 @@ Season.Current = {
 	name = "Noël Galactique",
 	icon = "🎄",
 	starName = "Étoiles de Noël",
-	story = "Le Père Noël spatial fait sa tournée des bases dans son traîneau-fusée tiré par des rennes-robots !",
+	story = "Le Père Noël passe dans le coin avec ses rennes-robots.",
 	startsAt = 1796083200, -- 1er décembre 2026, 00:00 UTC
 	endsAt = 1800057600, -- 16 janvier 2027, 00:00 UTC (la saison dure jusqu'au 15 janvier inclus)
 	claimGrace = 7 * 86400, -- récompenses encore récupérables 7 jours après la fin
@@ -77,11 +77,11 @@ Season.Current = {
 Season.Cosmetics = {
 	snowTrail = { kind = "trail", name = "Traînée de flocons", short = "Flocons", icon = "❄️" },
 	xmasTheme = { kind = "theme", name = "Thème Noël Galactique", short = "Thème Noël", icon = "🎄", theme = "xmas" },
-	workshopTheme = { kind = "theme", name = "Skin de base « Atelier du Père Noël »", short = "Atelier", icon = "🎁", theme = "workshop" },
+	workshopTheme = { kind = "theme", name = "Atelier du Père Noël", short = "Atelier", icon = "🎁", theme = "workshop" },
 	sleighJetpack = { kind = "jetpackSkin", name = "Jet pack traîneau", short = "Traîneau", icon = "🛷" },
 	santaArmor = { kind = "armorSkin", name = "Armure du Père Noël spatial", short = "Armure", icon = "🎅" },
-	titleExplorer = { kind = "title", name = "Titre « ❄️ Explorateur d'hiver »", short = "Titre", icon = "❄️", text = "❄️ Explorateur d'hiver", color = { 170, 220, 255 } },
-	titleElf = { kind = "title", name = "Titre « 🎅 Lutin de l'espace »", short = "Titre", icon = "🎅", text = "🎅 Lutin de l'espace", color = { 255, 110, 110 } },
+	titleExplorer = { kind = "title", name = "Titre Explorateur d'hiver", short = "Titre", icon = "❄️", text = "❄️ Explorateur d'hiver", color = { 170, 220, 255 } },
+	titleElf = { kind = "title", name = "Titre Lutin de l'espace", short = "Titre", icon = "🎅", text = "🎅 Lutin de l'espace", color = { 255, 110, 110 } },
 } :: { [string]: { kind: string, name: string, short: string?, icon: string, theme: string?, text: string?, color: { number }? } }
 
 -- Emplacements d'équipement (un objet porté par emplacement)
@@ -161,25 +161,25 @@ Season.Premium = {
 -- stat : purchases, meteors, packs, kills, raids, events, eventWins, captures, minutes, gifts.
 
 Season.DailyQuests = {
-	{ id = "d_build", text = "Achète %d constructions ou décorations", stat = "purchases", target = 5, stars = 60 },
+	{ id = "d_build", text = "Achète %d constructions", stat = "purchases", target = 5, stars = 60 },
 	{ id = "d_meteor", text = "Récolte %d météorites", stat = "meteors", target = 3, stars = 60 },
-	{ id = "d_pack", text = "Ouvre %d paquets de scientifiques à la Boutique", stat = "packs", target = 2, stars = 60 },
+	{ id = "d_pack", text = "Ouvre %d paquets", stat = "packs", target = 2, stars = 60 },
 	{ id = "d_kill", text = "Élimine %d adversaires", stat = "kills", target = 3, stars = 70 },
 	{ id = "d_raid", text = "Pille %d base ennemie", stat = "raids", target = 1, stars = 80 },
-	{ id = "d_event", text = "Participe à %d événement de l'Arène", stat = "events", target = 1, stars = 70 },
+	{ id = "d_event", text = "Joue %d événement de l'Arène", stat = "events", target = 1, stars = 70 },
 	{ id = "d_play", text = "Joue %d minutes", stat = "minutes", target = 20, stars = 60 },
 	{ id = "d_capture", text = "Prends %d fois le drapeau de l'Arène", stat = "captures", target = 1, stars = 70 },
 } :: { Quest }
 
 Season.WeeklyQuests = {
-	{ id = "w_build", text = "Achète %d constructions ou décorations", stat = "purchases", target = 40, stars = 300 },
+	{ id = "w_build", text = "Achète %d constructions", stat = "purchases", target = 40, stars = 300 },
 	{ id = "w_raid", text = "Pille %d bases ennemies", stat = "raids", target = 5, stars = 400 },
 	{ id = "w_kill", text = "Élimine %d adversaires", stat = "kills", target = 20, stars = 400 },
-	{ id = "w_event", text = "Participe à %d événements de l'Arène", stat = "events", target = 5, stars = 400 },
+	{ id = "w_event", text = "Joue %d événements de l'Arène", stat = "events", target = 5, stars = 400 },
 	{ id = "w_win", text = "Gagne %d événement de l'Arène", stat = "eventWins", target = 1, stars = 450 },
-	{ id = "w_pack", text = "Ouvre %d paquets de scientifiques à la Boutique", stat = "packs", target = 15, stars = 350 },
+	{ id = "w_pack", text = "Ouvre %d paquets", stat = "packs", target = 15, stars = 350 },
 	{ id = "w_play", text = "Joue %d minutes", stat = "minutes", target = 180, stars = 350 },
-	{ id = "w_gifts", text = "Livre %d cadeaux du Père Noël (événement de l'Arène)", stat = "gifts", target = 6, stars = 400 },
+	{ id = "w_gifts", text = "Livre %d cadeaux du Père Noël", stat = "gifts", target = 6, stars = 400 },
 } :: { Quest }
 
 Season.QuestsPerDay = 3
@@ -501,7 +501,7 @@ function Season.describe(reward: Reward, packName: (string) -> string, scientist
 		table.insert(parts, cosmetic.icon .. " " .. cosmetic.name)
 	end
 	if reward.scientist then
-		table.insert(parts, "👩‍🔬 " .. scientistName(reward.scientist) .. " (exclusif)")
+		table.insert(parts, "👩‍🔬 " .. scientistName(reward.scientist))
 	end
 	return table.concat(parts, " + ")
 end

@@ -294,7 +294,7 @@ local function refresh()
 	-- progression
 	levelText.Text = tostring(tier)
 	if tier >= tiers then
-		progressText.Text = "Terminé ! ⭐"
+		progressText.Text = "Terminé"
 		progressFill.Size = UDim2.fromScale(1, 1)
 	else
 		progressText.Text = math.floor(into) .. " / " .. Season.Current.starsPerTier .. " ⭐"
@@ -334,16 +334,16 @@ local function refresh()
 	local finalReached = tier >= tiers
 	Preview.set(grandFree, Preview.keyFor(Season.rewardAt("free", tiers)), not finalReached)
 	Preview.set(grandPremium, Preview.keyFor(Season.rewardAt("premium", tiers)), not finalReached)
-	grandCaption.Text = if finalReached then "Ils sont à toi ! 🎉" else "Devine ce qui t'attend…"
+	grandCaption.Text = if finalReached then "Ils sont à toi" else "Devine ce qui t'attend…"
 	-- calendrier des 12 jours
 	local today = Season.calendarDay(time)
 	local startsIn = Season.Calendar.startDay * Season.DAY - time
 	if today then
-		calendarTitle.Text = "📅 Les 12 jours de Noël · jour " .. today
+		calendarTitle.Text = "12 jours de Noël · jour " .. today
 	elseif startsIn > 0 then
-		calendarTitle.Text = "📅 Les 12 jours de Noël · à partir du 24 décembre (dans " .. durationText(startsIn) .. ")"
+		calendarTitle.Text = "12 jours de Noël · dès le 24 (dans " .. durationText(startsIn) .. ")"
 	else
-		calendarTitle.Text = "📅 Les 12 jours de Noël · terminé"
+		calendarTitle.Text = "12 jours de Noël · fini"
 	end
 	for day, card in calendarCards do
 		local opened = data.calendar[tostring(day)] == true
@@ -360,7 +360,7 @@ local function refresh()
 	end
 	local canOpen = today ~= nil and not data.calendar[tostring(today)]
 	calendarButton.Visible = today ~= nil
-	calendarButton.Text = if canOpen then "🎁 Ouvrir le cadeau du jour " .. today else "Cadeau du jour ouvert : reviens demain !"
+	calendarButton.Text = if canOpen then "Ouvrir le cadeau " .. today else "Déjà ouvert, reviens demain"
 	Widgets.setEnabled(calendarButton, canOpen and State.plot ~= nil)
 	local calendarDot = tabs.Calendar and tabs.Calendar:FindFirstChild("Dot")
 	if calendarDot and calendarDot:IsA("GuiObject") then
@@ -381,7 +381,7 @@ local function refresh()
 				local text = row:FindFirstChild("Text") :: TextLabel
 				local status = row:FindFirstChild("Status") :: TextLabel
 				local fill = (row:FindFirstChild("Bar") :: Frame):FindFirstChild("Fill") :: Frame
-				text.Text = (if view.done then "✅ " else "") .. view.text
+				text.Text = (if view.done then "✓ " else "") .. view.text
 				status.Text = if view.done then "+" .. view.stars .. " ⭐ ✓" else view.progress .. " / " .. view.target .. " · " .. view.stars .. " ⭐"
 				status.TextColor3 = if view.done then Theme.Success else Theme.Gold
 				fill.Size = UDim2.fromScale(math.clamp(view.progress / math.max(1, view.target), 0, 1), 1)
@@ -480,7 +480,7 @@ local function rewardCard(parent: Instance, name: string, position: UDim2): Fram
 end
 
 function SeasonPanel.init()
-	local modal, defaultContent = Hud.createModal("Season", "SAISON " .. tostring(Season.Current.number or 1), HEIGHT, WIDTH)
+	local modal, defaultContent = Hud.createModal("Season", "Saison " .. tostring(Season.Current.number or 1), HEIGHT, WIDTH)
 	defaultContent.Visible = false
 	-- un peu décalée vers la droite et le bas : le menu de gauche et l'encart des crédits restent visibles
 	modal.Position = UDim2.new(0.5, 40, 0.5, 22)
@@ -515,7 +515,7 @@ function SeasonPanel.init()
 	})
 	Widgets.label({
 		Name = "Story",
-		Text = "Gagne des ⭐ " .. Season.Current.starName .. " en jouant et avec les défis pour ouvrir les cadeaux",
+		Text = "Joue et fais les défis pour gagner des " .. Season.Current.starName,
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.fromOffset(440, 20),
 		Position = UDim2.fromOffset(236, 44),
@@ -721,7 +721,7 @@ function SeasonPanel.init()
 	local grand = zone(passPage, UDim2.fromOffset(230, 318), UDim2.new(1, -230, 0, 0), Color3.fromRGB(255, 242, 246), Color3.fromRGB(242, 183, 198))
 	grand.Name = "GrandPrize"
 	Widgets.title({
-		Text = "PALIER " .. Season.Current.tiers,
+		Text = "Palier " .. Season.Current.tiers,
 		TextColor3 = Color3.fromRGB(255, 212, 121),
 		Size = UDim2.new(1, -20, 0, 32),
 		Position = UDim2.fromOffset(10, 14),
@@ -730,7 +730,7 @@ function SeasonPanel.init()
 		Parent = grand,
 	})
 	Widgets.label({
-		Text = "Les grands cadeaux de la saison",
+		Text = "Les grands prix",
 		Font = Theme.FontBold,
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, -20, 0, 18),
@@ -858,8 +858,8 @@ function SeasonPanel.init()
 			table.insert((questRows :: any)[period], row)
 		end
 	end
-	questSection("☀ Défis du jour (nouveaux à minuit)", "daily", Season.QuestsPerDay)
-	questSection("🏆 Défis de la semaine (nouveaux le lundi)", "weekly", Season.QuestsPerWeek)
+	questSection("Défis du jour", "daily", Season.QuestsPerDay)
+	questSection("Défis de la semaine", "weekly", Season.QuestsPerWeek)
 
 	-- Page « Calendrier » (12 jours de Noël)
 	local calendarPage = page("Calendar")
@@ -875,7 +875,7 @@ function SeasonPanel.init()
 		Parent = calendarPage,
 	})
 	Widgets.label({
-		Text = "Du 24 décembre au 4 janvier : un cadeau par jour, à ouvrir le jour même.",
+		Text = "Du 24 décembre au 4 janvier, un cadeau par jour. À ouvrir le jour même.",
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, 0, 0, 20),
 		Position = UDim2.fromOffset(0, 28),
@@ -931,7 +931,7 @@ function SeasonPanel.init()
 		})
 		table.insert(calendarCards, card)
 	end
-	calendarButton = Widgets.button("🎁 Ouvrir le cadeau du jour", Theme.Pink, {
+	calendarButton = Widgets.button("Ouvrir le cadeau", Theme.Pink, {
 		Name = "OpenCalendar",
 		Size = UDim2.new(0.6, 0, 0, 46),
 		Position = UDim2.new(0.2, 0, 0, 266),
@@ -958,7 +958,7 @@ function SeasonPanel.init()
 	}, { Widgets.list(8), new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4) }) })
 	wardrobeEmpty = Widgets.label({
 		Name = "Empty",
-		Text = "Tu n'as pas encore d'objet de saison : ils arrivent avec les paliers.",
+		Text = "Rien pour l'instant. Les objets arrivent avec les paliers.",
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, 0, 0, 30),
 		MaxTextSize = 17,
@@ -995,7 +995,7 @@ function SeasonPanel.init()
 		})
 		if cosmetic.kind == "theme" then
 			Widgets.label({
-				Text = "Boutique 🛒 > Thèmes",
+				Text = "Boutique > Thèmes",
 				TextColor3 = Theme.TextDim,
 				Size = UDim2.fromOffset(132, 30),
 				Position = UDim2.new(1, -142, 0, 17),
@@ -1020,7 +1020,7 @@ function SeasonPanel.init()
 	end
 	if Season.Cosmetics.santaArmor then
 		Widgets.label({
-			Text = "Les skins d'armure et de jet pack s'affichent quand ta base a débloqué l'armure ou le jet pack par la recherche.",
+			Text = "Les skins d'armure et de jet pack se voient une fois l'objet recherché.",
 			TextColor3 = Theme.TextDim,
 			TextScaled = false,
 			TextSize = 14,
@@ -1139,7 +1139,7 @@ function SeasonPanel.init()
 	}, { Widgets.list(6), Widgets.padding(10), Widgets.corner(18), Widgets.stroke(Theme.Stroke, 2.5, 0) })
 	Widgets.label({
 		Name = "Empty",
-		Text = "Personne à qui offrir le passe sur ce serveur pour l'instant.",
+		Text = "Personne à qui l'offrir sur ce serveur.",
 		TextColor3 = Theme.TextDim,
 		TextScaled = false,
 		TextSize = 14,

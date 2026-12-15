@@ -111,7 +111,7 @@ local function refresh()
 	local daily = dailyData()
 	local canClaim, index, streak = Rewards.dailyStatus(daily, time)
 	local shownStreak = if canClaim then math.max(0, streak - 1) else streak
-	dailyTitle.Text = "📅 Connexion quotidienne · série de " .. shownStreak .. " jour" .. (if shownStreak > 1 then "s" else "")
+	dailyTitle.Text = "Connexion · " .. shownStreak .. " jour" .. (if shownStreak > 1 then "s" else "")
 	for day, card in dayCards do
 		local done = day < index or (day == index and not canClaim)
 		local today = day == index
@@ -126,20 +126,20 @@ local function refresh()
 		check.Visible = done
 	end
 	if canClaim then
-		dailyButton.Text = "🎁 Récupérer le jour " .. index
+		dailyButton.Text = "Récupérer le jour " .. index
 		Widgets.setEnabled(dailyButton, hasBase)
 		if not hasBase then
-			dailyButton.Text = "Revendique une base pour récupérer"
+			dailyButton.Text = "Base requise"
 		end
 	else
-		dailyButton.Text = "Prochaine récompense dans " .. clockText(Rewards.dailyWait(daily, time))
+		dailyButton.Text = "Prochaine dans " .. clockText(Rewards.dailyWait(daily, time))
 		Widgets.setEnabled(dailyButton, false)
 	end
 	-- temps de jeu
 	local playtime = playtimeData()
 	local todaySeconds = if playtime.day == Rewards.dayIndex(time) then playtime.seconds else 0
 	local claimed = if playtime.day == Rewards.dayIndex(time) then playtime.claimed else 0
-	playtimeTitle.Text = "⏱️ Cadeaux de temps de jeu · aujourd'hui " .. math.floor(todaySeconds / 60) .. " min"
+	playtimeTitle.Text = "Temps de jeu · " .. math.floor(todaySeconds / 60) .. " min aujourd'hui"
 	for giftIndex, row in giftRows do
 		local entry = Rewards.Playtime[giftIndex]
 		local button = row:FindFirstChild("Claim") :: TextButton
@@ -158,15 +158,15 @@ local function refresh()
 	-- parrainage
 	local count = number("ReferralCount", 0)
 	local milestone = Rewards.nextMilestone(count)
-	referralText.Text = "Amis venus grâce à toi : " .. count
-		.. (if milestone then "  ·  prochain palier à " .. milestone.friends .. " amis : " .. Rewards.describe(milestone.reward, packName) else "  ·  tous les paliers atteints !")
+	referralText.Text = "Amis invités : " .. count
+		.. (if milestone then "  ·  à " .. milestone.friends .. " : " .. Rewards.describe(milestone.reward, packName) else "")
 	local friends = State.number("Friends")
 	local bonus = math.floor((Rewards.friendMultiplier(friends) - 1) * 100 + 0.5)
-	friendsText.Text = "🤝 Jouer entre amis : +" .. math.floor(Rewards.FriendBonus.perFriend * 100) .. " % de revenus par ami présent sur le serveur (max +"
-		.. math.floor(Rewards.FriendBonus.perFriend * Rewards.FriendBonus.max * 100) .. " %). Actuellement : +" .. bonus .. " %."
+	friendsText.Text = "Amis sur le serveur : +" .. bonus .. " % (max +"
+		.. math.floor(Rewards.FriendBonus.perFriend * Rewards.FriendBonus.max * 100) .. " %)"
 	local pending = number("PendingRewards", 0)
 	pendingText.Visible = pending > 0
-	pendingText.Text = "🎁 " .. pending .. " récompense" .. (if pending > 1 then "s" else "") .. " de parrainage en attente : revendique une base pour les recevoir !"
+	pendingText.Text = pending .. " cadeau" .. (if pending > 1 then "x" else "") .. " en attente d'une base"
 end
 RewardsPanel.refresh = refresh
 
@@ -190,14 +190,14 @@ local function inviteFriend()
 	if ok and canInvite then
 		pcall(function()
 			local options = Instance.new("ExperienceInviteOptions")
-			options.PromptMessage = "Viens construire une base spatiale avec moi !"
+			options.PromptMessage = "Viens jouer avec moi"
 			SocialService:PromptGameInvite(player, options)
 		end)
 	end
 end
 
 function RewardsPanel.init()
-	local _, content = Hud.createModal("Rewards", "🎁 Récompenses", 580)
+	local _, content = Hud.createModal("Rewards", "Récompenses", 580)
 	local order = 0
 	local function nextOrder(): number
 		order += 1
@@ -234,8 +234,8 @@ function RewardsPanel.init()
 	pendingText.Visible = false
 
 	-- Calendrier de connexion
-	dailyTitle = sectionLabel("📅 Connexion quotidienne")
-	note("Reviens chaque jour : la série monte jusqu'au jour 7. Si tu rates un jour, elle repart au jour 1.")
+	dailyTitle = sectionLabel("Connexion")
+	note("Un jour raté, la série repart à 1.")
 	local calendar = new("Frame", {
 		Name = "Calendar",
 		Size = UDim2.new(1, 0, 0, 92),
@@ -283,7 +283,7 @@ function RewardsPanel.init()
 		})
 		table.insert(dayCards, card)
 	end
-	dailyButton = Widgets.button("🎁 Récupérer", Theme.Success, {
+	dailyButton = Widgets.button("Récupérer", Theme.Success, {
 		Name = "ClaimDaily",
 		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = nextOrder(),
@@ -294,8 +294,8 @@ function RewardsPanel.init()
 	end)
 
 	-- Temps de jeu
-	playtimeTitle = sectionLabel("⏱️ Cadeaux de temps de jeu")
-	note("Plus tu joues dans la journée, plus tu débloques de cadeaux (le compteur repart à zéro chaque jour à minuit, heure universelle).")
+	playtimeTitle = sectionLabel("Temps de jeu")
+	note("Remis à zéro chaque jour à minuit (UTC).")
 	for giftIndex, entry in Rewards.Playtime do
 		local row = new("Frame", {
 			Name = "Gift" .. giftIndex,
@@ -305,7 +305,7 @@ function RewardsPanel.init()
 			Parent = content,
 		}, { Widgets.corner(8) })
 		Widgets.label({
-			Text = "🎁 " .. entry.at .. " min  —  " .. Rewards.describe(entry.reward, packName),
+			Text = entry.at .. " min  ·  " .. Rewards.describe(entry.reward, packName),
 			Size = UDim2.new(1, -150, 1, -8),
 			Position = UDim2.fromOffset(10, 4),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -325,11 +325,10 @@ function RewardsPanel.init()
 	end
 
 	-- Parrainage
-	sectionLabel("👥 Inviter des amis")
-	note("Pour chaque ami qui rejoint le jeu grâce à ton invitation : " .. Rewards.describe(Rewards.Referral.perFriend, packName)
-		.. ". Ton ami reçoit aussi un cadeau de bienvenue : " .. Rewards.describe(Rewards.Referral.welcome, packName) .. ".")
+	sectionLabel("Inviter des amis")
+	note("Par ami qui vient : " .. Rewards.describe(Rewards.Referral.perFriend, packName) .. ". Lui aussi reçoit un cadeau.")
 	referralText = note("", Theme.Text)
-	local inviteButton = Widgets.button("👥 Inviter un ami", Theme.Accent, {
+	local inviteButton = Widgets.button("Inviter un ami", Theme.Accent, {
 		Name = "Invite",
 		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = nextOrder(),

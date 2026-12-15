@@ -109,16 +109,16 @@ local function returnLoot(player: Player, reason: string)
 		for _, member in plot.members do
 			notify(
 				member,
-				"🛡️ Butin récupéré : "
+				"Butin récupéré : "
 					.. Format.credits(carrier.amount)
 					.. (if carrier.research > 0 then " et " .. carrier.research .. " PR de recherche" else "")
-					.. " sont revenus dans ta base.",
+					.. " revient à ta base.",
 				"success"
 			)
 		end
 	end
 	if player.Parent == Players then
-		notify(player, "Tu as perdu ton butin (" .. reason .. ").", "error")
+		notify(player, "Butin perdu (" .. reason .. ").", "error")
 	end
 end
 
@@ -139,7 +139,7 @@ local function deposit(player: Player, plot: any, carrier: Carrier)
 	DataService.bumpStat(player, "raids")
 	BaseService.effect(plot, "raidSuccess", carrier.amount)
 	for _, member in plot.members do
-		notify(member, "💰 Pillage réussi : +" .. Format.credits(carrier.amount) .. scienceText .. " pour ton équipe !", "success")
+		notify(member, "Pillage réussi : +" .. Format.credits(carrier.amount) .. scienceText .. ".", "success")
 	end
 end
 
@@ -155,7 +155,7 @@ function RaidService.raidCheck(player: Player, plot: any): (number, string?, num
 	end
 	local thiefPlot = CombatService.teamOf(player)
 	if not thiefPlot then
-		return 0, "Revendique une base pour pouvoir piller.", 0
+		return 0, "Il te faut une base pour piller.", 0
 	end
 	if thiefPlot == plot then
 		return 0, nil, 0
@@ -165,13 +165,13 @@ function RaidService.raidCheck(player: Player, plot: any): (number, string?, num
 		return 0, nil, 0
 	end
 	if carriers[player] then
-		return 0, "Ramène d'abord ton butin dans ta base !", 0
+		return 0, "Ramène d'abord ton butin.", 0
 	end
 	if (plot.vaultLockedUntil or 0) > os.time() then
-		return 0, "Ce coffre vient d'être pillé : il est verrouillé.", 0
+		return 0, "Coffre verrouillé, il vient d'être pillé.", 0
 	end
 	if Economy.ownedCount(base.owned) < Config.Vault.protectedUntilOwned then
-		return 0, "Cette base est trop jeune : son coffre est protégé.", 0
+		return 0, "Base débutante, coffre protégé.", 0
 	end
 	local root = CombatService.rootOf(player)
 	local vaultPosition = plot.slot.vault.model:GetPivot().Position
@@ -182,7 +182,7 @@ function RaidService.raidCheck(player: Player, plot: any): (number, string?, num
 	-- la science ne se vole que si l'équipe du pilleur a une recherche en cours
 	local research = if ResearchService.currentTech(thiefPlot) then Research.stealAmount(base.research) else 0
 	if amount <= 0 and research <= 0 then
-		return 0, "Ce coffre est presque vide.", 0
+		return 0, "Coffre presque vide.", 0
 	end
 	return amount, nil, research
 end
@@ -222,12 +222,12 @@ local function onRaid(player: Player, plot: any)
 	local loot = Format.credits(amount) .. (if stolenResearch > 0 then " + " .. stolenResearch .. " PR de recherche" else "")
 	local hint = ""
 	if stolenResearch <= 0 and thiefPlot and not ResearchService.currentTech(thiefPlot) then
-		hint = " (Lance une recherche pour voler aussi de la science !)"
+		hint = " Lance une recherche pour voler aussi de la science."
 	end
-	notify(player, "💰 Butin : " .. loot .. " ! Ramène-le dans ta base sans te faire éliminer." .. hint, "success")
+	notify(player, "Butin : " .. loot .. ". Ramène-le chez toi sans mourir." .. hint, "success")
 	BaseService.effect(plot, "raided", amount)
 	for _, member in plot.members do
-		notify(member, "🚨 " .. player.DisplayName .. " a pillé " .. loot .. " ! Élimine-le pour les récupérer.", "error")
+		notify(member, player.DisplayName .. " a pillé " .. loot .. ". Élimine-le pour le récupérer.", "error")
 	end
 end
 
@@ -243,7 +243,7 @@ local function onRaidStart(player: Player, plot: any)
 	lastAlert[plot] = now
 	BaseService.effect(plot, "raidAlert")
 	for _, member in plot.members do
-		notify(member, "🚨 " .. player.DisplayName .. " est en train de piller ton coffre !", "error")
+		notify(member, player.DisplayName .. " pille ton coffre.", "error")
 	end
 end
 
@@ -253,7 +253,7 @@ local function updateLabels()
 		local label = plot.slot.vault.label
 		local base = plot.base
 		if not base or plot.status ~= "active" then
-			label.Text = "COFFRE-FORT"
+			label.Text = "Coffre"
 			label.TextColor3 = Color3.fromRGB(180, 185, 200)
 			continue
 		end
@@ -261,11 +261,11 @@ local function updateLabels()
 		local amount = math.floor(base.vault)
 		local line2: string
 		if (plot.vaultLockedUntil or 0) > now then
-			line2 = "🔒 verrouillé " .. (plot.vaultLockedUntil - now) .. " s"
+			line2 = "verrouillé " .. (plot.vaultLockedUntil - now) .. " s"
 		elseif Economy.ownedCount(base.owned) < Config.Vault.protectedUntilOwned then
-			line2 = "🛡️ protégé (base débutante)"
+			line2 = "protégé"
 		elseif amount >= capacity then
-			line2 = "PLEIN — à vider !"
+			line2 = "plein"
 		else
 			line2 = "max " .. Format.number(capacity)
 		end

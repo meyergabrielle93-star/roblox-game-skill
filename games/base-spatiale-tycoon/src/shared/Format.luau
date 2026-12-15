@@ -50,7 +50,7 @@ end
 
 function Format.cost(value: number): string
 	if value <= 0 then
-		return "GRATUIT"
+		return "Gratuit"
 	end
 	return Format.credits(value)
 end

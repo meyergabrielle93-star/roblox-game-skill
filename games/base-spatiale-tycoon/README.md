@@ -25,7 +25,7 @@ sur un sol lunaire en gravité réduite.
 | **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 15 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
 | **Fin de partie** | La **Fusée interstellaire** débloque le **saut hyperespace** (renaissance) : on repart de zéro avec **+50 % de revenus permanents** (les prix augmentent de 25 % à chaque saut). |
 | **Duo** | Invitation via le menu *Équipe*. Base et **argent partagés**, **+20 % de revenus**. Chaque binôme a sa propre base duo sauvegardée. |
-| **Téléportation** | Deux boutons en haut au milieu de l'écran : **🏠 Ma base** et **🧪 Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
+| **Téléportation** | Deux boutons en haut au milieu de l'écran : **Ma base** et **Boutique**. Recharge de 15 s ; impossible avec un butin sur soi (il faut le ramener à pied) ou dans les 5 s qui suivent un coup reçu. |
 | **Bonus** | Des **météorites** tombent sur la base : on les récolte en maintenant `E` (ou en touchant le bouton sur mobile). À deux, on en ramasse plus. |
 | **Durée** | ~1 h 40 pour finir une première base en solo (tour et décorations comprises), sans game pass ni drapeau ; plus rapide en duo. Toutes les avancées : ~4 h 30 (elles sont **conservées** après un saut hyperespace). |
 
@@ -121,7 +121,7 @@ Les défenses ci-dessous apparaissent comme boutons d'achat une fois l'avancée 
 
 Les bases sont entourées de **murs d'énergie** : on n'y entre que par le portail (les tirs, eux, traversent les murs).
 
-**Vengeance ⚡ (25 R$)** : quand un joueur t'élimine, un bouton « Se venger de … » apparaît en haut de l'écran
+**Vengeance ⚡ (25 R$)** : quand un joueur t'élimine, un bouton « Vengeance : … » apparaît en haut de l'écran
 pendant 2 minutes. Payé, un éclair foudroie ce joueur (même dans une zone sûre) ; son butin est rendu comme
 pour toute mort. Une seule vengeance par mort, elle ne compte pas comme une élimination et ne permet pas de
 contre-vengeance. Si la cible est morte ou sous son bouclier, la foudre l'attend 90 s ; si elle part ou ne
@@ -148,7 +148,7 @@ revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages
 l'événement (ex. « ⚔️ Gladiateurs de l'Arène ») au-dessus de la tête et dans le chat, **jusqu'au prochain
 événement**. Le titre suit les joueurs, même s'ils changent de base. Chaque participant reçoit 3 min de revenus.
 Il faut au moins **2 équipes** connectées (1 dans Studio, pour tester). Pour tester sans attendre :
-connecté avec ton compte créateur, menu ⚔️ *Combat* → **Lancer un événement maintenant**.
+connecté avec ton compte créateur, menu ⚔️ *Combat* → **Lancer un événement (créateur)**.
 Réglages : `src/shared/Events.luau`.
 
 ### Passe de saison — Saison 1 « Noël Galactique »
@@ -199,7 +199,7 @@ carte, le traîneau du Père Noël suivi de près, puis les deux grands prix de 
 - À la 5e construction : **diplôme**. La station est démontée et le joueur atterrit à la station
   d'apparition. Sa **prime de diplôme** (de quoi reconstruire ses 5 constructions + le scientifique du paquet)
   l'attend dans la première base qu'il revendique.
-- **Passer le tutoriel** est possible à tout moment (bouton en haut à gauche, à confirmer), sans prime.
+- **Passer** le tutoriel est possible à tout moment (bouton en haut à gauche, à confirmer), sans prime.
   Les menus, la téléportation et les événements de l'Arène sont désactivés pendant le tutoriel.
 - **Refaire le tutoriel** : menu ⚙️ *Réglages* (sans nouvelle prime).
 
@@ -211,6 +211,10 @@ Style doux validé ensemble : panneaux **crème** aux contours **lilas**, neige 
 boutons pastel avec un petit rebord, titres en police épaisse. Les récompenses du passe sont montrées avec
 un **aperçu 3D** de l'objet, et celles qui ne sont pas encore atteintes en **silhouette** à deviner.
 Couleurs et polices : `src/client/UI/Theme.luau`.
+
+**Textes** : courts et simples, au tutoiement, sans majuscules d'insistance ni avalanche de « ! ».
+Les noms de lieux sur la carte (station, boutique, drapeau, bases libres) sont petits et
+disparaissent pendant la cinématique de saison.
 
 ### Récompenses de fidélité
 
@@ -301,8 +305,8 @@ Sont joints automatiquement : pseudo, numéro de base, appareil (ordinateur, mob
 Limites anti-spam : un message par minute et 5 par partie et par joueur. Les 300 derniers sont gardés.
 
 **Dans le jeu** : connecte-toi avec le compte qui a créé le jeu (ou le propriétaire du groupe), ouvre
-**📝 Signaler** : la section **📬 Rapports reçus** liste les 40 derniers messages. Le bouton
-**✓ Traité** supprime un message. Les textes affichés en jeu sont filtrés par Roblox (certains mots
+**📝 Signaler** : la section **Rapports reçus** liste les 40 derniers messages. Le bouton
+**Traité** supprime un message. Les textes affichés en jeu sont filtrés par Roblox (certains mots
 peuvent apparaître en ###). Pour donner l'accès à d'autres comptes : `Config.AdminUserIds`
 dans `src/shared/Config.luau` (identifiants numériques). Dans Studio, tout le monde voit la section,
 et chaque rapport envoyé s'affiche aussi dans la fenêtre *Sortie*.

@@ -114,8 +114,8 @@ function ThemeService.choose(player: Player, themeId: unknown)
 	if not allowed then
 		local theme = Themes.ById[themeId]
 		notify(player, if theme.cosmetic
-			then "Ce thème est une récompense du passe de saison 🎄."
-			else "Tu n'as pas encore ce thème : il est dans la Boutique 🛒.", "error")
+			then "Ce thème se gagne avec le passe de saison."
+			else "Ce thème s'achète dans la boutique.", "error")
 		return
 	end
 	if plot.base.theme == themeId then
@@ -125,7 +125,7 @@ function ThemeService.choose(player: Player, themeId: unknown)
 	ThemeService.apply(plot)
 	local theme = Themes.ById[themeId]
 	for _, member in plot.members do
-		notify(member, "🎨 " .. player.DisplayName .. " a appliqué le " .. string.lower(theme.name) .. " à la base !", "success")
+		notify(member, player.DisplayName .. " a mis le " .. string.lower(theme.name) .. ".", "success")
 	end
 end
 

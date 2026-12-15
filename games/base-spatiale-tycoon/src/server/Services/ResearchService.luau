@@ -80,11 +80,11 @@ local function publishProgress(plot: any)
 		local progress = state.progress[tech.id] or 0
 		screen.Text = "🔬 " .. tech.name .. "\n" .. math.floor(progress / tech.cost * 100) .. " %"
 	elseif #state.scientists == 0 then
-		screen.Text = "CENTRE DE RECHERCHE\nRecrute des scientifiques\nà la Boutique !"
+		screen.Text = "Labo vide\nRecrute à la boutique"
 	elseif Research.nextAvailable(state.done) == nil then
-		screen.Text = "🔬 Toutes les avancées\nsont terminées !"
+		screen.Text = "Tout est trouvé"
 	else
-		screen.Text = "CENTRE DE RECHERCHE\nChoisis une recherche (R)"
+		screen.Text = "Choisis une recherche (R)"
 	end
 end
 
@@ -177,7 +177,7 @@ local function onCompleted(plot: any, techId: string)
 	WeaponService.syncPlot(plot)
 	BaseService.effect(plot, "research", techId)
 	for _, member in plot.members do
-		notify(member, "🔬 Avancée terminée : " .. tech.name .. " ! Débloque : " .. unlockText(techId), "success")
+		notify(member, "Recherche finie : " .. tech.name .. ". " .. unlockText(techId), "success")
 	end
 	ResearchService.publish(plot)
 end
@@ -261,7 +261,7 @@ function ResearchService.roll(player: Player, packId: unknown)
 	end
 	local root = CombatService.rootOf(player)
 	if not ResearchService.isAtShop(root and root.Position) then
-		notify(player, "Les paquets s'achètent à la Boutique de scientifiques, entre la station et l'Arène.", "error")
+		notify(player, "Les paquets se vendent à la boutique, près de la station.", "error")
 		return
 	end
 	local base = plot.base
@@ -302,13 +302,12 @@ function ResearchService.recruit(plot: any, player: Player, kind: Research.Scien
 
 	local rarity = Research.RarityById[kind.rarity]
 	BaseService.effect(plot, "scientist", kind.id, player.DisplayName, isNew, player.UserId)
-	local speedText = Research.speedText(kind.speed) .. " PR/s"
 	for _, member in plot.members do
 		if kept then
 			local rare = Research.RarityRank[kind.rarity] >= 3
-			notify(member, player.DisplayName .. " a recruté " .. kind.name .. " (" .. rarity.name .. ", " .. speedText .. ") !", if rare then "success" else "info")
+			notify(member, player.DisplayName .. " recrute " .. kind.name .. " (" .. rarity.name .. ").", if rare then "success" else "info")
 		else
-			notify(member, kind.name .. " (" .. speedText .. ") n'a pas de place : le labo est plein de scientifiques plus rapides. Remboursé " .. Format.credits(refund) .. ".", "info")
+			notify(member, "Labo plein, " .. kind.name .. " repart. Remboursé " .. Format.credits(refund) .. ".", "info")
 		end
 	end
 	ResearchService.publish(plot)
@@ -348,7 +347,7 @@ function ResearchService.choose(player: Player, techId: unknown)
 	state.current = techId
 	for _, member in plot.members do
 		if member ~= player then
-			notify(member, player.DisplayName .. " a lancé la recherche : " .. Research.TechById[techId].name, "info")
+			notify(member, player.DisplayName .. " lance : " .. Research.TechById[techId].name, "info")
 		end
 	end
 	publishProgress(plot)

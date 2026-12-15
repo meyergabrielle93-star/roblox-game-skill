@@ -281,9 +281,9 @@ function SeasonService.addStars(player: Player, amount: number, silent: boolean?
 	local reached = Season.addStars(data, amount)
 	for _, tier in reached do
 		local free = Season.rewardAt("free", tier)
-		local text = "🎄 Palier " .. tier .. " atteint !"
+		local text = "Palier " .. tier .. "."
 		if free then
-			text ..= " Récompense : " .. SeasonService.describe(free) .. " (menu 🎄 Saison)."
+			text ..= " " .. SeasonService.describe(free) .. " à récupérer."
 		end
 		notify(player, text, "success")
 	end
@@ -307,7 +307,7 @@ function SeasonService.progress(player: Player, stat: string, amount: number?)
 	local stars = 0
 	for _, quest in completed do
 		stars += quest.stars
-		notify(player, "✅ Défi réussi : « " .. Season.questText(quest) .. " » · +" .. quest.stars .. " ⭐", "success")
+		notify(player, "Défi réussi : " .. Season.questText(quest) .. " (+" .. quest.stars .. " ⭐)", "success")
 	end
 	if stars > 0 then
 		SeasonService.addStars(player, stars)
@@ -342,7 +342,7 @@ function SeasonService.grant(player: Player, reward: Season.Reward, reason: stri
 		BaseService.refreshStats(plot)
 	end
 	if #parts > 0 then
-		notify(player, "🎄 " .. reason .. " : " .. table.concat(parts, ", ") .. " !", "success")
+		notify(player, reason .. " : " .. table.concat(parts, ", ") .. ".", "success")
 	end
 	if reward.pack and plot then
 		ResearchService.grantPack(plot, player, reward.pack) -- annonce le scientifique lui-même
@@ -367,12 +367,12 @@ function SeasonService.claimAll(player: Player)
 		return
 	end
 	if not Season.canClaim(SeasonService.now()) then
-		notify(player, "La saison est terminée : ses récompenses ne sont plus disponibles.", "error")
+		notify(player, "La saison est terminée.", "error")
 		return
 	end
 	local list = Season.claimable(data)
 	if #list == 0 then
-		notify(player, "Rien à récupérer pour l'instant : gagne des ⭐ avec les défis !", "info")
+		notify(player, "Rien à récupérer pour l'instant.", "info")
 		return
 	end
 	local blocked = false
@@ -388,7 +388,7 @@ function SeasonService.claimAll(player: Player)
 		end
 	end
 	if blocked then
-		notify(player, "Certaines récompenses vont à ta base : revendique-en une pour les récupérer.", "info")
+		notify(player, "Certaines récompenses vont à ta base. Prends-en une.", "info")
 	end
 	SeasonService.publish(player)
 end
@@ -401,16 +401,16 @@ function SeasonService.claimCalendar(player: Player)
 	end
 	local day = Season.calendarDay(SeasonService.now())
 	if not day then
-		notify(player, "Le calendrier des 12 jours de Noël va du 24 décembre au 4 janvier.", "info")
+		notify(player, "Le calendrier va du 24 décembre au 4 janvier.", "info")
 		return
 	end
 	if data.calendar[tostring(day)] then
-		notify(player, "Tu as déjà ouvert le cadeau d'aujourd'hui : reviens demain !", "info")
+		notify(player, "Déjà ouvert aujourd'hui. À demain.", "info")
 		return
 	end
 	local reward = Season.Calendar.rewards[day]
 	if not SeasonService.grant(player, reward, "Jour " .. day .. " des 12 jours de Noël") then
-		notify(player, "Revendique d'abord une base pour ouvrir le cadeau du jour.", "error")
+		notify(player, "Prends d'abord une base.", "error")
 		return
 	end
 	data.calendar[tostring(day)] = true
@@ -431,15 +431,15 @@ function SeasonService.givePremium(player: Player, from: string?)
 	end
 	if data.premium then
 		SeasonService.addStars(player, tierSkipStars())
-		notify(player, "🎁 " .. (if from then from .. " t'a offert" else "Tu as reçu") .. " un passe de saison, mais tu l'avais déjà : +" .. Season.Current.tierSkip .. " paliers à la place !", "success")
+		notify(player, (if from then from .. " t'a offert" else "Tu as reçu") .. " un passe en double : +" .. Season.Current.tierSkip .. " paliers à la place.", "success")
 		return true
 	end
 	data.premium = true
 	SeasonService.publish(player)
 	effect(player, "seasonPremium", from or "")
 	notify(player, if from
-		then "🎁 " .. from .. " t'a offert le passe de saison premium ! Récupère tes récompenses dans le menu 🎄 Saison."
-		else "⭐ Passe de saison premium activé ! Récupère tes récompenses dans le menu 🎄 Saison.", "success")
+		then from .. " t'a offert le passe premium."
+		else "Passe premium activé.", "success")
 	return true
 end
 
@@ -452,12 +452,12 @@ function SeasonService.setGiftTarget(player: Player, userId: unknown): boolean
 	local target = Players:GetPlayerByUserId(userId)
 	local data = target and seasonOf(target)
 	if not target or not data then
-		notify(player, "Ce joueur n'est plus sur le serveur.", "error")
+		notify(player, "Ce joueur est parti.", "error")
 		player:SetAttribute("SeasonGiftTarget", 0)
 		return false
 	end
 	if data.premium then
-		notify(player, target.DisplayName .. " a déjà le passe de saison premium.", "info")
+		notify(player, target.DisplayName .. " a déjà le passe premium.", "info")
 		player:SetAttribute("SeasonGiftTarget", 0)
 		return false
 	end
@@ -480,7 +480,7 @@ function SeasonService.grantProduct(product: Monetization.Product, player: Playe
 		local target = userId and Players:GetPlayerByUserId(userId)
 		if target and seasonOf(target) then
 			SeasonService.givePremium(target, player.DisplayName)
-			notify(player, "🎁 Tu as offert le passe de saison à " .. target.DisplayName .. ". Joyeux Noël !", "success")
+			notify(player, "Passe offert à " .. target.DisplayName .. ".", "success")
 			return true
 		elseif userId then
 			-- l'ami a quitté le serveur : il le recevra à sa prochaine connexion
@@ -489,7 +489,7 @@ function SeasonService.grantProduct(product: Monetization.Product, player: Playe
 				warn("[SeasonService] Cadeau non enregistré : " .. tostring(err))
 				return false
 			end
-			notify(player, "🎁 Ton ami a quitté le serveur : il recevra le passe de saison à sa prochaine connexion.", "success")
+			notify(player, "Ton ami est parti. Il aura le passe à sa prochaine connexion.", "success")
 			return true
 		end
 		-- aucun ami choisi : le passe est pour l'acheteur lui-même
@@ -503,11 +503,11 @@ function SeasonService.grantProduct(product: Monetization.Product, player: Playe
 			local amount = Monetization.creditPackAmount(product, plot.incomePerSec or 0)
 			plot.base.credits += amount
 			BaseService.refreshStats(plot)
-			notify(player, "Ton passe est déjà terminé : +" .. Format.credits(amount) .. " pour ta base à la place.", "success")
+			notify(player, "Passe déjà fini : +" .. Format.credits(amount) .. " à la place.", "success")
 			return true
 		end
 		SeasonService.addStars(player, tierSkipStars())
-		notify(player, "⏩ +" .. Season.Current.tierSkip .. " paliers de saison !", "success")
+		notify(player, "+" .. Season.Current.tierSkip .. " paliers.", "success")
 		return true
 	end
 	return false

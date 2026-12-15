@@ -107,7 +107,7 @@ local function renderTeam()
 	if not State.plot then
 		paragraph(
 			teamContent,
-			"Tu n'as pas encore de base. Marche sur le cercle vert à l'entrée d'une base libre, ou attends l'invitation d'un ami.",
+			"Pas encore de base. Marche sur le cercle vert d'une base libre, ou attends qu'un ami t'invite.",
 			nextOrder(),
 			Theme.Text
 		)
@@ -143,8 +143,7 @@ local function renderTeam()
 		if State.memberCount() < Config.TeamSize then
 			paragraph(
 				teamContent,
-				"Invite un ami pour jouer en duo : l'argent est partagé et vous gagnez +20 % de revenus. "
-					.. "Votre base duo est sauvegardée à part (vos bases solo sont conservées).",
+				"En duo, l'argent est partagé et les revenus montent de 20 %. Vos bases solo restent sauvegardées.",
 				nextOrder()
 			)
 		end
@@ -196,7 +195,7 @@ local function renderTeam()
 		end)
 	end
 	if others == 0 then
-		paragraph(teamContent, "Personne d'autre sur le serveur pour l'instant.", nextOrder())
+		paragraph(teamContent, "Personne d'autre sur le serveur.", nextOrder())
 	end
 end
 
@@ -264,7 +263,7 @@ local function renderShop()
 	local starter = Monetization.productByKey("StarterPack")
 	if starter and starter.id ~= 0 and player:GetAttribute("StarterPackBought") ~= true then
 		anything = true
-		section(shopContent, "⭐ Offre de bienvenue", nextOrder())
+		section(shopContent, "Offre de bienvenue", nextOrder())
 		local pack = Research.PackById[Monetization.Starter.pack]
 		local odds = {}
 		for _, entry in Research.oddsAtLeast(pack, Monetization.Starter.minRarity) do
@@ -303,7 +302,7 @@ local function renderShop()
 		seasonThemes = seasonThemes or (theme.cosmetic ~= nil and State.hasCosmetic(theme.cosmetic))
 	end
 	if themesOnSale or seasonThemes then
-		section(shopContent, "🎨 Thèmes de base", nextOrder())
+		section(shopContent, "Thèmes de base", nextOrder())
 	end
 	local activeTheme = State.get("Theme") or Themes.Default
 	for _, theme in Themes.List do
@@ -336,7 +335,7 @@ local function renderShop()
 		end
 	end
 
-	section(shopContent, "Game passes (permanents)", nextOrder())
+	section(shopContent, "Game passes", nextOrder())
 	for _, pass in Monetization.Passes do
 		if pass.id == 0 or themePasses[pass.key] then
 			continue
@@ -379,7 +378,7 @@ local function renderShop()
 	if not anything then
 		paragraph(
 			shopContent,
-			"La boutique arrive bientôt !\n\n(Créateur : renseigne les identifiants de tes game passes et produits dans ReplicatedStorage > Shared > Monetization.)",
+			"Boutique bientôt ouverte.\n\n(Créateur : ajoute les identifiants dans ReplicatedStorage > Shared > Monetization.)",
 			nextOrder(),
 			Theme.Text
 		)
@@ -393,7 +392,7 @@ local rebirthContent: ScrollingFrame
 local function renderRebirth()
 	clear(rebirthContent)
 	if not State.plot then
-		paragraph(rebirthContent, "Revendique une base pour commencer ton aventure.", 1, Theme.Text)
+		paragraph(rebirthContent, "Prends d'abord une base.", 1, Theme.Text)
 		return
 	end
 	local rebirths = State.number("Rebirths")
@@ -401,22 +400,22 @@ local function renderRebirth()
 	local owned = State.number("OwnedCount")
 	paragraph(
 		rebirthContent,
-		"Construis la Fusée interstellaire puis lance-la pour faire un SAUT HYPERESPACE.\n\n"
-			.. "✅ Tu gagnes : revenus permanents "
+		"Construis la fusée sur le toit et lance-la pour sauter en hyperespace.\n\n"
+			.. "Tu gagnes : revenus "
 			.. Format.multiplier(nextMult)
 			.. " (au lieu de "
 			.. Format.multiplier(1 + Config.RebirthBonus * rebirths)
 			.. ").\n"
-			.. "❌ Tu perds : tes crédits et tes constructions. Les prix augmentent de "
+			.. "Tu perds : crédits et constructions. Prix +"
 			.. math.floor((Config.RebirthCostScale - 1) * 100 + 0.5)
 			.. " %.\n\n"
-			.. "Sauts déjà réalisés : "
+			.. "Sauts faits : "
 			.. rebirths,
 		1,
 		Theme.Text
 	)
 	local total = Economy.buildingTotal()
-	section(rebirthContent, "Progression : " .. owned .. " / " .. total .. " constructions (sans les décorations)", 2)
+	section(rebirthContent, "Constructions : " .. owned .. " / " .. total, 2)
 	local bar = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 18),
 		BackgroundColor3 = Theme.Background,
@@ -430,7 +429,7 @@ local function renderRebirth()
 	}, { Widgets.corner(9) })
 
 	local ready = State.get("CanRebirth") == true
-	local launch = Widgets.button(if ready then "🚀  LANCER LA FUSÉE" else "Fusée pas encore construite", Theme.Gold, {
+	local launch = Widgets.button(if ready then "Lancer la fusée" else "Fusée pas construite", Theme.Gold, {
 		Size = UDim2.new(1, 0, 0, 56),
 		LayoutOrder = 4,
 		Parent = rebirthContent,
@@ -441,7 +440,7 @@ local function renderRebirth()
 		Hud.close()
 	end)
 	if ready and State.memberCount() >= 2 then
-		paragraph(rebirthContent, "En duo, le saut s'applique à votre base commune.", 5)
+		paragraph(rebirthContent, "En duo, le saut vaut pour la base commune.", 5)
 	end
 end
 
@@ -509,7 +508,7 @@ local function renderSettings()
 	end)
 	paragraph(
 		settingsContent,
-		"Astuce : les bonus de duo, les game passes d'un coéquipier et les surcharges profitent à toute l'équipe !",
+		"Les game passes et surcharges d'un coéquipier comptent pour toute l'équipe.",
 		#SETTINGS + 2
 	)
 end
@@ -564,30 +563,29 @@ local function renderCombat()
 	section(combatContent, "Règles", nextOrder())
 	paragraph(
 		combatContent,
-		"• Tes revenus automatiques vont dans le COFFRE de ta base : va le vider (E) pour pouvoir acheter.\n"
-			.. "• Les autres équipes peuvent le piller (F, maintenir) et emporter "
+		"Tes revenus tombent dans le coffre. Vide-le (E) pour acheter.\n"
+			.. "Les autres peuvent le piller (F maintenu) et prendre "
 			.. math.floor(Config.Vault.raidPercent * 100 + 0.5)
-			.. " % du coffre. Élimine le pilleur avant qu'il rentre chez lui pour tout récupérer !\n"
-			.. "• Seuls les joueurs qui ont une base peuvent se battre. La station est une zone sûre.\n"
-			.. "• Reste seul dans le cercle du drapeau, au centre de l'Arène, pour le capturer : +"
+			.. " %. Abats le pilleur avant qu'il rentre et tu récupères tout.\n"
+			.. "Sans base, pas de combat. La station est une zone sûre.\n"
+			.. "Reste seul dans le cercle de l'Arène pour prendre le drapeau : +"
 			.. math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
-			.. " % de revenus pour ton équipe.",
+			.. " % de revenus.",
 		nextOrder(),
 		Theme.Text
 	)
 
-	section(combatContent, "🏟️ Événements de l'Arène", nextOrder())
+	section(combatContent, "Événements de l'Arène", nextOrder())
 	local arena = State.arena()
 	local nextAt = arena and arena:GetAttribute("EventNextAt")
 	local wait = if typeof(nextAt) == "number" then math.max(0, nextAt - Workspace:GetServerTimeNow()) else 0
 	paragraph(
 		combatContent,
-		"Toutes les " .. math.floor(Events.interval / 60) .. " minutes, toutes les équipes sont téléportées dans l'Arène pour "
-			.. math.floor(Events.duration / 60) .. " minutes de jeu. L'équipe gagnante reçoit +"
+		"Toutes les " .. math.floor(Events.interval / 60) .. " min, tout le monde part " .. math.floor(Events.duration / 60) .. " min dans l'Arène. Les gagnants ont +"
 			.. math.floor((Events.championBonus - 1) * 100 + 0.5)
-			.. " % de revenus et un titre au-dessus de la tête JUSQU'AU PROCHAIN ÉVÉNEMENT, plus "
-			.. Events.winnerMinutes .. " min de revenus. Chaque participant gagne "
-			.. Events.participationMinutes .. " min de revenus. Prochain événement dans "
+			.. " % et un titre jusqu'au suivant, plus "
+			.. Events.winnerMinutes .. " min de revenus. Les autres : "
+			.. Events.participationMinutes .. " min. Prochain dans "
 			.. string.format("%d:%02d", wait // 60, math.floor(wait % 60)) .. ".",
 		nextOrder(),
 		Theme.Text
@@ -595,18 +593,18 @@ local function renderCombat()
 	local championId = arena and arena:GetAttribute("ChampionEventId")
 	local championNames = arena and arena:GetAttribute("ChampionNames")
 	if typeof(championId) == "string" and Events.ById[championId] and typeof(championNames) == "string" and championNames ~= "" then
-		paragraph(combatContent, "👑 Champions actuels : " .. championNames .. " (" .. Events.ById[championId].title .. ")", nextOrder(), Theme.Gold)
+		paragraph(combatContent, "Champions : " .. championNames .. " (" .. Events.ById[championId].title .. ")", nextOrder(), Theme.Gold)
 	end
 	local seasonAttribute = Workspace:GetAttribute("Season")
 	local currentSeason = if typeof(seasonAttribute) == "string" and seasonAttribute ~= "" then seasonAttribute else nil
 	for _, event in Events.List do
 		if Events.isAvailable(event, currentSeason) then
-			local tag = if event.season then " (saison de Noël)" else ""
-			paragraph(combatContent, event.icon .. " " .. event.name .. tag .. " — " .. event.description, nextOrder())
+			local tag = if event.season then " (Noël)" else ""
+			paragraph(combatContent, event.name .. tag .. " : " .. event.description, nextOrder())
 		end
 	end
 	if player:GetAttribute("IsAdmin") == true then
-		local admin = Widgets.button("🛠️ Lancer un événement maintenant (créateur)", Theme.Gold, {
+		local admin = Widgets.button("Lancer un événement (créateur)", Theme.Gold, {
 			Name = "StartEvent",
 			Size = UDim2.new(1, 0, 0, 38),
 			LayoutOrder = nextOrder(),
@@ -616,7 +614,7 @@ local function renderCombat()
 			Net.get("EventAdmin"):FireServer("start")
 		end)
 		if currentSeason then
-			local delivery = Widgets.button("🛠️ Lancer la Livraison du Père Noël (créateur)", Theme.Gold, {
+			local delivery = Widgets.button("Lancer la livraison (créateur)", Theme.Gold, {
 				Name = "StartDelivery",
 				Size = UDim2.new(1, 0, 0, 38),
 				LayoutOrder = nextOrder(),
@@ -637,10 +635,10 @@ local function renderCombat()
 			detail = weapon.description .. "  ·  dégâts " .. weapon.damage
 		elseif weapon.tech then
 			local tech = Research.TechById[weapon.tech]
-			detail = "Recherche nécessaire : " .. (if tech then tech.name else weapon.tech)
+			detail = "À rechercher : " .. (if tech then tech.name else weapon.tech)
 		else
 			local source = weapon.unlockedBy and Items.ById[weapon.unlockedBy]
-			detail = "Débloquée par : " .. (if source then source.name else "?")
+			detail = "Vient de : " .. (if source then source.name else "?")
 		end
 		statusRow(combatContent, nextOrder(), weapon.name, detail, unlocked)
 	end
@@ -651,10 +649,10 @@ local function renderCombat()
 		local unlocked = techs[armor.tech] == true
 		local detail: string
 		if unlocked then
-			detail = armor.description .. (if bestArmor == armor then "  ·  portée" else "  ·  remplacée par mieux")
+			detail = armor.description .. (if bestArmor == armor then "  ·  portée" else "  ·  remplacée")
 		else
 			local tech = Research.TechById[armor.tech]
-			detail = "Recherche nécessaire : " .. (if tech then tech.name else armor.tech)
+			detail = "À rechercher : " .. (if tech then tech.name else armor.tech)
 		end
 		statusRow(combatContent, nextOrder(), "🦺 " .. armor.name, detail, unlocked)
 	end
@@ -663,15 +661,15 @@ local function renderCombat()
 		local unlocked = Gear.hasJetpack(techs)
 		local detail: string
 		if unlocked then
-			detail = jetpack.description .. " Impossible avec un butin sur soi."
+			detail = jetpack.description .. " Pas avec un butin."
 		else
 			local tech = Research.TechById[jetpack.tech]
-			detail = "Recherche nécessaire : " .. (if tech then tech.name else jetpack.tech)
+			detail = "À rechercher : " .. (if tech then tech.name else jetpack.tech)
 		end
 		statusRow(combatContent, nextOrder(), "🚀 " .. jetpack.name, detail, unlocked)
 	end
 
-	section(combatContent, "Défenses de la base", nextOrder())
+	section(combatContent, "Défenses", nextOrder())
 	for _, item in Items.List do
 		if item.kind ~= "tower" and item.kind ~= "barrier" then
 			continue
@@ -681,19 +679,19 @@ local function renderCombat()
 		if have and item.kind == "tower" then
 			local model = State.plot and (State.plot:FindFirstChild("Buildings") :: Instance):FindFirstChild(item.id)
 			local destroyed = model and model:GetAttribute("Destroyed") == true
-			detail = if destroyed then "💥 Détruite — en réparation" else "En service · portée " .. tostring(item.range)
+			detail = if destroyed then "Détruite, en réparation" else "En service · portée " .. tostring(item.range)
 		elseif have then
-			detail = "Active · blesse les ennemis qui la traversent"
+			detail = "Active"
 		elseif item.tech and not techs[item.tech] then
 			local tech = Research.TechById[item.tech]
-			detail = "Recherche nécessaire : " .. (if tech then tech.name else item.tech)
+			detail = "À rechercher : " .. (if tech then tech.name else item.tech)
 		else
 			detail = item.description .. "  ·  " .. Format.cost(item.cost)
 		end
 		statusRow(combatContent, nextOrder(), item.name, detail, have)
 	end
 	if not State.plot then
-		paragraph(combatContent, "Revendique une base pour débloquer des armes et des défenses.", nextOrder(), Theme.Gold)
+		paragraph(combatContent, "Prends une base pour avoir des armes et des défenses.", nextOrder(), Theme.Gold)
 	end
 end
 
@@ -724,7 +722,7 @@ local function renderResearch()
 		return order
 	end
 	if not State.plot then
-		paragraph(researchContent, "Revendique une base pour recruter des scientifiques.", nextOrder(), Theme.Text)
+		paragraph(researchContent, "Prends une base pour recruter.", nextOrder(), Theme.Text)
 		return
 	end
 
@@ -733,22 +731,19 @@ local function renderResearch()
 	local slots = math.max(Research.baseSlots, State.number("ResearchSlots"))
 	local mult = State.number("ResearchMult")
 	local working = math.min(#scientists, slots)
-	section(researchContent, "Mon labo · " .. working .. "/" .. slots .. " postes  ·  " .. Research.speedText(rate) .. " PR/s", nextOrder())
+	section(researchContent, "Labo · " .. working .. "/" .. slots .. " postes  ·  " .. Research.speedText(rate) .. " PR/s", nextOrder())
 	paragraph(
 		researchContent,
-		"Les scientifiques travaillent au sous-sol de la tour (ascenseur au fond de la base). "
-			.. "Seuls les " .. slots .. " plus rapides ont un poste : achète des postes de recherche pour faire travailler les autres."
-			.. (if mult > 1.001 then " Bonus des machines du sous-sol : ×" .. string.format("%.2f", mult) .. "." else "")
-			.. " Les avancées et les scientifiques sont conservés après un saut hyperespace.",
+		"Ils bossent au sous-sol (ascenseur au fond). Les " .. slots .. " plus rapides ont un poste. Achète des postes pour les autres."
+			.. (if mult > 1.001 then " Machines : ×" .. string.format("%.2f", mult) .. "." else "")
+			.. " Tout est gardé après un saut.",
 		nextOrder(),
 		Theme.TextDim
 	)
 	if #scientists == 0 then
 		paragraph(
 			researchContent,
-			"Aucun scientifique pour l'instant. Va à la Boutique de scientifiques (entre la station et l'Arène) "
-				.. "et ouvre un paquet : chaque scientifique produit des points de recherche (PR) "
-				.. "pour débloquer des armes, des défenses et des bonus.",
+			"Aucun scientifique. Ouvre un paquet à la boutique, entre la station et l'Arène.",
 			nextOrder(),
 			Theme.Text
 		)
@@ -761,7 +756,7 @@ local function renderResearch()
 		local rarity = Research.RarityById[kind.rarity]
 		local line = row(researchContent, nextOrder(), 34)
 		Widgets.label({
-			Text = (if index <= slots then "👩‍🔬 " else "💤 ") .. kind.name .. "  —  " .. rarity.name .. (if index <= slots then "" else " (sans poste)"),
+			Text = kind.name .. " · " .. rarity.name .. (if index <= slots then "" else " (sans poste)"),
 			Size = UDim2.new(0.7, 0, 1, -8),
 			Position = UDim2.fromOffset(10, 4),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -784,8 +779,8 @@ local function renderResearch()
 	local _, shopButton = card(
 		researchContent,
 		nextOrder(),
-		"🧪 Collection : " .. collection .. " / " .. #Research.Scientists,
-		"5 paquets de 5 scientifiques à la Boutique, entre la station et l'Arène."
+		"Collection : " .. collection .. " / " .. #Research.Scientists,
+		"5 paquets, 5 scientifiques chacun."
 	)
 	shopButton.Text = "Voir les paquets"
 	Widgets.onClick(shopButton, function()
@@ -806,7 +801,7 @@ local function renderResearch()
 			status = "✅ Terminée"
 		elseif isCurrent then
 			local left = math.max(0, tech.cost - progress)
-			status = "⏳ " .. math.floor(progress / tech.cost * 100) .. " %" .. (if rate > 0 then " · reste " .. duration(left / rate) else "")
+			status = math.floor(progress / tech.cost * 100) .. " %" .. (if rate > 0 then " · reste " .. duration(left / rate) else "")
 		elseif available then
 			status = Format.number(tech.cost) .. " PR" .. (if rate > 0 then " · ≈ " .. duration(tech.cost / rate) else "")
 		else
@@ -816,13 +811,13 @@ local function renderResearch()
 					table.insert(needs, Research.TechById[requirement].name)
 				end
 			end
-			status = "🔒 Après : " .. table.concat(needs, ", ")
+			status = "Après : " .. table.concat(needs, ", ")
 		end
 		if isCurrent then
 			line.BackgroundColor3 = Theme.tint(Theme.Info, 0.82)
 		end
 		Widgets.label({
-			Text = (if isDone then "✅ " elseif isCurrent then "🔬 " else "") .. tech.name,
+			Text = (if isDone then "✓ " elseif isCurrent then "› " else "") .. tech.name,
 			Font = Theme.FontBold,
 			Size = UDim2.new(0.66, 0, 0, 24),
 			Position = UDim2.fromOffset(10, 4),
@@ -856,9 +851,8 @@ local function renderResearch()
 	end
 	paragraph(
 		researchContent,
-		"⚠️ Piller une base adverse vole aussi " .. math.floor(Research.raidPercent * 100)
-			.. " % de sa recherche en cours : une fois ramenés chez toi, ces points vont à TA recherche en cours "
-			.. "(celle choisie au moment du braquage). Et inversement !",
+		"Un pillage vole aussi " .. math.floor(Research.raidPercent * 100)
+			.. " % de la recherche en cours. Ramenés chez toi, ces points vont à ta propre recherche. Ça marche dans les deux sens.",
 		nextOrder()
 	)
 end
@@ -887,7 +881,7 @@ local function renderRecruit()
 		return order
 	end
 	if not State.plot then
-		paragraph(recruitContent, "Revendique une base pour recruter des scientifiques.", nextOrder(), Theme.Text)
+		paragraph(recruitContent, "Prends une base pour recruter.", nextOrder(), Theme.Text)
 		return
 	end
 	local discovered = State.discovered()
@@ -896,7 +890,7 @@ local function renderRecruit()
 	local atShop = isAtShop()
 	paragraph(
 		recruitContent,
-		"Chaque paquet contient 5 scientifiques : tu en reçois UN au hasard. Plus il est rare, plus il travaille vite. "
+		"Un paquet donne un scientifique au hasard parmi 5. Plus il est rare, plus il va vite. "
 			.. "Collection : " .. Research.collectionCount(discovered) .. " / " .. #Research.Scientists .. ".",
 		nextOrder(),
 		Theme.Text
@@ -905,10 +899,10 @@ local function renderRecruit()
 		local _, go = card(
 			recruitContent,
 			nextOrder(),
-			"📍 Tu n'es pas à la boutique",
-			"Pour acheter, va à la Boutique de scientifiques (entre la station et l'Arène) ou téléporte-toi."
+			"Tu n'es pas à la boutique",
+			"Elle est entre la station et l'Arène."
 		)
-		go.Text = "🧪 Y aller"
+		go.Text = "Y aller"
 		Widgets.onClick(go, function()
 			Net.get("Travel"):FireServer("shop")
 		end)
@@ -930,7 +924,7 @@ local function renderRecruit()
 			local known = discovered[kind.id] == true
 			local line = row(recruitContent, nextOrder(), 30)
 			Widgets.label({
-				Text = (if known then "👩‍🔬 " .. kind.name else "❔ ???") .. "  —  " .. rarity.name,
+				Text = (if known then kind.name else "???") .. " · " .. rarity.name,
 				Size = UDim2.new(0.62, 0, 1, -6),
 				Position = UDim2.fromOffset(14, 3),
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -951,9 +945,9 @@ local function renderRecruit()
 	end
 	paragraph(
 		recruitContent,
-		"Labo plein (" .. Research.maxScientists .. " places) ? Un nouveau scientifique prend la place du plus lent. "
-			.. "S'il est plus lent que tous les autres, il repart et " .. math.floor(Research.dismissRefund * 100)
-			.. " % du paquet sont remboursés. Les scientifiques restent après un saut hyperespace.",
+		"Labo plein (" .. Research.maxScientists .. " places) : le nouveau remplace le plus lent. "
+			.. "S'il est le plus lent, il repart et tu récupères " .. math.floor(Research.dismissRefund * 100)
+			.. " % du prix.",
 		nextOrder()
 	)
 end
@@ -966,7 +960,7 @@ function Panels.init()
 	teamContent = select(2, Hud.createModal("Team", "👥 Équipe"))
 	combatContent = select(2, Hud.createModal("Combat", "⚔️ Combat", 500))
 	researchContent = select(2, Hud.createModal("Research", "🔬 Recherche", 540))
-	recruitContent = select(2, Hud.createModal("Recruit", "🧪 Boutique de scientifiques", 560))
+	recruitContent = select(2, Hud.createModal("Recruit", "Boutique de scientifiques", 560))
 	shopContent = select(2, Hud.createModal("Shop", "🛒 Boutique"))
 	rebirthContent = select(2, Hud.createModal("Rebirth", "🚀 Hyperespace", 420))
 	settingsContent = select(2, Hud.createModal("Settings", "⚙️ Réglages", 360))

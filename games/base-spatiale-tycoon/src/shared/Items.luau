@@ -184,7 +184,7 @@ local list: { any } = {
 		id = "labslot_4", name = "Poste de recherche n°4", kind = "labslot", tier = 1, level = -1, x = 22, z = 90.6,
 		padX = 6, padZ = 84, footprint = { x = 3.2, z = 3.6 }, slot = 4,
 		cost = 400, requires = { "drill_3" },
-		description = "Un scientifique de plus cherche en même temps (4 postes).",
+		description = "Un 4e scientifique au travail.",
 	},
 	{
 		id = "barrier_gate", name = "Barrière laser (entrée)", kind = "barrier", tier = 1, x = 0, z = -78,
@@ -221,7 +221,7 @@ local list: { any } = {
 		id = "labslot_5", name = "Poste de recherche n°5", kind = "labslot", tier = 2, level = -1, x = -2, z = 106.6,
 		padX = 6, padZ = 84, footprint = { x = 3.2, z = 3.6 }, slot = 5,
 		cost = 3000, requires = { "labslot_4", "habitat" },
-		description = "Un scientifique de plus cherche en même temps (5 postes).",
+		description = "Un 5e scientifique au travail.",
 	},
 	{
 		id = "line_2", name = "Seconde ligne d'extraction", kind = "line", tier = 2, line = 2,
@@ -297,7 +297,7 @@ local list: { any } = {
 		id = "labslot_6", name = "Poste de recherche n°6", kind = "labslot", tier = 3, level = -1, x = 6, z = 106.6,
 		padX = 6, padZ = 84, footprint = { x = 3.2, z = 3.6 }, slot = 6,
 		cost = 25000, requires = { "labslot_5", "drill_5" },
-		description = "Un scientifique de plus cherche en même temps (6 postes).",
+		description = "Un 6e scientifique au travail.",
 	},
 	{
 		id = "barrier_vault", name = "Barrière laser du coffre", kind = "barrier", tier = 3, x = 58, z = 32,
@@ -310,13 +310,13 @@ local list: { any } = {
 		id = "lab", name = "Laboratoire de recherche", kind = "multiplier", tier = 3, x = 34, z = 38,
 		padX = 34, padZ = 26, footprint = { x = 12, z = 12 },
 		cost = 70000, globalMult = 1.25, requires = { "greenhouse" },
-		description = "+25 % sur TOUS les revenus de la base.",
+		description = "+25 % sur tous les revenus.",
 	},
 	{
 		id = "command_center", name = "Centre de commandement", kind = "multiplier", tier = 3, level = 1, x = -12, z = 105,
 		padX = -12, padZ = 90, footprint = { x = 14, z = 14 }, globalMult = 1.1,
 		cost = 160000, requires = { "floor_1", "lab" },
-		description = "+10 % sur TOUS les revenus de la base.",
+		description = "+10 % sur tous les revenus.",
 	},
 	{
 		id = "antenna", name = "Antenne de communication", kind = "passive", tier = 3, x = 10, z = 64,
@@ -334,7 +334,7 @@ local list: { any } = {
 		id = "labslot_7", name = "Poste de recherche n°7", kind = "labslot", tier = 3, level = -1, x = 14, z = 106.6,
 		padX = 6, padZ = 84, footprint = { x = 3.2, z = 3.6 }, slot = 7,
 		cost = 150000, requires = { "labslot_6", "antenna" },
-		description = "Un scientifique de plus cherche en même temps (7 postes).",
+		description = "Un 7e scientifique au travail.",
 	},
 	{
 		id = "tower_3", name = "Tour de contrôle Gamma", kind = "tower", tier = 3, x = -64, z = -18,
@@ -345,7 +345,7 @@ local list: { any } = {
 	{
 		id = "drill_7", name = "Foreuse à antimatière", kind = "dropper", tier = 3, line = 1, x = -4,
 		cost = 170000, value = 500, interval = 2.5, requires = { "drill_6" },
-		description = "Instable... mais très rentable.",
+		description = "Instable, mais rentable.",
 	},
 	{
 		id = "dome", name = "Dôme biosphère", kind = "passive", tier = 3, x = -44, z = 64,
@@ -398,13 +398,13 @@ local list: { any } = {
 		id = "reactor", name = "Réacteur à fusion", kind = "multiplier", tier = 4, x = -14, z = 64,
 		padX = -14, padZ = 49, footprint = { x = 14, z = 14 },
 		cost = 850000, globalMult = 1.5, requires = { "dome" },
-		description = "+50 % sur TOUS les revenus de la base.",
+		description = "+50 % sur tous les revenus.",
 	},
 	{
 		id = "space_bank", name = "Banque spatiale", kind = "multiplier", tier = 4, level = 2, x = -12, z = 105,
 		padX = -12, padZ = 90, footprint = { x = 14, z = 14 }, globalMult = 1.1,
 		cost = 1000000, requires = { "floor_2", "reactor" },
-		description = "+10 % sur TOUS les revenus de la base.",
+		description = "+10 % sur tous les revenus.",
 	},
 	{
 		id = "roof", name = "Toit terrasse", kind = "floor", tier = 3, level = 3, x = 10, z = 98,
@@ -422,7 +422,7 @@ local list: { any } = {
 		id = "labslot_8", name = "Poste de recherche n°8", kind = "labslot", tier = 4, level = -1, x = 22, z = 106.6,
 		padX = 6, padZ = 84, footprint = { x = 3.2, z = 3.6 }, slot = 8,
 		cost = 800000, requires = { "labslot_7", "reactor" },
-		description = "Un scientifique de plus cherche en même temps (8 postes).",
+		description = "Un 8e scientifique au travail.",
 	},
 	{
 		id = "tower_4", name = "Tour de contrôle Delta", kind = "tower", tier = 4, x = 64, z = -18,
@@ -450,7 +450,7 @@ local list: { any } = {
 		id = "rocket", name = "Fusée interstellaire", kind = "rocket", tier = 4, level = 3, x = 10, z = 98,
 		padX = 36, padZ = 90, footprint = { x = 8, z = 8 },
 		cost = 6000000, requires = { "launchpad", "prism_2" },
-		description = "Débloque le SAUT HYPERESPACE ! (sur le toit)",
+		description = "Permet le saut hyperespace.",
 	},
 
 	-- Décorations ------------------------------------------------------------------

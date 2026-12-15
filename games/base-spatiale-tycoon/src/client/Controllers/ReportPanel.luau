@@ -64,7 +64,7 @@ local function refreshForm()
 	box.PlaceholderText = Reports.KindById[kind].placeholder
 	local left = cooldownLeft()
 	cooldownLabel.Visible = left > 0
-	cooldownLabel.Text = if left > 0 then "Prochain envoi possible dans " .. math.ceil(left) .. " s" else ""
+	cooldownLabel.Text = if left > 0 then "Prochain envoi dans " .. math.ceil(left) .. " s" else ""
 	Widgets.setEnabled(sendButton, left <= 0 and Reports.sanitize(box.Text) ~= nil)
 end
 ReportPanel.refreshForm = refreshForm
@@ -74,11 +74,11 @@ local function renderAdmin()
 	if not adminSection.Visible then
 		return
 	end
-	adminTitle.Text = "📬 Rapports reçus (" .. receivedTotal .. ")"
+	adminTitle.Text = "Rapports reçus (" .. receivedTotal .. ")"
 	adminList:ClearAllChildren()
 	Widgets.list(6).Parent = adminList
 	if #received == 0 then
-		Widgets.label({ Text = "Aucun rapport pour l'instant.", TextColor3 = Theme.TextDim, MaxTextSize = 16, Parent = adminList })
+		Widgets.label({ Text = "Aucun rapport.", TextColor3 = Theme.TextDim, MaxTextSize = 16, Parent = adminList })
 		return
 	end
 	for index, report in received do
@@ -123,7 +123,7 @@ local function renderAdmin()
 			LayoutOrder = 2,
 			Parent = entry,
 		})
-		local remove = Widgets.button("✓ Traité (supprimer)", Theme.Success, {
+		local remove = Widgets.button("Traité", Theme.Success, {
 			Name = "Delete",
 			Size = UDim2.fromOffset(170, 26),
 			LayoutOrder = 3,
@@ -149,10 +149,10 @@ function ReportPanel.setReports(list: { any }, total: number)
 end
 
 function ReportPanel.init()
-	local _, content = Hud.createModal("Report", "📝 Signaler un bug", 560)
+	local _, content = Hud.createModal("Report", "Signaler", 560)
 
 	Widgets.label({
-		Text = "Un bug ou une idée ? Écris-le ici : ton message est envoyé à l'équipe du jeu.",
+		Text = "Un bug, une idée ? Écris-nous.",
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, 0, 0, 36),
 		TextWrapped = true,
@@ -228,7 +228,7 @@ function ReportPanel.init()
 		MaxTextSize = 16,
 		Parent = footer,
 	})
-	sendButton = Widgets.button("📨 Envoyer", Theme.Success, {
+	sendButton = Widgets.button("Envoyer", Theme.Success, {
 		Name = "Send",
 		AnchorPoint = Vector2.new(1, 0),
 		Size = UDim2.fromOffset(170, 40),
@@ -254,8 +254,7 @@ function ReportPanel.init()
 		Parent = content,
 	})
 	Widgets.label({
-		Text = "Sont joints automatiquement : ton pseudo, ta base, l'appareil utilisé et la version du jeu. "
-			.. "N'écris jamais ton mot de passe ni d'informations personnelles.",
+		Text = "Ton pseudo et ton appareil sont joints. Ne mets jamais ton mot de passe.",
 		TextColor3 = Theme.TextDim,
 		Size = UDim2.new(1, 0, 0, 36),
 		TextWrapped = true,
@@ -282,7 +281,7 @@ function ReportPanel.init()
 	})
 	adminTitle = Widgets.label({
 		Name = "AdminTitle",
-		Text = "📬 Rapports reçus",
+		Text = "Rapports reçus",
 		Font = Theme.FontBlack,
 		TextColor3 = Theme.Gold,
 		Size = UDim2.new(0.6, 0, 1, 0),
@@ -290,7 +289,7 @@ function ReportPanel.init()
 		MaxTextSize = 20,
 		Parent = header,
 	})
-	local refresh = Widgets.button("🔄 Rafraîchir", Theme.PanelLight, {
+	local refresh = Widgets.button("Rafraîchir", Theme.PanelLight, {
 		Name = "Refresh",
 		AnchorPoint = Vector2.new(1, 0),
 		Size = UDim2.fromOffset(140, 32),

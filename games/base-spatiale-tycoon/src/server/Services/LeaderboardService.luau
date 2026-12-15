@@ -68,9 +68,9 @@ local function render(entries: { { name: string, value: number } }?)
 		if row and row:IsA("TextLabel") then
 			local entry = entries and entries[i]
 			if entry then
-				row.Text = string.format("%d. %s — %s", i, entry.name, Format.credits(entry.value))
+				row.Text = string.format("%d. %s  %s", i, entry.name, Format.credits(entry.value))
 			elseif i == 1 and entries == nil then
-				row.Text = "Classement indisponible (Studio ?)"
+				row.Text = "Classement indisponible"
 			else
 				row.Text = ""
 			end

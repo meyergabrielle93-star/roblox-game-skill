@@ -195,7 +195,7 @@ function CombatService.revenge(buyer: Player, onFail: RevengeFail): string
 		return "struck"
 	end
 	pendingRevenge[buyer] = { target = target, deadline = os.clock() + Config.Revenge.pendingTime, onFail = onFail }
-	notify(buyer, "⚡ La foudre frappera " .. target.DisplayName .. " dès son retour en jeu.", "info")
+	notify(buyer, "La foudre tombera sur " .. target.DisplayName .. " dès qu'il revient.", "info")
 	return "pending"
 end
 
@@ -241,9 +241,9 @@ local function handleDeath(victim: Player)
 		-- foudre de la Vengeance : pas d'élimination comptée, pas de contre-vengeance
 		local buyer = hit.source.player
 		if buyer then
-			notify(victim, "⚡ " .. buyer.DisplayName .. " s'est vengé de toi !", "error")
+			notify(victim, buyer.DisplayName .. " s'est vengé.", "error")
 			if buyer.Parent == Players then
-				notify(buyer, "⚡ Vengeance accomplie : " .. victim.DisplayName .. " a été foudroyé !", "success")
+				notify(buyer, victim.DisplayName .. " est foudroyé.", "success")
 			end
 		end
 	elseif hit and os.clock() - hit.time <= Config.Combat.killCreditTime then
@@ -254,8 +254,8 @@ local function handleDeath(victim: Player)
 			if kills then
 				setLeaderstat(killer, "Éliminations", kills)
 			end
-			notify(killer, "💥 Tu as éliminé " .. victim.DisplayName .. " !", "success")
-			notify(victim, killer.DisplayName .. " t'a éliminé (" .. hit.source.label .. ").", "error")
+			notify(killer, "Tu as eu " .. victim.DisplayName .. ".", "success")
+			notify(victim, killer.DisplayName .. " t'a eu (" .. hit.source.label .. ").", "error")
 			-- la victime peut se venger pendant quelques minutes
 			lastKiller[victim] = { killer = killer, expires = os.clock() + Config.Revenge.window }
 			victim:SetAttribute("RevengeTarget", killer.DisplayName)
@@ -267,7 +267,7 @@ local function handleDeath(victim: Player)
 			end
 		elseif hit.source.plot then
 			local teamName = hit.source.plot.slot.model:GetAttribute("TeamName") or "une équipe"
-			notify(victim, "Abattu par la défense de " .. tostring(teamName) .. " (" .. hit.source.label .. ").", "error")
+			notify(victim, "Abattu par la défense de " .. tostring(teamName) .. ".", "error")
 		end
 	end
 

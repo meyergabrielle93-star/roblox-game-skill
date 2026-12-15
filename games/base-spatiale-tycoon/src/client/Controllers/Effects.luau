@@ -179,10 +179,10 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 	scale.Scale = 0.4
 	scale.Parent = frame
 	local lines = {
-		{ text = if isNew then "✨ NOUVEAU DANS LA COLLECTION ! ✨" else pack.name, size = 0.13, y = 0.05, color = INK },
+		{ text = if isNew then "Nouveau" else pack.name, size = 0.13, y = 0.05, color = INK },
 		{ text = "👩‍🔬 " .. kind.name, size = 0.22, y = 0.2, color = color },
 		{ text = kind.title, size = 0.12, y = 0.43, color = Color3.fromRGB(110, 98, 160) },
-		{ text = string.upper(rarity.name) .. " (" .. rarity.chance .. " %)  ·  " .. Research.speedText(kind.speed) .. " PR/s", size = 0.16, y = 0.58, color = color },
+		{ text = rarity.name .. " (" .. rarity.chance .. " %)  ·  " .. Research.speedText(kind.speed) .. " PR/s", size = 0.16, y = 0.58, color = color },
 		{ text = if recruiter ~= "" then "recruté par " .. recruiter else "", size = 0.11, y = 0.82, color = Color3.fromRGB(138, 127, 179) },
 	}
 	for _, line in lines do
@@ -230,8 +230,8 @@ function Effects.airdrop(giver: string, amount: number, position: Vector3?)
 		scale.Scale = 0.4
 		scale.Parent = frame
 		for _, line in {
-			{ text = "🎁 LARGAGE offert par " .. giver .. " !", y = 0.08, h = 0.46, color = Color3.fromRGB(255, 210, 70) },
-			{ text = "+" .. Format.credits(amount) .. " pour ta base", y = 0.56, h = 0.36, color = INK },
+			{ text = "Largage de " .. giver, y = 0.08, h = 0.46, color = Color3.fromRGB(255, 210, 70) },
+			{ text = "+" .. Format.credits(amount), y = 0.56, h = 0.36, color = INK },
 		} do
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
@@ -400,7 +400,7 @@ function Effects.revenge(position: Vector3, buyer: string, target: string)
 	light.Parent = bolt:FindFirstChildWhichIsA("BasePart")
 	bolt.Parent = Workspace
 	Effects.burst(position, Color3.fromRGB(200, 150, 255), 60)
-	Effects.floatingText(position + Vector3.new(0, 6, 0), "⚡ Vengeance de " .. buyer, Color3.fromRGB(230, 200, 255))
+	Effects.floatingText(position + Vector3.new(0, 6, 0), "Vengeance de " .. buyer, Color3.fromRGB(230, 200, 255))
 	if target == player.DisplayName or buyer == player.DisplayName then
 		flash(Color3.fromRGB(190, 140, 255))
 	end
@@ -497,7 +497,7 @@ function Effects.init()
 		elseif kind == "eventAnnounce" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("Flag", 0.6)
-			Effects.banner("📣 " .. event.icon .. " " .. event.name, "Dans 1 minute dans l'Arène ! Toutes les équipes y seront téléportées.", Color3.fromRGB(255, 200, 60), 5)
+			Effects.banner(event.icon .. " " .. event.name, "Dans 1 min, à l'Arène", Color3.fromRGB(255, 200, 60), 5)
 		elseif kind == "eventStart" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("Alarm", 0.6)
@@ -508,10 +508,10 @@ function Effects.init()
 			Effects.playSound("Research", 0.8)
 			local winners = if typeof(b) == "string" and b ~= "" then b else nil
 			Effects.banner(
-				if winners then "🏆 " .. winners else event.icon .. " Fin de l'événement",
+				if winners then winners else event.name .. " terminé",
 				if winners
-					then "Champions jusqu'au prochain événement : +" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % de revenus et « " .. event.title .. " »"
-					else "Personne n'a marqué de point cette fois-ci.",
+					then "+" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % jusqu'au prochain"
+					else "Personne n'a marqué.",
 				Color3.fromRGB(255, 200, 60),
 				6
 			)
@@ -526,12 +526,12 @@ function Effects.init()
 			Effects.banner("🎁 " .. a, b, Color3.fromRGB(90, 230, 140), 3.5)
 		elseif kind == "seasonTier" and typeof(a) == "number" then
 			Effects.playSound("Purchase", 0.8)
-			Effects.banner("🎄 Palier " .. a .. " atteint !", "Récupère ta récompense dans le menu 🎄 Saison", Color3.fromRGB(230, 80, 90), 3.5)
+			Effects.banner("Palier " .. a, "Récompense dans le menu Saison", Color3.fromRGB(230, 80, 90), 3.5)
 		elseif kind == "seasonPremium" and typeof(a) == "string" then
 			Effects.playSound("RareScientist", 0.8)
 			Effects.banner(
-				"⭐ Passe de saison premium !",
-				if a ~= "" then "Offert par " .. a .. " · Joyeux Noël !" else "Toutes les récompenses premium sont débloquées",
+				"Passe premium",
+				if a ~= "" then "Offert par " .. a else "Récompenses premium débloquées",
 				Color3.fromRGB(255, 205, 80),
 				4.5
 			)

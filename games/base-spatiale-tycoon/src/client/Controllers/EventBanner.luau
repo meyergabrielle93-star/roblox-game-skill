@@ -64,8 +64,8 @@ function EventBanner.describe(arena: Model?, now: number): { header: string, inf
 	local event = Events.ById[attr(arena, "EventId") or ""]
 	local result = { header = "", info = nil, scores = {}, accent = Theme.Stroke }
 	if phase == "announce" and event then
-		result.header = "📣 " .. event.icon .. " " .. event.name .. " dans " .. clockText((attr(arena, "EventStartsAt") or now) - now)
-		result.info = "Toutes les équipes seront téléportées dans l'Arène"
+		result.header = event.icon .. " " .. event.name .. " dans " .. clockText((attr(arena, "EventStartsAt") or now) - now)
+		result.info = "Tout le monde ira à l'Arène"
 		result.accent = Theme.Gold
 	elseif phase == "running" and event then
 		result.header = event.icon .. " " .. event.name .. " · " .. clockText((attr(arena, "EventEndsAt") or now) - now)
@@ -83,17 +83,17 @@ function EventBanner.describe(arena: Model?, now: number): { header: string, inf
 		result.accent = Theme.Danger
 	elseif phase == "results" and event then
 		local names = attr(arena, "ChampionNames")
-		result.header = if typeof(names) == "string" and names ~= "" then "🏆 " .. names .. " gagne" .. (if string.find(names, " & ", 1, true) then "nt" else "") .. " !" else event.icon .. " Aucun gagnant"
+		result.header = if typeof(names) == "string" and names ~= "" then names .. " gagne" .. (if string.find(names, " & ", 1, true) then "nt" else "") else "Aucun gagnant"
 		result.accent = Theme.Gold
 	else
 		local nextAt = attr(arena, "EventNextAt")
 		result.header = if typeof(nextAt) == "number" and nextAt > now
-			then "🏟️ Prochain événement dans " .. clockText(nextAt - now)
-			else "🏟️ Événement de l'Arène bientôt"
+			then "Événement dans " .. clockText(nextAt - now)
+			else "Événement bientôt"
 		if State.get("Champion") == true then
 			local champion = Events.ById[attr(arena, "ChampionEventId") or ""]
-			result.header = "👑 +" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % · " .. result.header
-			result.info = if champion then "Ton équipe est championne : « " .. champion.title .. " »" else nil
+			result.header = "+" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % · " .. result.header
+			result.info = if champion then "Champions : " .. champion.title else nil
 			result.accent = Theme.Gold
 		end
 	end

@@ -611,12 +611,12 @@ local function buildHub(parent: Instance): Instance
 	})
 	dome.Material = Enum.Material.ForceField
 	local safeGui = Instance.new("BillboardGui")
-	safeGui.Size = UDim2.fromOffset(260, 40)
+	safeGui.Size = UDim2.fromOffset(140, 22)
 	safeGui.StudsOffsetWorldSpace = Vector3.new(0, 26, 0)
-	safeGui.MaxDistance = 400
+	safeGui.MaxDistance = 180
 	safeGui.LightInfluence = 0
 	safeGui.Parent = dome
-	textLabel(safeGui, "STATION — ZONE SÛRE", { TextColor3 = Color3.fromRGB(0, 210, 255), TextStrokeTransparency = 0.3 })
+	textLabel(safeGui, "Station · zone sûre", { TextColor3 = Color3.fromRGB(0, 210, 255), TextStrokeTransparency = 0.3 })
 
 	-- Panneaux tournés vers le centre de la station, dos à l'Arène.
 	local awayDeg = (Config.HubAngleDegrees) % 360 -- direction Arène -> station = "derrière" la station
@@ -631,19 +631,18 @@ local function buildHub(parent: Instance): Instance
 	padding.PaddingRight = UDim.new(0.04, 0)
 	padding.PaddingTop = UDim.new(0.04, 0)
 	padding.Parent = frame
-	textLabel(frame, "BASE SPATIALE TYCOON", {
+	textLabel(frame, "Base Spatiale Tycoon", {
 		Size = UDim2.fromScale(1, 0.18),
 		TextColor3 = Color3.fromRGB(0, 210, 255),
 	})
 	textLabel(
 		frame,
-		"1. Marche sur le cercle vert d'une base libre pour la revendiquer.\n"
-			.. "2. Les revenus vont dans ton COFFRE : va le vider pour acheter (boutons verts).\n"
-			.. "3. Les autres équipes peuvent piller ton coffre ! Achète des barrières laser et des tours.\n"
-			.. "4. Tes constructions débloquent des armes. La station est une zone sûre.\n"
-			.. "5. Tiens le DRAPEAU au centre de l'Arène : +15 % de revenus pour ton équipe.\n"
-			.. "6. Achète des paquets de SCIENTIFIQUES à la Boutique : ils débloquent armes et défenses.\n"
-			.. "7. Invite un ami (menu Équipe) et construis la fusée pour le SAUT HYPERESPACE.",
+		"Prends une base libre (cercle vert).\n"
+			.. "Tes revenus vont au coffre. Vide-le pour acheter.\n"
+			.. "Les autres peuvent le piller. Défends-le.\n"
+			.. "Le drapeau de l'Arène donne +15 %.\n"
+			.. "Les scientifiques débloquent armes et défenses.\n"
+			.. "La station est une zone sûre.",
 		{
 			Size = UDim2.fromScale(1, 0.74),
 			Position = UDim2.fromScale(0, 0.22),
@@ -662,7 +661,7 @@ local function buildHub(parent: Instance): Instance
 	list.BackgroundTransparency = 1
 	list.Size = UDim2.fromScale(1, 1)
 	list.Parent = boardGui
-	textLabel(list, "TOP CONSTRUCTEURS", {
+	textLabel(list, "Meilleurs bâtisseurs", {
 		Name = "Title",
 		Size = UDim2.fromScale(1, 0.1),
 		Position = UDim2.fromScale(0, 0.02),
@@ -815,11 +814,11 @@ local function buildShop(parent: Instance): ShopInfo
 		CanCollide = false,
 	})
 	local signGui = Instance.new("BillboardGui")
-	signGui.Size = UDim2.fromOffset(340, 70)
-	signGui.MaxDistance = 500
+	signGui.Size = UDim2.fromOffset(170, 34)
+	signGui.MaxDistance = 200
 	signGui.LightInfluence = 0
 	signGui.Parent = sign
-	textLabel(signGui, "🧪 BOUTIQUE DE SCIENTIFIQUES\nzone sûre", {
+	textLabel(signGui, "Boutique\nzone sûre", {
 		TextColor3 = Color3.fromRGB(255, 140, 230),
 		TextStrokeTransparency = 0.3,
 	})
@@ -1076,7 +1075,7 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 	local signLabels = {}
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = surfaceGui(beam, face, 30)
-		table.insert(signLabels, textLabel(gui, "BASE " .. index .. " — LIBRE", { TextColor3 = color }))
+		table.insert(signLabels, textLabel(gui, "Base " .. index .. " · libre", { TextColor3 = color }))
 	end
 
 	-- Cercle pour revendiquer la base
@@ -1086,12 +1085,12 @@ local function buildPlot(parent: Instance, index: number): PlotSlot
 		Material = Enum.Material.SmoothPlastic,
 	})
 	local claimGui = Instance.new("BillboardGui")
-	claimGui.Size = UDim2.fromOffset(240, 60)
+	claimGui.Size = UDim2.fromOffset(140, 36)
 	claimGui.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
-	claimGui.MaxDistance = 150
+	claimGui.MaxDistance = 110
 	claimGui.LightInfluence = 0
 	claimGui.Parent = claimPad
-	local claimLabel = textLabel(claimGui, "LIBRE\nMarche ici pour revendiquer !", {
+	local claimLabel = textLabel(claimGui, "Base libre\nmarche ici", {
 		TextStrokeTransparency = 0.3,
 		TextColor3 = WorldBuilder.FreeColor,
 	})
@@ -1269,12 +1268,12 @@ local function buildArena(parent: Instance): ArenaInfo
 	})
 	local flagGui = Instance.new("BillboardGui")
 	flagGui.Name = "FlagGui"
-	flagGui.Size = UDim2.fromOffset(300, 70)
+	flagGui.Size = UDim2.fromOffset(160, 36)
 	flagGui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
-	flagGui.MaxDistance = 500
+	flagGui.MaxDistance = 220
 	flagGui.LightInfluence = 0
 	flagGui.Parent = top
-	local flagLabel = textLabel(flagGui, "DRAPEAU LIBRE\nViens le capturer !", {
+	local flagLabel = textLabel(flagGui, "Drapeau libre", {
 		Name = "FlagLabel",
 		TextStrokeTransparency = 0.3,
 	})

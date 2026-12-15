@@ -274,7 +274,7 @@ local function refresh()
 	if not State.plot then
 		labels.credits.Text = "—"
 		labels.income.Text = "Pas encore de base"
-		labels.team.Text = "Marche sur le cercle vert d'une base libre"
+		labels.team.Text = "Prends une base libre"
 		labels.vault.Text = ""
 		labels.research.Text = ""
 		Widgets.paint(menuButtons.Rebirth, Theme.PanelLight)
@@ -292,18 +292,18 @@ local function refresh()
 			.. Research.speedText(rate)
 			.. " PR/s"
 	elseif rate <= 0 then
-		labels.research.Text = "🔬 Aucun scientifique"
+		labels.research.Text = "Aucun scientifique"
 	else
-		labels.research.Text = "🔬 Choisis une recherche"
+		labels.research.Text = "Choisis une recherche"
 	end
 	labels.credits.Text = Format.credits(State.number("Credits"))
 	local vault, capacity = State.number("Vault"), State.number("VaultCapacity")
 	local full = capacity > 0 and vault >= capacity
-	labels.vault.Text = "🔐 Coffre : "
+	labels.vault.Text = "Coffre "
 		.. Format.number(vault)
 		.. " / "
 		.. Format.number(capacity)
-		.. (if full then " — PLEIN !" else "")
+		.. (if full then " · plein" else "")
 	labels.vault.TextColor3 = if full then Theme.Danger else Theme.Gold
 	local parts = {
 		"+" .. Format.number(State.number("IncomePerSec")) .. "/s",
@@ -318,9 +318,9 @@ local function refresh()
 	local status = State.get("Status")
 	local team = State.get("TeamName") or ""
 	if status == "loading" then
-		labels.team.Text = "Chargement de la base duo..."
+		labels.team.Text = "Chargement..."
 	else
-		labels.team.Text = "Base " .. tostring(State.get("PlotId")) .. " — " .. team
+		labels.team.Text = "Base " .. tostring(State.get("PlotId")) .. " · " .. team
 	end
 	Widgets.paint(menuButtons.Rebirth, if State.get("CanRebirth") == true then Theme.Gold else Theme.PanelLight)
 end
@@ -357,9 +357,9 @@ local function refreshFlag()
 	local text: string
 	if typeof(ownerId) == "number" and ownerId ~= 0 then
 		local name = teamNameOf(ownerId)
-		text = if ownerId == myId then "🚩 Ton équipe tient le drapeau !" else "🚩 Drapeau : " .. name
+		text = if ownerId == myId then "Drapeau : ton équipe" else "Drapeau : " .. name
 	else
-		text = "🚩 Drapeau libre — va à l'Arène"
+		text = "Drapeau libre"
 	end
 	if contested then
 		text ..= "  ·  ⚔️ contesté"
@@ -374,7 +374,7 @@ end
 
 -- Boutons de téléportation ---------------------------------------------------------------------------
 
-local TRAVEL_TEXT = { base = "🏠 Ma base", shop = "🧪 Boutique" }
+local TRAVEL_TEXT = { base = "Ma base", shop = "Boutique" }
 
 local function refreshTravel()
 	local readyAt = player:GetAttribute("TravelReadyAt")
@@ -397,7 +397,7 @@ local function refreshRevenge()
 	revengeButton.Visible = visible
 	if visible then
 		local seconds = math.ceil(left)
-		revengeButton.Text = string.format("⚡ Se venger de %s · %d:%02d", tostring(target), seconds // 60, seconds % 60)
+		revengeButton.Text = string.format("Vengeance : %s · %d:%02d", tostring(target), seconds // 60, seconds % 60)
 	end
 end
 Hud.refreshRevenge = refreshRevenge
@@ -585,7 +585,7 @@ function Hud.init()
 	end
 
 	-- Vengeance (sous les boutons de téléportation) : produit Robux, foudroie son dernier tueur
-	revengeButton = Widgets.button("⚡ Se venger", Theme.Accent, {
+	revengeButton = Widgets.button("Vengeance", Theme.Accent, {
 		Name = "Revenge",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromOffset(330, REVENGE_HEIGHT),

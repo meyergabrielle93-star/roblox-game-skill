@@ -73,7 +73,7 @@ end
 
 Gear.Jetpack = {
 	name = "Jet pack",
-	description = "Maintiens Saut en l'air pour voler. Se recharge au sol.",
+	description = "Garde Saut appuyé en l'air pour voler.",
 	tech = "propulsion",
 	fuel = 3, -- secondes de vol
 	recharge = 2.5, -- secondes pour remplir le réservoir au sol
