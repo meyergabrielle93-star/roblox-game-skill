@@ -20,6 +20,7 @@ local Items = require(Shared.Items)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
 local Research = require(Shared.Research)
+local Net = require(Shared.Net)
 
 local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
@@ -75,14 +76,39 @@ local function attachCrate(player: Player): BasePart?
 	return crate
 end
 
+-- Alarme de la base pillée : elle sonne tant qu'un pilleur porte son butin (attribut "Alarm"
+-- du modèle de la base, avec la position du coffre dans "AlarmAt").
+local function refreshAlarm(plot: any)
+	local model = plot.slot and plot.slot.model
+	if not model then
+		return
+	end
+	local active = false
+	for _, carrier in carriers do
+		if carrier.sourcePlot == plot then
+			active = true
+			break
+		end
+	end
+	if active and plot.slot.vault then
+		model:SetAttribute("AlarmAt", plot.slot.vault.model:GetPivot().Position)
+	end
+	model:SetAttribute("Alarm", active)
+end
+RaidService.refreshAlarm = refreshAlarm
+
 local function setLoot(player: Player, carrier: Carrier?)
 	if carrier then
 		carriers[player] = carrier
+		refreshAlarm(carrier.sourcePlot)
 	else
 		local previous = carriers[player]
 		carriers[player] = nil
 		if previous and previous.crate then
 			previous.crate:Destroy()
+		end
+		if previous then
+			refreshAlarm(previous.sourcePlot)
 		end
 	end
 	if player.Parent == Players then
@@ -226,6 +252,8 @@ local function onRaid(player: Player, plot: any)
 	end
 	notify(player, "Butin : " .. loot .. ". Ramène-le chez toi sans mourir." .. hint, "success")
 	BaseService.effect(plot, "raided", amount)
+	-- explosion du coffre, entendue par tous ceux qui sont autour
+	Net.get("Effect"):FireAllClients("vaultBlast", plot.slot.vault.model:GetPivot().Position)
 	for _, member in plot.members do
 		notify(member, player.DisplayName .. " a pillé " .. loot .. ". Élimine-le pour le récupérer.", "error")
 	end

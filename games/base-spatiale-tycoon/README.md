@@ -403,10 +403,10 @@ Les tirs, impacts, constructions et météorites sont joués à l'endroit où il
 | `Error` | action refusée | ui error buzz | vide |
 | `Teleport` | téléportation | sci-fi teleport | son de secours |
 | `Invite` | invitation d'équipe | message notification chime | son de secours |
-| `Purchase` | achat | cash register purchase | rempli |
+| `Purchase` | achat d'un bouton de la base | cash register purchase | rempli |
 | `Build` | bâtiment qui apparaît | construction build pop | vide |
 | `Collect` | météorite récoltée, coffre vidé | coins collect | son de secours |
-| `CrystalPick` | cristal ramassé | crystal chime pickup | rempli |
+| `CrystalPick` | cristal ramassé (Pluie de cristaux) | crystal chime pickup | rempli |
 | `Meteor` | météorite qui tombe | meteor falling whoosh | vide |
 | `MeteorImpact` | météorite qui touche le sol | explosion rumble impact | vide |
 | `Rebirth` | saut hyperespace | rocket launch | vide |
@@ -421,7 +421,8 @@ Les tirs, impacts, constructions et météorites sont joués à l'endroit où il
 | `Zap` | barrière laser | electric zap shock | vide |
 | `Jetpack` | jet pack (en boucle) | jetpack thruster loop | vide |
 | `Revenge` | foudre de la Vengeance | thunder lightning strike | son de secours |
-| `Alarm` | alarme de pillage | alarm siren sci-fi | vide |
+| `VaultBlast` | explosion du coffre pillé | explosion fire blast | rempli |
+| `Alarm` | alarme de la base pillée, en boucle jusqu'à ce que le pilleur rentre ou meure | alarm siren sci-fi | rempli |
 | `RaidSuccess` | butin ramené | treasure loot success | vide |
 | `PackOpen` | ouverture d'un paquet | paper tear card pack | rempli |
 | `RareScientist` | scientifique Légendaire ou Mythique | magic reveal sparkle | rempli |
@@ -433,7 +434,7 @@ Les tirs, impacts, constructions et météorites sont joués à l'endroit où il
 | `Reward` | récompense récupérée | reward chest open | vide |
 | `SeasonTier` | palier du passe | level up chime | vide |
 | `Premium` | passe premium acheté | fanfare celebration | vide |
-| `NovaTalk` | NOVA qui parle (tutoriel) | robot beep blip | vide |
+| `NovaTalk` | voix de NOVA, une fois par phrase (tutoriel) | robot beep blip | rempli |
 | `Diploma` | diplôme du tutoriel | fanfare win | vide |
 | `CineWhoosh` | changement de plan des cinématiques | cinematic whoosh transition | vide |
 | `CineTitle` | titre du jeu à la fin de la cinématique | cinematic impact boom | vide |

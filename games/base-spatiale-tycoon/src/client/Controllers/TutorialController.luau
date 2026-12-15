@@ -477,7 +477,8 @@ function TutorialController.init()
 	local remote = Net.get("Tutorial")
 	local spokenStep = ""
 	local spokenAt = 0
-	local lastBlip = 0
+	local voice: Sound? = nil -- voix de NOVA en cours
+	local voiced = false -- déjà parlé pour cette phrase
 	local skipArmedAt = -math.huge
 	local active = false
 
@@ -544,6 +545,11 @@ function TutorialController.init()
 			if step ~= spokenStep then
 				spokenStep = step
 				spokenAt = os.clock()
+				voiced = false
+				if voice then
+					voice:Stop()
+					voice = nil
+				end
 			end
 			if line then
 				local count = math.floor((os.clock() - spokenAt) * TutorialController.TypeSpeed)
@@ -552,10 +558,13 @@ function TutorialController.init()
 				speech.Text = if count >= total
 					then full
 					else string.sub(full, 1, (utf8.offset(full, count + 1) or 1) - 1)
-				-- petit « bip » de NOVA pendant qu'elle écrit (un tous les 4 caractères)
-				if count < total and os.clock() - lastBlip > 4 / TutorialController.TypeSpeed then
-					lastBlip = os.clock()
-					Audio.play("NovaTalk")
+				-- NOVA « parle » pendant qu'elle écrit sa phrase, et se tait à la fin
+				if count < total and not voice and not voiced then
+					voiced = true
+					voice = Audio.play("NovaTalk")
+				elseif count >= total and voice then
+					voice:Stop()
+					voice = nil
 				end
 			end
 

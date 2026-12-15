@@ -419,6 +419,7 @@ function LaunchIntro.cues(scene: Scene): { Cue }
 		add(s.at, s.sound or "Shoot", 0.6)
 		add(s.at + BOLT_TIME, "Impact", if s.hit then 0.9 else 0.4)
 	end
+	add(Intro.Shots[3].from + 0.45, "VaultBlast", 0.9)
 	add(Intro.Shots[3].from + 0.5, "Alarm", 0.8)
 	add(Intro.TitleFrom, "CineTitle")
 	table.sort(list, function(x, y)

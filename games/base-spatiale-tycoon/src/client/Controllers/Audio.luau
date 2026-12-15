@@ -200,6 +200,79 @@ local function refreshAmbience()
 end
 
 -------------------------------------------------------------------------------------------------
+-- Alarme des bases pillées : sonne au coffre tant que le pilleur porte le butin
+-- (attributs "Alarm" et "AlarmAt" du modèle de la base). Les membres de la base l'entendent partout.
+
+type AlarmSounds = { world: Sound?, team: Sound?, anchor: Part? }
+local alarms: { [Instance]: AlarmSounds } = {}
+
+local function stopAlarm(model: Instance)
+	local current = alarms[model]
+	if not current then
+		return
+	end
+	alarms[model] = nil
+	for _, sound in { current.world, current.team } do
+		if sound then
+			sound:Stop()
+			sound:Destroy()
+		end
+	end
+	if current.anchor then
+		current.anchor:Destroy()
+	end
+end
+
+function Audio.updateAlarm(model: Instance)
+	local at = model:GetAttribute("AlarmAt")
+	local on = model:GetAttribute("Alarm") == true and sfxOn() and typeof(at) == "Vector3"
+	if not on then
+		stopAlarm(model)
+		return
+	end
+	if alarms[model] then
+		return
+	end
+	local current: AlarmSounds = {}
+	local anchor = Instance.new("Part")
+	anchor.Name = "Alarm"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.CFrame = CFrame.new(at :: Vector3)
+	anchor.Parent = anchorFolder()
+	current.anchor = anchor
+	current.world = Audio.loop("Alarm", anchor)
+	local plotId = model:GetAttribute("PlotId")
+	if plotId ~= nil and player:GetAttribute("PlotId") == plotId then
+		current.team = Audio.loop("Alarm", SoundService)
+		if current.team then
+			current.team.Volume *= 0.5
+		end
+	end
+	for _, sound in { current.world, current.team } do
+		if sound then
+			sound:Play()
+		end
+	end
+	alarms[model] = current
+end
+
+function Audio.alarmPlaying(model: Instance): boolean
+	return alarms[model] ~= nil
+end
+
+local function watchPlot(model: Instance)
+	model:GetAttributeChangedSignal("Alarm"):Connect(function()
+		Audio.updateAlarm(model)
+	end)
+	Audio.updateAlarm(model)
+end
+
+-------------------------------------------------------------------------------------------------
 -- Le joueur : touché, éliminé
 
 local function watchCharacter(character: Model)
@@ -228,6 +301,15 @@ function Audio.init()
 			Audio.refreshMusic()
 		elseif name == "Setting_sfx" then
 			refreshAmbience()
+			for model in alarms do
+				Audio.updateAlarm(model)
+			end
+			local plots = Workspace:FindFirstChild("Plots")
+			if plots then
+				for _, model in plots:GetChildren() do
+					Audio.updateAlarm(model)
+				end
+			end
 		end
 	end)
 	if player.Character then
@@ -236,6 +318,16 @@ function Audio.init()
 	player.CharacterAdded:Connect(watchCharacter)
 	refreshAmbience()
 	Audio.refreshMusic()
+	task.spawn(function()
+		local plots = Workspace:WaitForChild("Plots", 30)
+		if not plots then
+			return
+		end
+		for _, model in plots:GetChildren() do
+			watchPlot(model)
+		end
+		plots.ChildAdded:Connect(watchPlot)
+	end)
 	-- passage à la musique de l'Arène au début et à la fin des événements
 	task.spawn(function()
 		local last = arenaPhase()

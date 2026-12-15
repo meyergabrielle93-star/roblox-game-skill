@@ -57,7 +57,8 @@ Sounds.Effects = {
 	Revenge = { id = PING, volume = 0.8, search = "thunder lightning strike" },
 
 	-- Pillage
-	Alarm = { id = "", volume = 0.6, search = "alarm siren sci-fi" },
+	VaultBlast = { id = "rbxassetid://135777256354820", volume = 0.8, search = "explosion fire blast", spatial = true },
+	Alarm = { id = "rbxassetid://7084812679", volume = 0.6, search = "alarm siren sci-fi", loop = true },
 	RaidSuccess = { id = "", volume = 0.7, search = "treasure loot success" },
 
 	-- Recherche et paquets
@@ -75,7 +76,7 @@ Sounds.Effects = {
 	Reward = { id = "", volume = 0.6, search = "reward chest open" },
 	SeasonTier = { id = "", volume = 0.6, search = "level up chime" },
 	Premium = { id = "", volume = 0.7, search = "fanfare celebration" },
-	NovaTalk = { id = "", volume = 0.15, search = "robot beep blip", vary = 0.15 },
+	NovaTalk = { id = "rbxassetid://131140990880922", volume = 0.4, search = "robot beep blip" },
 	Diploma = { id = "", volume = 0.7, search = "fanfare win" },
 
 	-- Cinématiques

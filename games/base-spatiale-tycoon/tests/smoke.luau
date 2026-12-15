@@ -1773,6 +1773,18 @@ step("sons et textures", function()
 	assert(sound and sound.SoundId == "rbxassetid://4", "bruitage renseigné joué")
 	assert(sound.Parent and sound.Parent:IsA("BasePart"), "tir placé dans le monde")
 	Sounds.Effects.Shoot.id = savedShot
+	-- alarme en boucle tant que la base est pillée
+	local base = roblox.Instance.new("Model")
+	base:SetAttribute("PlotId", 3)
+	base:SetAttribute("AlarmAt", Vector3.new(10, 2, 10))
+	base:SetAttribute("Alarm", true)
+	Audio.updateAlarm(wrap(base))
+	assert(Audio.alarmPlaying(wrap(base)), "alarme lancée pendant le pillage")
+	Audio.updateAlarm(wrap(base))
+	base:SetAttribute("Alarm", false)
+	Audio.updateAlarm(wrap(base))
+	assert(not Audio.alarmPlaying(wrap(base)), "alarme coupée après le pillage")
+	assert(Sounds.Effects.Alarm.loop == true, "l'alarme est une boucle")
 
 	-- textures : vides par défaut ; remplies, elles créent une variante par matériau
 	local materials = roblox.Instance.new("MaterialService")

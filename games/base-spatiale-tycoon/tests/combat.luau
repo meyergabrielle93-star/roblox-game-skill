@@ -702,6 +702,16 @@ check(plotA.base.vault == 10000 - stolen, "Bob emporte " .. stolen)
 check(bob:GetAttribute("Loot") == stolen, "Bob porte le butin")
 check(movement > 0, "le pilleur est ralenti")
 check(RaidService.carrying(bob) == stolen, "butin suivi par le serveur")
+check(plotA.slot.model:GetAttribute("Alarm") == true, "l'alarme de la base d'Alice sonne")
+check(typeof(plotA.slot.model:GetAttribute("AlarmAt")) == "Vector3", "l'alarme sait où est le coffre")
+check(plotB.slot.model:GetAttribute("Alarm") ~= true, "pas d'alarme chez le pilleur")
+local blast = false
+for _, entry in sent do
+	if entry.remote == "Effect" and entry.args[1] == "vaultBlast" and typeof(entry.args[2]) == "Vector3" then
+		blast = true
+	end
+end
+check(blast, "explosion du coffre envoyée à tout le monde")
 plotA.slot.vault.raidPrompt.fire(bob)
 check(plotA.base.vault == 10000 - stolen, "pas de second pillage avec un butin sur le dos")
 
@@ -713,6 +723,7 @@ CombatService.damage(bob, 200, { player = alice, label = "Pistolet laser" })
 check(bob.Character.humanoid.Health == 0, "Bob est éliminé")
 check(plotA.base.vault == 10000, "le butin est revenu dans le coffre d'Alice")
 check(bob:GetAttribute("Loot") == 0, "Bob n'a plus de butin")
+check(plotA.slot.model:GetAttribute("Alarm") == false, "l'alarme s'arrête quand le pilleur meurt")
 check(alice.profile.Data.stats.kills == aliceKills + 1, "élimination comptée pour Alice")
 check(bob.profile.Data.stats.deaths == 1, "mort comptée pour Bob")
 
@@ -726,11 +737,13 @@ check(string.find(lastNotification(bob), "verrouillé", 1, true) ~= nil, "Bob sa
 advance(Config.Vault.raidCooldown + 1, 1)
 plotA.slot.vault.raidPrompt.fire(bob)
 check(bob:GetAttribute("Loot") == stolen, "nouveau pillage après le verrou")
+check(plotA.slot.model:GetAttribute("Alarm") == true, "l'alarme repart au nouveau pillage")
 local bobCredits = plotB.base.credits
 moveTo(bob, local2world(plotB, 0, 0))
 advance(0.5)
 check(plotB.base.credits == bobCredits + stolen, "butin déposé dans la base de Bob")
 check(bob:GetAttribute("Loot") == 0, "butin déposé")
+check(plotA.slot.model:GetAttribute("Alarm") == false, "l'alarme s'arrête quand le pilleur est rentré")
 check(bob.profile.Data.stats.raids == 1, "pillage réussi compté")
 
 -- un pilleur qui quitte son équipe perd son butin (rendu au coffre)

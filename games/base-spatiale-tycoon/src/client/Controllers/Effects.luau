@@ -442,10 +442,13 @@ function Effects.init()
 			Effects.burst(b + Vector3.new(0, 5, 0), Color3.fromRGB(255, 210, 70), 40)
 			Effects.floatingText(b + Vector3.new(0, 9, 0), "+" .. Format.credits(a), Color3.fromRGB(255, 210, 70))
 		elseif kind == "raidAlert" then
-			Effects.playSound("Alarm", 0.7)
+			Effects.playSound("Error", 0.7)
 			flash(Color3.fromRGB(255, 40, 40))
 		elseif kind == "raided" then
-			Effects.playSound("Alarm", 0.7)
+			flash(Color3.fromRGB(255, 40, 40)) -- l'alarme sonne ensuite en boucle (Audio)
+		elseif kind == "vaultBlast" and typeof(a) == "Vector3" then
+			Effects.playSound("VaultBlast", nil, a)
+			Effects.burst(a + Vector3.new(0, 3, 0), Color3.fromRGB(255, 150, 50), 45)
 		elseif kind == "raidSuccess" then
 			Effects.playSound("RaidSuccess")
 			flash(Color3.fromRGB(255, 210, 70))
