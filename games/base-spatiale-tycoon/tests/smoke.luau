@@ -678,7 +678,11 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Effects").init()
 	Notifications.init()
 	clientLoad("client/Controllers/Pads").init()
-	clientLoad("client/Controllers/Guide").init()
+	local Guide = clientLoad("client/Controllers/Guide")
+	Guide.init()
+	assert(Guide.hidden(nil, "running") and Guide.hidden(nil, "results"), "flèche cachée pendant les mini-jeux")
+	assert(not Guide.hidden(nil, "idle") and not Guide.hidden(nil, "announce") and not Guide.hidden("", nil), "flèche visible le reste du temps")
+	assert(Guide.hidden("build", "idle"), "flèche cachée pendant le tutoriel")
 	clientLoad("client/Controllers/ChatTags").init()
 	clientLoad("client/Controllers/Weapons").init()
 	clientLoad("client/Controllers/SkyController").init()
@@ -1321,6 +1325,47 @@ step("passe de saison et ambiance de Noël", function()
 		end
 	end
 	assert(rocks > 0 and caps == rocks, "neige sur chaque rocher (" .. caps .. "/" .. rocks .. ")")
+	-- décorations en plus : présentes, sans collision, transparentes aux tirs
+	local function count(folder: string, name: string): number
+		local n = 0
+		for _, d in decor:FindFirstChild(folder):GetDescendants() do
+			if d.Name == name then
+				n += 1
+			end
+		end
+		return n
+	end
+	local plotCount = #Workspace:FindFirstChild("Plots"):GetChildren()
+	assert(count("CandyCanes", "Wreath") >= plotCount * 2 * 2 * 10, "couronnes sur les portails des bases")
+	assert(count("CandyCanes", "CandyStripe") > plotCount * 12, "sucres d'orge sur piliers et lampadaires")
+	assert(count("FenceLights", "Bulb") > plotCount * 40, "guirlandes sur les clôtures : " .. count("FenceLights", "Bulb"))
+	assert(count("SnowGround", "SnowPatch") >= 20 and count("SnowGround", "SmallTree") >= 6, "neige et sapins au sol")
+	assert(count("HubShopDecor", "Snowman") == 2 and count("HubShopDecor", "GiftPile") == 4, "bonshommes de neige et cadeaux")
+	local decorParts = 0
+	for _, d in decor:GetDescendants() do
+		if d:IsA("BasePart") and d.Name ~= "Pedestal" then
+			decorParts += 1
+			assert(not d.CanCollide and not d.CanQuery and not d.CanTouch, "décor de Noël bloquant : " .. d.Name)
+		end
+	end
+	print(("décor de Noël : %d pièces"):format(decorParts))
+	-- aucune décoration au sol ne tombe sur un bouton d'achat, ni sur le point d'apparition
+	local hub = roblox.Vector3.new(hx, 0, hz)
+	for _, folderName in { "SnowGround", "HubShopDecor" } do
+		for _, d in decor:FindFirstChild(folderName):GetDescendants() do
+			if d:IsA("BasePart") then
+				local flat = roblox.Vector3.new(d.CFrame.Position.X, 0, d.CFrame.Position.Z)
+				assert((flat - hub).Magnitude > 12, "décor sur le point d'apparition")
+				for _, plot in Workspace:FindFirstChild("Plots"):GetChildren() do
+					local rel = plot.PrimaryPart.CFrame:PointToObjectSpace(d.CFrame.Position)
+					local inside = math.abs(rel.X) < Config.PlotSize.x / 2 + 2 and math.abs(rel.Z) < Config.PlotSize.z / 2 + 2
+					assert(not inside, "décor de Noël posé dans une base : " .. d.Name)
+				end
+				local sx, sz = Config.shopCenter()
+				assert((flat - roblox.Vector3.new(sx, 0, sz)).Magnitude > Config.Shop.radius + 1, "décor sur la boutique")
+			end
+		end
+	end
 	SeasonDecor.remove(world)
 	assert(world:FindFirstChild("SeasonDecor") == nil, "décor de Noël retiré")
 
@@ -1731,6 +1776,50 @@ step("cinématique de lancement : base filmée, personnages, tirs", function()
 	assert(gui:FindFirstChild("Title"):FindFirstChild("Main").TextTransparency < 0.5, "titre du jeu à la fin")
 	gui:Destroy()
 	world:Destroy()
+end)
+
+step("graphismes : dallage des bases et socles des bâtiments", function()
+	local Items = serverLoad("shared/Items")
+	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
+	local FloorTiles = serverLoad("server/Services/FloorTiles")
+	-- les socles ne recouvrent aucun bouton d'achat (rayon 2,5) au même niveau
+	local plinths = 0
+	for _, item in Items.List do
+		if ModelLibrary.hasPlinth(item) then
+			plinths += 1
+			local x, z, sx, sz = ModelLibrary.plinthArea(item)
+			for _, other in Items.List do
+				if other.padX and (other.padLevel or 0) == 0 then
+					local dx = math.max(math.abs(other.padX - x) - sx / 2, 0)
+					local dz = math.max(math.abs(other.padZ - z) - sz / 2, 0)
+					assert(dx * dx + dz * dz > 2.5 * 2.5, "le socle de " .. item.id .. " recouvre le bouton de " .. other.id)
+				end
+			end
+		end
+	end
+	assert(plinths >= 10, "socles sous les bâtiments : " .. plinths)
+	-- dallage : présent sur chaque base, sans collision, teint par le thème
+	local plots = Workspace:FindFirstChild("Plots")
+	local tiles = 0
+	for _, plot in plots:GetChildren() do
+		local static = plot:FindFirstChild("Static")
+		for _, d in static:GetChildren() do
+			if d.Name == "Tile" then
+				tiles += 1
+				assert(not d.CanCollide and not d.CanQuery, "une dalle bloque les tirs ou les joueurs")
+			end
+		end
+	end
+	assert(tiles >= 5 * 50, "dalles posées : " .. tiles)
+	local plot = plots:GetChildren()[1]
+	FloorTiles.paint(plot, roblox.Color3.fromRGB(200, 100, 50), roblox.Enum.Material.Snow)
+	for _, d in plot:FindFirstChild("Static"):GetChildren() do
+		if d.Name == "Tile" then
+			assert(d.Material == roblox.Enum.Material.Snow, "dalle teinte par le thème")
+		end
+	end
+	FloorTiles.paint(plot, roblox.Color3.fromRGB(126, 130, 140), roblox.Enum.Material.DiamondPlate)
+	print(string.format("      %d dalles, %d bâtiments sur socle", tiles, plinths))
 end)
 
 step("sons et textures", function()

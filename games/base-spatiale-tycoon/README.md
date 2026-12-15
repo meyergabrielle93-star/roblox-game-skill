@@ -18,7 +18,7 @@ sur un sol lunaire en gravité réduite.
 | **Combat** | Les équipes peuvent se battre. **5 armes** se débloquent en améliorant la base (voir plus bas). Les joueurs sans base ne peuvent ni attaquer ni être attaqués ; la **station d'apparition** et la **boutique de scientifiques** sont des **zones sûres**. |
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
 | **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les armures, le jet pack, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
-| **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. |
+| **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. Pendant la saison de Noël, le drapeau devient un **sapin** (même capture, même bonus) dont la guirlande et l'étoile prennent la couleur de l'équipe qui le tient. |
 | **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante** (plus **Livraison du Père Noël** pendant la saison). L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
 | **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
 | **Premiers pas** | À chaque connexion, une **cinématique de 10 s** présente le jeu (construction, combat, braquage), puis une de 13 s annonce la saison. « Passer » saute les deux. Un **nouveau joueur** enchaîne avec le **tutoriel** sur sa propre **station d'entraînement**, loin de la carte des autres (voir plus bas). |
@@ -131,7 +131,8 @@ revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages
 
 1. **1 minute avant**, une annonce s'affiche et le bandeau en haut de l'écran lance le compte à rebours.
 2. Tous les joueurs qui ont une base sont **téléportés dans l'Arène**, fermée par un **dôme d'énergie**.
-   Pendant l'événement : **pas de pillage**, pas de téléportation, le drapeau de l'Arène est figé,
+   Pendant l'événement : **pas de pillage**, pas de téléportation, le drapeau (ou le sapin) de l'Arène
+   **disparaît** pour laisser la place au mini-jeu, la **flèche guide est masquée**,
    et un joueur éliminé **réapparaît dans l'Arène**. Les joueurs sans base restent dehors.
 3. Après **3 minutes**, l'équipe au meilleur score gagne (égalité : plusieurs gagnants).
 4. Chacun est renvoyé dans sa base.
@@ -155,6 +156,10 @@ Réglages : `src/shared/Events.luau`.
 
 Active du **1er décembre 2026 au 15 janvier 2027** (les récompenses restent récupérables 7 jours de plus).
 Menu **🎄 Saison** (en haut du menu de gauche, avec une pastille quand une récompense attend).
+Pendant la saison, la carte se décore toute seule : sapin à la place du drapeau de l'Arène, sapin hologramme
+dans la station, bonshommes de neige, sapins et cadeaux autour de la boutique, guirlandes lumineuses sur les
+clôtures des bases, couronnes sur les portails, lampadaires en sucre d'orge, neige au sol et sur les rochers.
+Tout ce décor est sans collision et laisse passer les tirs ; il disparaît à la fin de la saison.
 
 - **30 paliers** gagnés avec des **⭐ étoiles de Noël** : 2 étoiles par minute de jeu, **3 défis du jour**
   et **3 défis de la semaine** (construire, piller, éliminer, gagner un événement, ouvrir des paquets…).
@@ -376,9 +381,13 @@ les 4,5 s. Il reste affiché au moins 2,5 s, propose « Passer » après 6 s et 
 
 - Éclairage **Future** et **matériaux 2022** de Roblox (réglés dans `default.project.json`) : ombres et reflets
   réalistes, textures modernes du sable, de la roche et du métal.
+- Ambiance de **crépuscule martien** : soleil bas et orangé, horizon qui rougeoie, étoiles visibles en haut.
+  L'heure se règle dans `Config.Lighting.clockTime` (18.3 ; 14 = plein jour, 0 = nuit).
+- Sol des bases en **dallage** deux tons avec **bandes de sécurité** jaune et noir à l'avant et à l'arrière
+  (`FloorTiles.luau`, teint par les thèmes) ; les bâtiments sont posés sur un **socle** en béton.
 - Le néon est réservé aux petits voyants ; les grandes bandes colorées sont en métal peint. Les boutons
   d'achat ne s'allument que lorsqu'on peut se les offrir.
-- Les bases sont entourées d'une clôture en métal ; le champ d'énergie n'est plus qu'un léger scintillement.
+- Les bases sont entourées d'une clôture en métal ; le champ d'énergie est presque invisible.
 - Les montagnes sont en **Terrain** (relief arrondi et naturel) ; une limite invisible ferme la carte.
 - Les bâtiments restent des assemblages de formes simples générées par code. Pour un rendu vraiment détaillé,
   remplace-les par des modèles 3D (dossier `CustomModels`, voir *Personnaliser*).
@@ -516,10 +525,11 @@ src/
 │       ├── RewardService    connexion quotidienne, temps de jeu, parrainage, bonus entre amis
 │       ├── TitleService     titre au-dessus de la tête (champions, Ambassadeur, saison)
 │       ├── SeasonService    passe de saison : étoiles, défis, paliers, calendrier, objets, achats et cadeaux
-│       ├── SeasonDecor      décor de Noël sur la carte (sapin hologramme, neige sur les rochers)
+│       ├── SeasonDecor      décor de Noël sur la carte (sapins, sapin de l'Arène, guirlandes, neige, bonshommes de neige)
 │       ├── DefenseService   barrières laser et tours de contrôle
 │       ├── RaidService      coffre-fort, pillage, butin
-│       ├── ArenaService     drapeau de l'Arène et bonus de revenus
+│       ├── ArenaService     drapeau de l'Arène (sapin à Noël, masqué pendant les événements) et bonus de revenus
+│       ├── FloorTiles       dallage et bandes de sécurité au sol des bases
 │       ├── TravelService    boutons de téléportation « Ma base » et « Boutique »
 │       ├── ThemeService     thèmes de base (Or, Glace, Lave, thèmes de saison)
 │       ├── ThemeDecor       décor ajouté par un thème (Atelier du Père Noël)

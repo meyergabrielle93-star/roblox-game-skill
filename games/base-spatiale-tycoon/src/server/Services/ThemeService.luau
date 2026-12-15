@@ -17,6 +17,7 @@ local Themes = require(Shared.Themes)
 
 local RateLimiter = require(script.Parent.RateLimiter)
 local ThemeDecor = require(script.Parent.ThemeDecor)
+local FloorTiles = require(script.Parent.FloorTiles)
 
 local ThemeService = {}
 
@@ -85,14 +86,14 @@ function ThemeService.apply(plot: any)
 	ThemeDecor.clear(plot.slot.model)
 	recolor(plot, ThemeService.accent(plot), target)
 	plot.accent = target
-	local floor = plot.slot.model.PrimaryPart
-	if floor then
-		floor.Color = Color3.fromRGB(theme.floorColor[1], theme.floorColor[2], theme.floorColor[3])
-		local ok, material = pcall(function()
-			return (Enum.Material :: any)[theme.floorMaterial]
-		end)
-		floor.Material = if ok and material then material else Enum.Material.DiamondPlate
-	end
+	local ok, material = pcall(function()
+		return (Enum.Material :: any)[theme.floorMaterial]
+	end)
+	FloorTiles.paint(
+		plot.slot.model,
+		Color3.fromRGB(theme.floorColor[1], theme.floorColor[2], theme.floorColor[3]),
+		if ok and material then material else Enum.Material.DiamondPlate
+	)
 	ThemeDecor.apply(plot.slot.model, theme.decor)
 	plot.slot.model:SetAttribute("Theme", theme.id)
 end

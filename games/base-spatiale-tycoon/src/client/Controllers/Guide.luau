@@ -125,11 +125,22 @@ local function viaElevator(plot: Model?, root: BasePart?, targetPart: BasePart?)
 	return targetPart, false
 end
 
-local function update()
-	-- pendant le tutoriel, c'est NOVA qui guide (TutorialController)
-	local tutorialStep = Players.LocalPlayer:GetAttribute("TutorialStep")
+-- La flèche se cache pendant le tutoriel (c'est NOVA qui guide) et pendant les mini-jeux
+-- de l'Arène (on ne peut rien acheter, tout le monde est sous le dôme).
+function Guide.hidden(tutorialStep: any, eventPhase: any): boolean
 	if typeof(tutorialStep) == "string" and tutorialStep ~= "" then
+		return true
+	end
+	return eventPhase == "running" or eventPhase == "results"
+end
+
+local function update()
+	local arena = State.arena()
+	if Guide.hidden(Players.LocalPlayer:GetAttribute("TutorialStep"), arena and arena:GetAttribute("EventPhase")) then
 		beam.Enabled = false
+		if Players.LocalPlayer:GetAttribute("TutorialStep") == nil or Players.LocalPlayer:GetAttribute("TutorialStep") == "" then
+			Hud.setHint(nil)
+		end
 		return
 	end
 	local root = rootPart()

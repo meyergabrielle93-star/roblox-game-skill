@@ -26,6 +26,7 @@ local Research = require(Shared.Research)
 local Spaceships = require(Shared.Spaceships)
 
 local ModelLibrary = require(script.Parent.ModelLibrary)
+local FloorTiles = require(script.Parent.FloorTiles)
 
 local part = ModelLibrary.part
 local vcyl = ModelLibrary.vcyl
@@ -66,6 +67,8 @@ export type ArenaInfo = {
 	model: Model,
 	flag: BasePart,
 	flagLabel: TextLabel,
+	flagGui: BillboardGui,
+	flagParts: { BasePart },
 	captureRing: BasePart,
 	center: Vector3,
 }
@@ -127,13 +130,13 @@ WorldBuilder.Planet = Planet
 
 local function setupLighting()
 	Workspace.Gravity = Config.Gravity
-	-- Nuit étoilée, mais un sol bien éclairé : forte lumière ambiante et horizon orangé.
-	Lighting.ClockTime = 0
+	-- Crépuscule martien : soleil bas et orangé, horizon qui rougeoie, premières étoiles en haut.
+	Lighting.ClockTime = Config.Lighting.clockTime
 	Lighting.GeographicLatitude = 20
-	Lighting.Brightness = 3
-	Lighting.Ambient = Color3.fromRGB(125, 112, 130)
-	Lighting.OutdoorAmbient = Color3.fromRGB(185, 165, 175)
-	Lighting.ExposureCompensation = 0.35
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(112, 100, 122)
+	Lighting.OutdoorAmbient = Color3.fromRGB(176, 150, 160)
+	Lighting.ExposureCompensation = 0.2
 	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.GlobalShadows = true
@@ -150,15 +153,20 @@ local function setupLighting()
 	sky.MoonAngularSize = 14
 	sky.Parent = Lighting
 
-	-- Atmosphère de la planète : lueur orange à l'horizon, ciel noir et étoilé au-dessus.
+	-- Atmosphère de la planète : horizon orange, ciel qui vire au violet puis au bleu nuit.
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.3
-	atmosphere.Offset = 0.15
-	atmosphere.Color = Color3.fromRGB(255, 165, 120)
-	atmosphere.Decay = Color3.fromRGB(130, 70, 110)
-	atmosphere.Glare = 0.3
-	atmosphere.Haze = 1.2
+	atmosphere.Density = 0.34
+	atmosphere.Offset = 0.22
+	atmosphere.Color = Color3.fromRGB(255, 172, 122)
+	atmosphere.Decay = Color3.fromRGB(112, 70, 122)
+	atmosphere.Glare = 0.55
+	atmosphere.Haze = 1.6
 	atmosphere.Parent = Lighting
+
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.06
+	rays.Spread = 0.6
+	rays.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.3
@@ -170,7 +178,7 @@ local function setupLighting()
 	color.Brightness = 0.03
 	color.Saturation = 0.02
 	color.Contrast = 0.12
-	color.TintColor = Color3.fromRGB(255, 246, 240)
+	color.TintColor = Color3.fromRGB(255, 240, 228)
 	color.Parent = Lighting
 end
 
@@ -922,29 +930,9 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 		Material = Enum.Material.DiamondPlate,
 	})
 	model.PrimaryPart = floor
-	-- dalles du sol (lignes de joints) pour casser l'aplat
-	for gx = -2, 2 do
-		part(static, {
-			Name = "Seam",
-			Size = Vector3.new(0.25, 0.04, Config.PlotSize.z - 4),
-			CFrame = o * CFrame.new(gx * 28, 0.02, 0),
-			Color = Color3.fromRGB(64, 67, 76),
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-			CastShadow = false,
-		})
-	end
-	for gz = -2, 2 do
-		part(static, {
-			Name = "Seam",
-			Size = Vector3.new(Config.PlotSize.x - 4, 0.04, 0.25),
-			CFrame = o * CFrame.new(0, 0.02, gz * 32),
-			Color = Color3.fromRGB(64, 67, 76),
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-			CastShadow = false,
-		})
-	end
+	-- dallage en deux tons et bandes de sécurité (la plaque de fond fait les joints)
+	FloorTiles.build(static, o, Vector2.new(Config.PlotSize.x, Config.PlotSize.z))
+	FloorTiles.paint(model, Color3.fromRGB(126, 130, 140), Enum.Material.DiamondPlate)
 	-- bordure en métal avec un fin filet de la couleur d'équipe
 	for _, side in { -1, 1 } do
 		part(static, {
@@ -963,14 +951,14 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 		})
 		part(static, {
 			Size = Vector3.new(Config.PlotSize.x - 3.2, 0.06, 0.3),
-			CFrame = o * CFrame.new(0, 0.03, side * (half.z - 1.9)),
+			CFrame = o * CFrame.new(0, 0.13, side * (half.z - 1.9)),
 			Color = color,
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		})
 		part(static, {
 			Size = Vector3.new(0.3, 0.06, Config.PlotSize.z - 3.2),
-			CFrame = o * CFrame.new(side * (half.x - 1.9), 0.03, 0),
+			CFrame = o * CFrame.new(side * (half.x - 1.9), 0.13, 0),
 			Color = color,
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
@@ -998,7 +986,7 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 			CFrame = o * CFrame.new(x, wallHeight / 2, z),
 			Color = color,
 			Material = Enum.Material.ForceField,
-			Transparency = 0.88, -- champ à peine visible : un léger scintillement
+			Transparency = 0.97, -- champ presque invisible : un léger reflet seulement
 			CastShadow = false,
 		})
 		-- les tirs traversent le champ d'énergie (les tours défendent aussi l'allée)
@@ -1248,13 +1236,13 @@ local function buildArena(parent: Instance): ArenaInfo
 		Transparency = 0.8,
 		CanCollide = false,
 	})
-	vcyl(arena, CFrame.new(0, 1.6, 0), 2, 8, {
+	local podium = vcyl(arena, CFrame.new(0, 1.6, 0), 2, 8, {
 		Name = "Podium",
 		Color = Color3.fromRGB(60, 64, 76),
 		Material = Enum.Material.Metal,
 	})
 	local poleHeight = 30
-	vcyl(arena, CFrame.new(0, 2.6 + poleHeight / 2, 0), poleHeight, 0.8, {
+	local pole = vcyl(arena, CFrame.new(0, 2.6 + poleHeight / 2, 0), poleHeight, 0.8, {
 		Name = "Pole",
 		Color = Color3.fromRGB(210, 215, 225),
 		Material = Enum.Material.Metal,
@@ -1284,7 +1272,15 @@ local function buildArena(parent: Instance): ArenaInfo
 	})
 
 	arena.Parent = parent
-	return { model = arena, flag = flag, flagLabel = flagLabel, captureRing = captureRing, center = center }
+	return {
+		model = arena,
+		flag = flag,
+		flagLabel = flagLabel,
+		flagGui = flagGui,
+		flagParts = { podium, pole, top, flag }, -- cachés pendant les mini-jeux (et le drapeau à Noël)
+		captureRing = captureRing,
+		center = center,
+	}
 end
 
 -- Allée lumineuse entre deux points (sol)

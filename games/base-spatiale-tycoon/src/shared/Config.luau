@@ -58,6 +58,11 @@ function Config.shopCenter(): (number, number)
 end
 
 Config.Gravity = 100 -- 196.2 = gravité normale de Roblox ; plus bas = sauts "lunaires"
+
+-- Lumière : heure fixe de la journée (0 = minuit, 12 = midi). 18.3 = crépuscule, soleil bas.
+Config.Lighting = {
+	clockTime = 18.3,
+}
 Config.WalkSpeed = 18
 Config.JumpHeight = 10
 

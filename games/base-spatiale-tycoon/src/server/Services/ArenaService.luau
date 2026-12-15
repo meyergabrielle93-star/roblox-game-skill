@@ -8,12 +8,17 @@
 	  - Si le cercle est vide, la progression redescend. L'équipe qui tient le drapeau le garde
 	    tant qu'on ne le lui prend pas (ou qu'elle quitte le serveur).
 
+	Pendant la saison de Noël (attribut Season de Workspace), le drapeau devient un sapin, qui se
+	prend de la même façon. Pendant les mini-jeux (ArenaService.paused), drapeau et sapin
+	disparaissent : il ne reste que l'Arène.
+
 	État répliqué sur le modèle Workspace.World.Arena :
-	  OwnerPlotId, CapturePlotId, CaptureProgress (0..1), Contested
+	  OwnerPlotId, CapturePlotId, CaptureProgress (0..1), Contested, Prize ("flag", "tree", "hidden")
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -21,6 +26,7 @@ local Net = require(Shared.Net)
 
 local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
+local SeasonDecor = require(script.Parent.SeasonDecor)
 
 local ArenaService = {}
 
@@ -45,6 +51,79 @@ local function teamLabel(plot: any): string
 	return if typeof(name) == "string" and name ~= "" then name else "Base " .. plot.id
 end
 
+-------------------------------------------------------------------------------------------------
+-- Apparence : drapeau, sapin (Noël) ou rien (mini-jeux)
+
+local tree: Model? = nil
+local look = ""
+
+local function seasonOn(): boolean
+	local season = Workspace:GetAttribute("Season")
+	return typeof(season) == "string" and season ~= ""
+end
+
+-- « drapeau » ou « sapin » selon la période.
+function ArenaService.prizeName(): string
+	return if seasonOn() then "sapin" else "drapeau"
+end
+
+local function labelText(): string
+	if owner then
+		local bonus = math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
+		return teamLabel(owner) .. "\n+" .. bonus .. " %"
+	end
+	return if seasonOn() then "Sapin libre" else "Drapeau libre"
+end
+
+local function setShown(part: BasePart, shown: boolean)
+	if part:GetAttribute("BaseTransparency") == nil then
+		part:SetAttribute("BaseTransparency", part.Transparency)
+		part:SetAttribute("BaseCollide", part.CanCollide)
+	end
+	part.Transparency = if shown then part:GetAttribute("BaseTransparency") :: number else 1
+	part.CanCollide = shown and part:GetAttribute("BaseCollide") == true
+end
+
+-- Ce qui doit se voir au centre de l'Arène en ce moment.
+function ArenaService.wantedLook(): string
+	if ArenaService.paused then
+		return "hidden"
+	end
+	return if seasonOn() then "tree" else "flag"
+end
+
+function ArenaService.tree(): Model?
+	return tree
+end
+
+function ArenaService.refreshLook()
+	local want = ArenaService.wantedLook()
+	if want == look then
+		return
+	end
+	look = want
+	for index, part in arena.flagParts do
+		-- le podium reste sous le sapin ; le mât, la boule et le drapeau partent
+		setShown(part, want == "flag" or (want == "tree" and index == 1))
+	end
+	if want == "hidden" then
+		arena.captureRing.Transparency = 1
+	end
+	arena.flagGui.Enabled = want ~= "hidden"
+	if want == "tree" then
+		if not tree then
+			tree = SeasonDecor.buildFlagTree(arena.center)
+		end
+		local t = tree :: Model
+		SeasonDecor.paintFlagTree(t, if owner then owner.slot.color else nil)
+		t.Parent = arena.model
+	elseif tree then
+		tree.Parent = nil
+	end
+	arena.flagLabel.Text = labelText()
+	arena.model:SetAttribute("Prize", want)
+end
+
 local function setOwner(plot: any?)
 	local previous = owner
 	owner = plot
@@ -63,19 +142,21 @@ local function setOwner(plot: any?)
 	arena.model:SetAttribute("OwnerPlotId", if plot then plot.id else 0)
 	arena.flag.Color = if plot then plot.slot.color else NEUTRAL
 	arena.flag.Material = Enum.Material.Fabric -- tissu aux couleurs de l'équipe (sans néon)
+	if tree then
+		SeasonDecor.paintFlagTree(tree, if plot then plot.slot.color else nil)
+	end
 	local bonus = math.floor((Config.Arena.bonus - 1) * 100 + 0.5)
-	arena.flagLabel.Text = if plot
-		then teamLabel(plot) .. "\n+" .. bonus .. " %"
-		else "Drapeau libre"
+	arena.flagLabel.Text = labelText()
 	arena.flagLabel.TextColor3 = if plot then plot.slot.color else NEUTRAL
+	local prize = ArenaService.prizeName()
 
 	local effect = Net.get("Effect")
 	for _, player in Players:GetPlayers() do
 		if plot then
-			notify(player, teamLabel(plot) .. " prend le drapeau (+" .. bonus .. " %).", if plot.members[1] == player or plot.members[2] == player then "success" else "info")
+			notify(player, teamLabel(plot) .. " prend le " .. prize .. " (+" .. bonus .. " %).", if plot.members[1] == player or plot.members[2] == player then "success" else "info")
 			effect:FireClient(player, "flag", plot.id)
 		elseif previous then
-			notify(player, "Le drapeau est libre.", "info")
+			notify(player, "Le " .. prize .. " est libre.", "info")
 		end
 	end
 end
@@ -84,6 +165,7 @@ end
 ArenaService.paused = false
 
 local function step()
+	ArenaService.refreshLook()
 	if ArenaService.paused then
 		arena.model:SetAttribute("CapturePlotId", 0)
 		arena.model:SetAttribute("CaptureProgress", 0)
@@ -160,6 +242,8 @@ local function step()
 	end
 end
 
+ArenaService.step = step
+
 function ArenaService.init(allPlots: { any }, deps: { BaseService: any, notify: any, arena: any })
 	plots = allPlots
 	BaseService = deps.BaseService
@@ -168,6 +252,7 @@ function ArenaService.init(allPlots: { any }, deps: { BaseService: any, notify: 
 	for _, plot in plots do
 		plot.hasFlag = false
 	end
+	ArenaService.refreshLook()
 	task.spawn(function()
 		while true do
 			task.wait(TICK)

@@ -359,11 +359,12 @@ local function refreshFlag()
 	local contested = arena:GetAttribute("Contested") == true
 	local myId = player:GetAttribute("PlotId")
 	local text: string
+	local prize = if arena:GetAttribute("Prize") == "tree" then "Sapin" else "Drapeau"
 	if typeof(ownerId) == "number" and ownerId ~= 0 then
 		local name = teamNameOf(ownerId)
-		text = if ownerId == myId then "Drapeau : ton équipe" else "Drapeau : " .. name
+		text = prize .. " : " .. (if ownerId == myId then "ton équipe" else name)
 	else
-		text = "Drapeau libre"
+		text = prize .. " libre"
 	end
 	if contested then
 		text ..= "  ·  ⚔️ contesté"

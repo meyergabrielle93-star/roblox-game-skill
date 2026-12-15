@@ -28,7 +28,7 @@ Themes.List = {
 		passKey = nil,
 		description = "Aux couleurs de ton équipe.",
 		accent = nil,
-		floorColor = { 82, 86, 96 },
+		floorColor = { 126, 130, 140 },
 		floorMaterial = "DiamondPlate",
 	},
 	{

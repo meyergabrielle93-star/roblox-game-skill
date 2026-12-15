@@ -828,6 +828,31 @@ plotB.status = "free"
 plotB.members = {}
 advance(0.25)
 check(arena:GetAttribute("OwnerPlotId") == 0, "drapeau libéré quand l'équipe part")
+
+-- Noël : le drapeau devient un sapin, qui se prend pareil
+local arenaInfo = WorldBuilder.arena
+eq(arena:GetAttribute("Prize"), "flag", "drapeau hors saison")
+workspaceAttributes.Season = "noel"
+advance(0.25)
+eq(arena:GetAttribute("Prize"), "tree", "sapin pendant la saison")
+local tree = ArenaService.tree()
+check(tree ~= nil and tree.Parent == arena, "le sapin est planté au centre de l'Arène")
+check(arenaInfo.flag.Transparency == 1 and not arenaInfo.flagParts[2].CanCollide, "le mât et le drapeau disparaissent")
+check(arenaInfo.flagParts[1].Transparency < 1, "le podium reste sous le sapin")
+eq(arenaInfo.flagLabel.Text, "Sapin libre", "étiquette du sapin")
+moveTo(alice, Vector3.new(2, 3, 0))
+advance(Config.Arena.captureTime + 1)
+check(arena:GetAttribute("OwnerPlotId") == plotA.id, "Alice prend le sapin")
+check(string.find(lastNotification(alice), "sapin", 1, true) ~= nil, "annonce : le sapin")
+local star = tree and tree:FindFirstChild("Star")
+check(star ~= nil and star.Color == plotA.slot.color, "l'étoile prend la couleur de l'équipe")
+check(plotA.hasFlag == true, "le sapin donne le même bonus")
+workspaceAttributes.Season = ""
+advance(0.25)
+eq(arena:GetAttribute("Prize"), "flag", "retour au drapeau après la saison")
+check(tree and tree.Parent == nil, "le sapin est retiré")
+check(arenaInfo.flag.Transparency < 1 and arenaInfo.flag.Color == plotA.slot.color, "le drapeau revient aux couleurs de l'équipe")
+moveTo(alice, local2world(plotA, 0, 0))
 plotB.status = "active"
 plotB.members = { bob }
 
@@ -1822,6 +1847,9 @@ check(aliceSpot < Config.Arena.radius and aliceSpot > Config.Arena.captureRadius
 check(flatDistance(carl.Character.root.Position) > Config.Arena.radius + 6, "Carl sort de l'Arène avant la fermeture")
 check(arenaModel.Parent:FindFirstChild("EventDome") ~= nil, "le dôme ferme l'Arène")
 check(ArenaService.paused, "le drapeau de l'Arène est figé")
+eq(arenaModel:GetAttribute("Prize"), "hidden", "drapeau et sapin cachés pendant le mini-jeu")
+check(WorldBuilder.arena.flagParts[2].Transparency == 1 and WorldBuilder.arena.flagParts[1].Transparency == 1, "il ne reste que l'Arène")
+check(not WorldBuilder.arena.flagGui.Enabled, "plus d'étiquette au centre")
 local raidAmount, raidReason = RaidService.raidCheck(bob, plotA)
 check(raidAmount == 0 and raidReason ~= nil and string.find(raidReason, "événement", 1, true) ~= nil, "pas de pillage pendant l'événement")
 local canTravel, travelReason = TravelService.check(alice, "base")
@@ -1860,6 +1888,9 @@ advance(Events.resultsTime + 0.5)
 eq(EventService.phase(), "idle", "retour au calme")
 eq(arenaModel.Parent:FindFirstChild("EventDome"), nil, "le dôme disparaît")
 check(not ArenaService.paused, "le drapeau de l'Arène redevient prenable")
+advance(0.25)
+eq(arenaModel:GetAttribute("Prize"), "flag", "le drapeau revient après le mini-jeu")
+check(WorldBuilder.arena.flagParts[2].CanCollide == true, "le mât redevient solide")
 check((alice.Character.root.Position - plotA.slot.spawnCFrame.Position).Magnitude < 1, "chacun rentre dans sa base")
 check(arenaModel:GetAttribute("EventNextAt") > clock, "prochain événement programmé")
 -- Drapeau d'or : Bob le prend, le garde, le perd

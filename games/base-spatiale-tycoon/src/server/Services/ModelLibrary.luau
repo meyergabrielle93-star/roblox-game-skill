@@ -1061,6 +1061,46 @@ local function customTemplate(itemId: string): Model?
 	return nil
 end
 
+-- Socle sous les bâtiments posés au sol (pas sur les tapis, ni dans la tour) : une dalle
+-- de béton avec un liseré de métal, pour qu'ils ne semblent pas posés à même le sol.
+ModelLibrary.PlinthMargin = 1
+local PLINTH_KINDS = { passive = true, multiplier = true, research = true, tower = true }
+
+function ModelLibrary.hasPlinth(item: Items.Item): boolean
+	return PLINTH_KINDS[item.kind] == true
+		and (item.level == nil or item.level == 0)
+		and not TowerModels.has(item.id)
+		and item.footprint ~= nil
+end
+
+-- Emprise du socle (x, z, sx, sz) dans le repère de la base.
+function ModelLibrary.plinthArea(item: Items.Item): (number, number, number, number)
+	local margin = ModelLibrary.PlinthMargin
+	return item.x, item.z, item.footprint.x + margin * 2, item.footprint.z + margin * 2
+end
+
+function ModelLibrary.addPlinth(model: Model, o: CFrame, item: Items.Item)
+	local x, z, sx, sz = ModelLibrary.plinthArea(item)
+	for _, spec in {
+		{ name = "PlinthRim", size = Vector3.new(sx + 0.6, 0.25, sz + 0.6), y = 0.125, color = Color3.fromRGB(150, 154, 164), material = Enum.Material.Metal },
+		{ name = "Plinth", size = Vector3.new(sx, 0.45, sz), y = 0.225, color = Color3.fromRGB(78, 80, 88), material = Enum.Material.Concrete },
+	} do
+		local p = Instance.new("Part")
+		p.Name = spec.name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Size = spec.size
+		p.CFrame = o * CFrame.new(x, spec.y, z)
+		p.Color = spec.color
+		p.Material = spec.material
+		p.Parent = model
+	end
+end
+
 function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, plotColor: Color3): Model
 	local template = if item.kind ~= "line" then customTemplate(item.id) else nil
 	local model: Model
@@ -1094,6 +1134,9 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	model:SetAttribute("ItemId", item.id)
 	if not template then
 		ModelLibrary.calmNeon(model)
+	end
+	if ModelLibrary.hasPlinth(item) then
+		ModelLibrary.addPlinth(model, o, item)
 	end
 	model.Parent = parent
 	return model
