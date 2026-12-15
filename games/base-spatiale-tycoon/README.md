@@ -403,28 +403,28 @@ Les tirs, impacts, constructions et météorites sont joués à l'endroit où il
 | `Error` | action refusée | ui error buzz | vide |
 | `Teleport` | téléportation | sci-fi teleport | son de secours |
 | `Invite` | invitation d'équipe | message notification chime | son de secours |
-| `Purchase` | achat | cash register purchase | son de secours |
+| `Purchase` | achat | cash register purchase | rempli |
 | `Build` | bâtiment qui apparaît | construction build pop | vide |
 | `Collect` | météorite récoltée, coffre vidé | coins collect | son de secours |
-| `CrystalPick` | cristal ramassé | crystal chime pickup | vide |
+| `CrystalPick` | cristal ramassé | crystal chime pickup | rempli |
 | `Meteor` | météorite qui tombe | meteor falling whoosh | vide |
 | `MeteorImpact` | météorite qui touche le sol | explosion rumble impact | vide |
 | `Rebirth` | saut hyperespace | rocket launch | vide |
 | `Airdrop` | largage | parachute drop crate | son de secours |
-| `Shoot` | tir | laser gun shot | vide |
+| `Shoot` | tir | laser gun shot | rempli |
 | `ShootHeavy` | tir du fusil à rail ou du canon à ions | railgun heavy laser shot | vide |
 | `Melee` | coup de matraque | punch swing whoosh | vide |
 | `TowerShot` | tir d'une tour | turret laser shot | vide |
 | `Impact` | impact d'un tir | laser impact hit | vide |
 | `Hurt` | tu es touché | hurt damage hit | vide |
-| `Eliminated` | tu es éliminé | game over knockout | vide |
+| `Eliminated` | tu es éliminé | game over knockout | rempli |
 | `Zap` | barrière laser | electric zap shock | vide |
 | `Jetpack` | jet pack (en boucle) | jetpack thruster loop | vide |
 | `Revenge` | foudre de la Vengeance | thunder lightning strike | son de secours |
 | `Alarm` | alarme de pillage | alarm siren sci-fi | vide |
 | `RaidSuccess` | butin ramené | treasure loot success | vide |
-| `PackOpen` | ouverture d'un paquet | paper tear card pack | son de secours |
-| `RareScientist` | scientifique rare | magic reveal sparkle | son de secours |
+| `PackOpen` | ouverture d'un paquet | paper tear card pack | rempli |
+| `RareScientist` | scientifique Légendaire ou Mythique | magic reveal sparkle | rempli |
 | `Research` | avancée terminée | level up success | son de secours |
 | `EventAnnounce` | annonce d'un événement | countdown beep | vide |
 | `EventStart` | début d'un événement | air horn start | vide |
@@ -438,15 +438,16 @@ Les tirs, impacts, constructions et météorites sont joués à l'endroit où il
 | `CineWhoosh` | changement de plan des cinématiques | cinematic whoosh transition | vide |
 | `CineTitle` | titre du jeu à la fin de la cinématique | cinematic impact boom | vide |
 | `SleighBells` | traîneau du Père Noël (cinématique de saison) | sleigh bells | vide |
+| `SantaLaugh` | « Ho ho ho ! » (cinématique de saison, Livraison du Père Noël) | santa claus ho ho ho | rempli |
 | `Ambience` | ambiance de fond (en boucle, très bas) | space ambience wind loop | vide |
 
 ### Musiques (`Sounds.Music`)
 
 | Emplacement | Quand |
 |---|---|
-| `Game` | en jeu, tout le temps |
-| `Arena` | pendant un mini-jeu de l'Arène (fondu depuis et vers la musique du jeu) |
-| `Christmas` | pendant la cinématique de la saison de Noël |
+| `Game` | en jeu, tout le temps (*Futuristic Electronica Downtempo Relax*) |
+| `Arena` | pendant un mini-jeu de l'Arène, avec un fondu (*Running Faster A*) |
+| `Christmas` | pendant la cinématique de la saison de Noël (*Santa's Sleigh*) |
 
 Pour mettre tes propres bandes son : *Creator Dashboard > Créations > Développement > Audio > Importer*, ou dans Studio *Fenêtre > Gestionnaire de ressources > Importer*. Une fois la modération passée, copie l'identifiant et colle-le dans `id`. Une musique vide laisse jouer celle du jeu. Le réglage « Musique » du menu Réglages coupe tout.
 

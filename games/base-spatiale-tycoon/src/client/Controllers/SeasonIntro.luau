@@ -41,6 +41,7 @@ local playing = false
 local done = false
 
 SeasonIntro.BellsAt = 4.3 -- grelots juste avant le plan du traîneau
+SeasonIntro.LaughAt = 5.6 -- « Ho ho ho ! » pendant le plan du traîneau
 
 -- La cinématique se joue-t-elle ? (saison en cours ; elle repasse à chaque connexion)
 function SeasonIntro.shouldPlay(time: number): boolean
@@ -339,6 +340,7 @@ function SeasonIntro.play(home: CFrame?)
 	SeasonIntro.hideMapLabels(Workspace)
 	Audio.setMusicOverride("Christmas")
 	local bells = false
+	local laughed = false
 	local started = os.clock()
 	local connection: RBXScriptConnection? = nil
 	local skip = gui:FindFirstChild("Skip") :: TextButton
@@ -365,6 +367,10 @@ function SeasonIntro.play(home: CFrame?)
 		if not bells and t >= SeasonIntro.BellsAt then
 			bells = true
 			Audio.play("SleighBells")
+		end
+		if not laughed and t >= SeasonIntro.LaughAt then
+			laughed = true
+			Audio.play("SantaLaugh")
 		end
 		local eye, target = SeasonIntro.cameraAt(t, SkyController.sleighFrame(), homeFrame)
 		camera.CFrame = CFrame.lookAt(eye, target)

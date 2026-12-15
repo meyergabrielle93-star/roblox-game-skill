@@ -35,23 +35,23 @@ Sounds.Effects = {
 	Invite = { id = PING, volume = 0.5, search = "message notification chime" },
 
 	-- Économie et construction
-	Purchase = { id = PING, volume = 0.6, search = "cash register purchase" },
+	Purchase = { id = "rbxassetid://87437544236708", volume = 0.6, search = "cash register purchase" },
 	Build = { id = "", volume = 0.7, search = "construction build pop", spatial = true, vary = 0.06 },
 	Collect = { id = PING, volume = 0.6, search = "coins collect" },
-	CrystalPick = { id = "", volume = 0.5, search = "crystal chime pickup", vary = 0.1 },
+	CrystalPick = { id = "rbxassetid://92385442379609", volume = 0.5, search = "crystal chime pickup", vary = 0.1 },
 	Meteor = { id = "", volume = 0.7, search = "meteor falling whoosh", spatial = true },
 	MeteorImpact = { id = "", volume = 0.8, search = "explosion rumble impact", spatial = true, vary = 0.08 },
 	Rebirth = { id = "", volume = 0.8, search = "rocket launch" },
 	Airdrop = { id = PING, volume = 0.6, search = "parachute drop crate" },
 
 	-- Combat
-	Shoot = { id = "", volume = 0.5, search = "laser gun shot", spatial = true, vary = 0.08 },
+	Shoot = { id = "rbxassetid://6603571443", volume = 0.5, search = "laser gun shot", spatial = true, vary = 0.08 },
 	ShootHeavy = { id = "", volume = 0.6, search = "railgun heavy laser shot", spatial = true, vary = 0.05 },
 	Melee = { id = "", volume = 0.5, search = "punch swing whoosh", spatial = true, vary = 0.1 },
 	TowerShot = { id = "", volume = 0.5, search = "turret laser shot", spatial = true, vary = 0.08 },
 	Impact = { id = "", volume = 0.45, search = "laser impact hit", spatial = true, vary = 0.12 },
 	Hurt = { id = "", volume = 0.5, search = "hurt damage hit", vary = 0.08 },
-	Eliminated = { id = "", volume = 0.6, search = "game over knockout" },
+	Eliminated = { id = "rbxassetid://140695149439373", volume = 0.6, search = "game over knockout" },
 	Zap = { id = "", volume = 0.5, search = "electric zap shock" },
 	Jetpack = { id = "", volume = 0.4, search = "jetpack thruster loop", loop = true },
 	Revenge = { id = PING, volume = 0.8, search = "thunder lightning strike" },
@@ -61,8 +61,8 @@ Sounds.Effects = {
 	RaidSuccess = { id = "", volume = 0.7, search = "treasure loot success" },
 
 	-- Recherche et paquets
-	PackOpen = { id = PING, volume = 0.6, search = "paper tear card pack" },
-	RareScientist = { id = PING, volume = 0.7, search = "magic reveal sparkle" },
+	PackOpen = { id = "rbxassetid://9117638521", volume = 0.6, search = "paper tear card pack" },
+	RareScientist = { id = "rbxassetid://72777660773179", volume = 0.7, search = "magic reveal sparkle" },
 	Research = { id = PING, volume = 0.6, search = "level up success" },
 
 	-- Événements de l'Arène
@@ -82,6 +82,7 @@ Sounds.Effects = {
 	CineWhoosh = { id = "", volume = 0.5, search = "cinematic whoosh transition" },
 	CineTitle = { id = "", volume = 0.7, search = "cinematic impact boom" },
 	SleighBells = { id = "", volume = 0.5, search = "sleigh bells" },
+	SantaLaugh = { id = "rbxassetid://138079767", volume = 0.7, search = "santa claus ho ho ho" },
 
 	-- Ambiance (en boucle, très bas)
 	Ambience = { id = "", volume = 0.15, search = "space ambience wind loop", loop = true },
@@ -89,9 +90,9 @@ Sounds.Effects = {
 
 -- Musiques (en boucle). Fondu de l'une à l'autre selon ce qui se passe.
 Sounds.Music = {
-	Game = { id = "", volume = 0.3, search = "bande son du jeu" },
-	Arena = { id = "", volume = 0.35, search = "bande son des mini-jeux (événements de l'Arène)" },
-	Christmas = { id = "", volume = 0.45, search = "bande son du trailer de Noël (cinématique de saison)" },
+	Game = { id = "rbxassetid://107671305876760", volume = 0.3, search = "bande son du jeu" },
+	Arena = { id = "rbxassetid://1847683499", volume = 0.35, search = "bande son des mini-jeux (événements de l'Arène)" },
+	Christmas = { id = "rbxassetid://9038470580", volume = 0.45, search = "bande son du trailer de Noël (cinématique de saison)" },
 }
 
 return Sounds

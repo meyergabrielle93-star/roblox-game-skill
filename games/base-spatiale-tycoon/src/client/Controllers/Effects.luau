@@ -142,7 +142,7 @@ function Effects.revealScientist(kindId: string, recruiter: string, isNew: boole
 	local pack = Research.PackById[kind.pack]
 	local color = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
 	local rank = Research.RarityRank[rarityId] or 1
-	Effects.playSound(if rank >= 3 then "RareScientist" else "Purchase", 0.7)
+	Effects.playSound(if rank >= 4 then "RareScientist" else "Purchase", 0.7)
 	if rank >= 4 then
 		flash(color)
 	end
@@ -481,6 +481,9 @@ function Effects.init()
 		elseif kind == "eventStart" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("EventStart")
+			if a == "delivery" then
+				Effects.playSound("SantaLaugh")
+			end
 			flash(Color3.fromRGB(255, 200, 60))
 			Effects.banner(event.icon .. " " .. string.upper(event.name), event.description, Color3.fromRGB(255, 90, 90), 6)
 		elseif kind == "eventEnd" and typeof(a) == "string" and Events.ById[a] then

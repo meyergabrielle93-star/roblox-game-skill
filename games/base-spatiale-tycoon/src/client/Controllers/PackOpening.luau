@@ -543,7 +543,7 @@ function PackOpening.run(scene: Scene, fast: boolean?)
 			starRain(scene, style.stars)
 		end
 		spinRays(scene)
-		scene.play(if scene.rank >= 3 then "RareScientist" else "Purchase", 0.6 + scene.rank * 0.08)
+		scene.play(if scene.rank >= 4 then "RareScientist" else "Purchase", 0.6 + scene.rank * 0.08)
 		if style.screenShake then
 			shakeScreen(scene, 0.6, 16)
 		else
