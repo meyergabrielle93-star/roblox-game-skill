@@ -517,7 +517,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		local px, pz = Config.plotCenter(index)
 		table.insert(zones, { center = Vector3.new(px, 0, pz), radius = halfDiagonal + 2, name = "base " .. index })
 	end
-	local decorNames = { Rock = true, Spire = true, SpireTop = true, Crystal = true }
+	local decorNames = { Rock = true, Spire = true, SpireTop = true, Column = true }
 	local checked, pads = 0, 0
 	local function checkFootprint(position: Vector3, radius: number, what: string)
 		local flat = Vector3.new(position.X, 0, position.Z)
@@ -2150,7 +2150,7 @@ step("graphismes : dallage des bases et socles des bâtiments", function()
 	print(string.format("      %d dalles, %d bâtiments sur socle", tiles, plinths))
 end)
 
-step("sol en relief lisse, facettes de secours et arbres extraterrestres", function()
+step("sol en relief lisse, facettes de secours et orgues de basalte", function()
 	local Config = serverLoad("shared/Config")
 	local PlanetSurface = serverLoad("server/Services/PlanetSurface")
 	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
@@ -2269,23 +2269,25 @@ step("sol en relief lisse, facettes de secours et arbres extraterrestres", funct
 	-- le sol de secours et l'horizon sont sous le relief
 	local ground = Workspace:FindFirstChild("PlanetGround", true)
 	assert(ground and ground.CFrame.Position.Y + ground.Size.X / 2 < base - 0.2, "sol de secours au-dessus du relief")
-	-- arbres : posés au sol, feuillage rond qui se balance, sans collision
-	local trees = 0
+	-- style réaliste : pas d'arbres fluo ni de cristaux lumineux, des orgues de basalte posées au sol
+	local trees, columns3 = 0, 0
 	for _, d in Workspace:GetDescendants() do
-		if d:IsA("Model") and d.Name == "AlienTree" then
+		if d:IsA("Model") and (d.Name == "AlienTree" or d.Name == "Crystals") then
 			trees += 1
-			assert(d:GetAttribute("Sway") and d:FindFirstChild("Crown"), "feuillage animé")
-			local foot = d.PrimaryPart.CFrame.Position - roblox.Vector3.new(0, d.PrimaryPart.Size.X / 2, 0)
-			local h = WorldBuilder.groundHeight(foot.X, foot.Z)
-			assert(foot.Y <= h + 0.05 and foot.Y > h - 1, "arbre qui flotte ou s'enfonce")
-			for _, leaf in d.Crown:GetChildren() do
-				assert(not leaf.CanCollide, "feuillage bloquant")
-				assert(leaf.Shape == roblox.Enum.PartType.Ball, "feuillage arrondi")
+		elseif d:IsA("Model") and d.Name == "BasaltColumns" then
+			columns3 += 1
+			for _, column in d:GetChildren() do
+				assert(column.Material ~= roblox.Enum.Material.Neon and column.Material ~= roblox.Enum.Material.Glass, "colonne de basalte lumineuse")
+				assert(column:FindFirstChildWhichIsA("Light") == nil, "colonne de basalte éclairée")
+				local foot = column.CFrame.Position - column.CFrame.UpVector * (column.Size.Y / 2)
+				local h = WorldBuilder.groundHeight(foot.X, foot.Z)
+				assert(foot.Y <= h + 0.5 and foot.Y > h - 2, "colonne qui flotte ou s'enfonce")
 			end
 		end
 	end
-	assert(trees >= 12, "arbres : " .. trees)
-	print(string.format("      %d colonnes de relief (%d en relief, %.1f à %.1f studs), %d cratères, %d arbres", columns, raised, lowest, highest, #field.craters, trees))
+	assert(trees == 0, "décor de dessin animé restant : " .. trees)
+	assert(columns3 >= 10, "orgues de basalte : " .. columns3)
+	print(string.format("      %d colonnes de relief (%d en relief, %.1f à %.1f studs), %d cratères, %d orgues de basalte", columns, raised, lowest, highest, #field.craters, columns3))
 end)
 
 step("arêtes arrondies des bâtiments", function()
@@ -2461,6 +2463,58 @@ step("rendu film : matières, joints de panneaux, sable, lumière, tourbillons",
 	assert(seams >= 300 and drifts >= 30 and plinths > 0 and sheaths > 0 and hull >= 200, string.format("finitions : %d joints, %d congères, %d coques", seams, drifts, hull))
 	print(string.format("      %d joints de panneaux, %d congères de sable, %d pièces de coque grainée", seams, drifts, hull))
 
+	-- style réaliste : couleurs ternies, couleurs d'équipe et lasers gardés, grands néons en métal
+	local Realism = serverLoad("server/Services/Realism")
+	local vivid = roblox.Color3.fromRGB(0, 200, 255)
+	local _, s1 = vivid:ToHSV()
+	local _, s2, v2 = Realism.color(vivid):ToHSV()
+	assert(s2 < s1 * 0.6 and v2 <= Realism.MaxValue + 0.01, "couleur vive ternie")
+	local team = roblox.Color3.fromRGB(70, 132, 160)
+	local sampleModel = RealInstance.new("Model")
+	local function sample(name, color, material, size)
+		local p = RealInstance.new("Part")
+		p.Name = name
+		p.Color = color
+		p.Material = material
+		p.Size = size
+		p.Parent = sampleModel
+		return p
+	end
+	local wallPart = sample("Wall", vivid, roblox.Enum.Material.SmoothPlastic, V3.new(4, 4, 4))
+	local teamPart = sample("Accent", team, roblox.Enum.Material.SmoothPlastic, V3.new(2, 2, 2))
+	local laserPart = sample("Laser", roblox.Color3.fromRGB(255, 40, 40), roblox.Enum.Material.Neon, V3.new(0.2, 0.2, 8))
+	local bandPart = sample("Band", vivid, roblox.Enum.Material.Neon, V3.new(8, 0.6, 0.6))
+	local ledPart = sample("Led", vivid, roblox.Enum.Material.Neon, V3.new(0.4, 0.4, 0.4))
+	Realism.apply(sampleModel, { team })
+	assert(wallPart.Color ~= vivid and teamPart.Color == team, "couleur d'équipe gardée, le reste terni")
+	assert(laserPart.Color == roblox.Color3.fromRGB(255, 40, 40) and laserPart.Material == roblox.Enum.Material.Neon, "lasers gardés")
+	assert(bandPart.Material == roblox.Enum.Material.Metal, "grand néon devenu métal peint")
+	assert(ledPart.Material == roblox.Enum.Material.Neon and ledPart.Color ~= vivid, "voyant gardé, moins criard")
+	local once = wallPart.Color
+	Realism.apply(sampleModel, { team })
+	assert(wallPart.Color == once, "une seule passe par pièce")
+	sampleModel:Destroy()
+	-- sur la carte : presque plus de couleurs criardes (hors voyants, lasers, champs, équipes)
+	local plotColors = serverLoad("server/Services/WorldBuilder").PlotColors
+	local opaque, loud = 0, 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.5 and d.Material ~= roblox.Enum.Material.Neon and d.Material ~= roblox.Enum.Material.ForceField and d.Name ~= "Laser" then
+			opaque += 1
+			local _, sat, val = d.Color:ToHSV()
+			local isTeam = false
+			for _, c in plotColors do
+				if (d.Color.R - c.R) ^ 2 + (d.Color.G - c.G) ^ 2 + (d.Color.B - c.B) ^ 2 < 1e-4 then
+					isTeam = true
+				end
+			end
+			if sat > 0.6 and val > 0.5 and not isTeam then
+				loud += 1
+			end
+		end
+	end
+	assert(loud <= opaque * 0.01, string.format("trop de couleurs criardes : %d sur %d", loud, opaque))
+	print(string.format("      style réaliste : %d pièces vives sur %d", loud, opaque))
+
 	-- lumière : rayons forts quand le soleil est bas, flou des lointains léger
 	local DayNight = clientLoad("shared/DayNight")
 	for name, preset in DayNight.Presets do
@@ -2507,11 +2561,16 @@ step("rendu film : matières, joints de panneaux, sable, lumière, tourbillons",
 	end
 end)
 
-step("ambiance : poussière, arbres, cristaux, câbles", function()
+step("ambiance : poussière, balancement, câbles", function()
 	local Ambience = clientLoad("client/Controllers/Ambience")
+	-- la carte n'a plus d'arbres (style réaliste) : un arbre d'essai vérifie que le balancement marche
+	local sample = RealInstance.new("Folder")
+	sample.Name = "SampleTree"
+	sample.Parent = Workspace
+	serverLoad("server/Services/PlanetSurface").alienTree(sample, roblox.CFrame.new(0, 0, 900), 1, roblox.Color3.fromRGB(120, 110, 90), roblox.Color3.fromRGB(80, 70, 60), FakeRandom.new(3))
 	Ambience.scan(wrap(Workspace))
 	local trees, crystals, cables, movers = Ambience.counts()
-	assert(trees >= 12 and crystals >= 10, string.format("décor animé : %d arbres, %d cristaux", trees, crystals))
+	assert(trees >= 1, "arbre d'essai animé")
 	assert(movers >= 5 * 4, "spécimens et hologrammes animés dans chaque labo : " .. movers)
 	assert(cables >= 7, "impulsions dans les câbles d'une base complète : " .. cables)
 	local folder = Workspace:FindFirstChild("Ambience")
@@ -2588,7 +2647,8 @@ step("ambiance : poussière, arbres, cristaux, câbles", function()
 	local vapor = unwrap(rocket):FindFirstChild("Vapor", true)
 	assert(vapor, "vapeur de la fusée")
 	holder:Destroy()
-	print(string.format("      %d arbres, %d cristaux, %d câbles animés", trees, crystals, cables))
+	sample:Destroy()
+	print(string.format("      %d câbles animés, %d spécimens et hologrammes", cables, movers))
 end)
 
 step("labo du sous-sol : cuves, hologramme, lumières douces", function()

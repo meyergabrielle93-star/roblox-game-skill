@@ -420,8 +420,30 @@ puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `
 
 ### Style graphique
 
-Le style suit la maquette validée (bâtiments à **coque blanche** et **bandes bleues**, arbres extraterrestres,
-lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, plus réaliste que des blocs.
+Style **réaliste « base sur Mars »** : couleurs sobres et usées, ciel martien, sol rouille, roches et
+colonnes de basalte, formes **arrondies** et sol en **relief lisse**.
+
+**Palette réaliste** (`src/server/Services/Realism.luau`) :
+
+- Une passe sur toute la carte, les bases, les bâtiments achetés, la station d'entraînement et la scène de la
+  cinématique : chaque couleur garde sa teinte mais perd environ 60 % de sa saturation, les blancs purs sont
+  ternis, et une pointe de poussière rouille se dépose partout.
+- Les grandes bandes en néon deviennent du métal peint ; seules les petites LED restent lumineuses, en couleur
+  atténuée. Les lumières perdent aussi de leur saturation.
+- Ne changent pas : les couleurs d'équipe et de palier (les thèmes de base les reconnaissent toujours), les
+  barrières laser, les champs de force et tout ce qui porte l'attribut `KeepStyle`.
+- Couleurs d'équipe adoucies (bleu acier, prune, cuivre, vert olive, violet ardoise), boutons d'achat vert
+  sauge et rouge brique, panneaux du décor en police technique (`WorldBuilder.LabelFont`).
+- Réglages en haut du fichier : `Saturation`, `MaxValue`, `Dust` et `DustShare`.
+
+**Planète** :
+
+- **Ciel martien** : beige caramel et brumeux le jour, coucher de soleil **bleuté** autour du soleil (comme
+  sur Mars), nuit bleu nuit peu éclairée.
+- **Sol** rouille, grès ocre, croûte de sel pâle et basalte sombre.
+- Plus d'arbres fluorescents ni de cristaux lumineux : des **orgues de basalte** (colonnes hexagonales sombres)
+  et davantage de rochers.
+- Deux **petites lunes** irrégulières à la place des grosses planètes du ciel.
 
 **Rendu « film »** :
 
@@ -449,9 +471,9 @@ lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, 
   joueurs (horloge du serveur). Le soleil se lève et se couche, le ciel, l'atmosphère, les nuages et
   l'étalonnage passent en douceur par l'aube, le plein jour, le crépuscule et la nuit. Les durées et les
   ambiances se règlent en haut du fichier (`Enabled = false` remet l'heure fixe de `Config.Lighting`).
-  Le jour, le ciel est pâle et brumeux, avec un horizon poussiéreux.
+  Le jour, le ciel est beige caramel et brumeux ; au crépuscule, l'horizon autour du soleil devient bleu.
 - **Lumières douces** (`src/shared/SoftLight.luau`) : aucune lumière ne dépasse une intensité de 1,2, le halo
-  lumineux est faible et les liserés lumineux sont en néon voilé. Les lampadaires, les cristaux et les lampes
+  lumineux est faible et les liserés lumineux sont en néon voilé. Les lampadaires et les lampes
   du décor s'allument à la tombée de la nuit et baissent ou s'éteignent le jour.
 - **Sol en relief lisse** (`src/server/Services/PlanetTerrain.luau`), en **Terrain** de Roblox : plat sous les
   bases, l'Arène, les allées, la station et la boutique ; ailleurs, grandes ondulations, **crêtes de dunes**
@@ -460,19 +482,17 @@ lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, 
   croûte de sel. Le relief est calculé une fois (une colonne tous les 4 studs) puis écrit par tuiles.
   Hors de Roblox (tests), le sol en facettes (`PlanetSurface.luau`) le remplace.
 - **Nature** : gros rochers et **aiguilles de roche** en strates en Terrain (formes fondues), galets ronds à
-  moitié enterrés, **arbres extraterrestres** turquoise et violets au tronc courbé et au feuillage en boules
-  (en dôme ou en parasol), **cristaux** à huit faces et pointe taillée.
+  moitié enterrés, **orgues de basalte** (4 à 7 colonnes hexagonales de hauteurs inégales).
 - **Arêtes arrondies** (`src/server/Services/Soften.luau`) : les pavés des clôtures, du portail, de la tour,
   de la station, de la boutique et des bâtiments achetés ont leurs arêtes arrondies (deux pavés et quatre
   cylindres, même encombrement et mêmes collisions). Le néon, le verre, les panneaux et tout ce qui est animé
   restent tels quels. Les socles ont des coins arrondis.
-- **Bâtiments** : les gris deviennent coque blanche, acier bleuté et bleu nuit (`ModelLibrary.restyle`) ; les
+- **Bâtiments** : les gris deviennent coque blanc cassé, acier et gris anthracite (`ModelLibrary.restyle`) ; les
   couleurs d'équipe et de palier restent. Chaque bâtiment est posé sur une **dalle de béton** cerclée de métal
-  bleu, bordée d'un liseré lumineux. Des **câbles** posés au sol le relient au coffre : bleus pour l'énergie, jaunes pour
-  les multiplicateurs.
+  bordée d'un liseré lumineux discret. Des **câbles** posés au sol le relient au coffre : bleu pâle pour
+  l'énergie, ocre pour les multiplicateurs.
 - **Ambiance animée** (`src/client/Controllers/Ambience.luau`, calculée sur l'appareil du joueur) : poussière
-  portée par le vent et nappes au ras du sol, poussière sous les pas, arbres qui se balancent, cristaux qui
-  respirent, impulsions lumineuses dans les câbles, vapeur au pied de la fusée. Rien ne s'anime loin de la
+  portée par le vent et nappes au ras du sol, poussière sous les pas, impulsions lumineuses dans les câbles, vapeur au pied de la fusée. Rien ne s'anime loin de la
   caméra.
 - **Labo du sous-sol** : cuves vertes avec un spécimen en silhouette qui flotte et des bulles, hologramme d'ADN
   qui tourne, bandes lumineuses cyan le long des murs.
@@ -613,9 +633,10 @@ src/
 │   └── Services/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
 │       ├── PlanetTerrain    sol en relief lisse (Terrain), rochers et aiguilles, neige de Noël
-│       ├── PlanetSurface    sol en facettes (secours hors de Roblox), arbres extraterrestres
+│       ├── PlanetSurface    sol en facettes (secours hors de Roblox)
 │       ├── Soften           arêtes arrondies des bâtiments
 │       ├── Detailing        matières réalistes, joints de panneaux, sable au pied des murs
+│       ├── Realism          palette réaliste : couleurs sobres et usées, néons atténués
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
 │       ├── IntroStage       base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
@@ -653,7 +674,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige), DayNightController (cycle jour/nuit), Ambience (poussière, arbres, cristaux, câbles, labo), FilmLook (mise au point et vignette), DustDevils (tourbillons de poussière)
+    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige), DayNightController (cycle jour/nuit), Ambience (poussière, câbles, labo), FilmLook (mise au point et vignette), DustDevils (tourbillons de poussière)
     └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques), CinemaFx (effets de cinéma)
 ```
 

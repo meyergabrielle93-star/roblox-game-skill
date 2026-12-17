@@ -37,12 +37,13 @@ PlanetTerrain.RimHeight = 12 -- bourrelet de dunes au bord de la carte
 
 -- Couleurs des matériaux du Terrain (toute la carte, montagnes comprises).
 PlanetTerrain.Palette = {
-	{ material = Enum.Material.Sand, color = Color3.fromRGB(196, 106, 66) },
-	{ material = Enum.Material.Sandstone, color = Color3.fromRGB(204, 140, 98) },
-	{ material = Enum.Material.Ground, color = Color3.fromRGB(128, 70, 50) },
-	{ material = Enum.Material.Salt, color = Color3.fromRGB(222, 186, 152) },
-	{ material = Enum.Material.Rock, color = Color3.fromRGB(132, 84, 86) },
-	{ material = Enum.Material.Basalt, color = Color3.fromRGB(78, 54, 58) },
+	-- teintes de vraies photos de Mars : régolithe ocre, plaques de poussière claire, roches brunes
+	{ material = Enum.Material.Sand, color = Color3.fromRGB(172, 104, 68) },
+	{ material = Enum.Material.Sandstone, color = Color3.fromRGB(184, 128, 90) },
+	{ material = Enum.Material.Ground, color = Color3.fromRGB(118, 76, 56) },
+	{ material = Enum.Material.Salt, color = Color3.fromRGB(198, 160, 128) },
+	{ material = Enum.Material.Rock, color = Color3.fromRGB(106, 78, 66) },
+	{ material = Enum.Material.Basalt, color = Color3.fromRGB(66, 52, 48) },
 	{ material = Enum.Material.Snow, color = Color3.fromRGB(238, 243, 250) },
 }
 

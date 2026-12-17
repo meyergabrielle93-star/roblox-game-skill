@@ -13,8 +13,8 @@ local State = require(script.Parent.State)
 
 local Pads = {}
 
-local AFFORDABLE = Color3.fromRGB(80, 205, 125)
-local TOO_EXPENSIVE = Color3.fromRGB(175, 75, 70)
+local AFFORDABLE = Color3.fromRGB(92, 172, 112) -- vert sobre (style réaliste)
+local TOO_EXPENSIVE = Color3.fromRGB(160, 80, 72)
 local OTHER_TEAM = Color3.fromRGB(85, 92, 110)
 
 local function paintPlot(plot: Model)

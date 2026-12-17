@@ -15,6 +15,7 @@ local Items = require(Shared.Items)
 
 local ModelLibrary = require(script.Parent.ModelLibrary)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+local Realism = require(script.Parent.Realism)
 
 local IntroStage = {}
 
@@ -64,10 +65,11 @@ function IntroStage.build(parent: Instance): Model
 	-- sol de sable sous la base (au-delà des montagnes, le sol de la carte s'arrête plus loin)
 	local ground = ModelLibrary.vcyl(model, CFrame.new(origin.Position.X, -1, origin.Position.Z), 2, 560, {
 		Name = "StageGround",
-		Color = Color3.fromRGB(176, 104, 70),
+		Color = Color3.fromRGB(172, 104, 68), -- même ocre que le sol de la carte
 		Material = Enum.Material.Sand,
 	})
 	ground.CastShadow = false
+	ground:SetAttribute("KeepStyle", true) -- déjà l'ocre du sol de la carte
 
 	-- rien d'interactif : c'est un décor
 	for _, descendant in model:GetDescendants() do
@@ -80,6 +82,11 @@ function IntroStage.build(parent: Instance): Model
 			descendant.CanQuery = false
 		end
 	end
+	-- style réaliste, comme sur la carte (la couleur de l'équipe et les boutons restent)
+	local keepColors = table.clone(ModelLibrary.Palette)
+	table.insert(keepColors, slot.color)
+	table.insert(keepColors, IntroStage.PadColor)
+	Realism.apply(model, keepColors)
 	model.Parent = parent
 	holder:Destroy()
 	return model

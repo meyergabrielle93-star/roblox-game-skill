@@ -5,7 +5,7 @@
 	Chaque tourbillon naît, traverse lentement une zone dégagée, puis s'éteint et renaît
 	ailleurs : deux derrière les bases (devant les montagnes), un entre l'Arène et les bases.
 	Une colonne de poussière qui monte en s'élargissant, et une jupe de sable qui roule au sol.
-	Le sable prend la couleur du jour, et une teinte lilas la nuit (attribut Night de Lighting).
+	Le sable prend la couleur du jour, et une teinte grise la nuit (attribut Night de Lighting).
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -28,8 +28,8 @@ DustDevils.Speed = 7 -- studs par seconde
 DustDevils.Fade = 5 -- secondes pour naître ou s'éteindre
 DustDevils.ColumnRate = 26
 DustDevils.SkirtRate = 10
-DustDevils.DayColor = Color3.fromRGB(214, 150, 108)
-DustDevils.NightColor = Color3.fromRGB(140, 132, 178)
+DustDevils.DayColor = Color3.fromRGB(196, 148, 112)
+DustDevils.NightColor = Color3.fromRGB(122, 120, 138)
 
 local DUST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 

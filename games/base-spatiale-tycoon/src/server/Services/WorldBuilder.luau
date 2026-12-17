@@ -33,6 +33,7 @@ local PlanetSurface = require(script.Parent.PlanetSurface)
 local PlanetTerrain = require(script.Parent.PlanetTerrain)
 local Soften = require(script.Parent.Soften)
 local Detailing = require(script.Parent.Detailing)
+local Realism = require(script.Parent.Realism)
 
 local part = ModelLibrary.part
 local vcyl = ModelLibrary.vcyl
@@ -40,16 +41,18 @@ local ball = ModelLibrary.ball
 
 local WorldBuilder = {}
 
+-- Couleurs d'équipe : peintures sobres (style réaliste), assez différentes pour se reconnaître.
 WorldBuilder.PlotColors = {
-	Color3.fromRGB(45, 165, 215), -- cyan
-	Color3.fromRGB(205, 80, 165), -- magenta
-	Color3.fromRGB(230, 140, 55), -- orange
-	Color3.fromRGB(110, 195, 85), -- vert
-	Color3.fromRGB(145, 110, 225), -- violet
+	Color3.fromRGB(70, 132, 160), -- cyan (bleu acier)
+	Color3.fromRGB(160, 80, 122), -- magenta (prune)
+	Color3.fromRGB(196, 118, 56), -- orange (orange de sécurité)
+	Color3.fromRGB(104, 146, 84), -- vert (vert olive)
+	Color3.fromRGB(116, 98, 166), -- violet
 }
 WorldBuilder.PlotColorNames = { "Cyan", "Magenta", "Orange", "Verte", "Violette" }
+WorldBuilder.LabelFont = Enum.Font.GothamBold -- panneaux de la carte : lettrage technique, pas cartoon
 
-WorldBuilder.FreeColor = Color3.fromRGB(80, 205, 125)
+WorldBuilder.FreeColor = Color3.fromRGB(92, 172, 112)
 
 export type PlotSlot = {
 	id: number,
@@ -97,7 +100,7 @@ local function textLabel(parent: Instance, text: string, props: { [string]: any 
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
+	label.Font = WorldBuilder.LabelFont
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.Text = text
@@ -122,18 +125,15 @@ end
 
 -- Ambiance -------------------------------------------------------------------------------
 
--- Couleurs du sol de la planète (sable rouille, roches, cristaux).
+-- Couleurs de la planète, prises sur de vraies photos de Mars : régolithe ocre, roches brunes,
+-- basalte sombre.
 local Planet = {
-	sand = Color3.fromRGB(212, 100, 56),
-	sandLight = Color3.fromRGB(236, 150, 94),
-	sandDark = Color3.fromRGB(176, 78, 46),
-	rock = Color3.fromRGB(138, 88, 94), -- roches mauves de la maquette, plus naturelles
-	rockDark = Color3.fromRGB(98, 64, 72),
-	mountain = Color3.fromRGB(150, 80, 70),
-	leafTeal = Color3.fromRGB(47, 191, 168),
-	leafPurple = Color3.fromRGB(123, 91, 224),
-	trunk = Color3.fromRGB(90, 58, 90),
-	crystals = { Color3.fromRGB(80, 225, 255), Color3.fromRGB(185, 110, 255), Color3.fromRGB(110, 255, 170) },
+	sand = Color3.fromRGB(172, 104, 68),
+	sandLight = Color3.fromRGB(192, 134, 96),
+	sandDark = Color3.fromRGB(140, 84, 58),
+	rock = Color3.fromRGB(110, 80, 68),
+	rockDark = Color3.fromRGB(74, 58, 52),
+	mountain = Color3.fromRGB(124, 86, 70),
 }
 WorldBuilder.Planet = Planet
 
@@ -211,7 +211,7 @@ local function setupLighting()
 	color.TintColor = preset.tint
 	color.Parent = Lighting
 
-	-- nuages (turquoise le jour, bleu nuit la nuit : réglés par le cycle)
+	-- voiles de nuages fins (teinte réglée par le cycle jour/nuit)
 	local terrain = Workspace:FindFirstChildOfClass("Terrain")
 	if terrain then
 		local old = terrain:FindFirstChildOfClass("Clouds")
@@ -219,39 +219,36 @@ local function setupLighting()
 			old:Destroy()
 		end
 		local clouds = Instance.new("Clouds")
-		clouds.Cover = 0.45
-		clouds.Density = 0.3
-		clouds.Color = Color3.fromRGB(176, 242, 246)
+		clouds.Cover = preset.cloudCover
+		clouds.Density = 0.2 -- voiles de poussière fins, comme sur Mars
+		clouds.Color = preset.cloudColor
 		clouds.Parent = terrain
 	end
 end
 
 local function buildSkyObjects(parent: Instance)
-	-- Planètes lointaines (décor, non solides)
-	local planet = ball(parent, CFrame.new(-1300, 420, -1500), 700, {
-		Name = "PlanetBlue",
-		Color = Color3.fromRGB(60, 120, 220),
-		CanCollide = false,
-		CastShadow = false,
-	})
-	planet.Material = Enum.Material.SmoothPlastic
-	local ringed = ball(parent, CFrame.new(1500, 520, 900), 420, {
-		Name = "PlanetRinged",
-		Color = Color3.fromRGB(230, 170, 110),
-		CanCollide = false,
-		CastShadow = false,
-	})
-	ringed.Material = Enum.Material.Sand
-	part(parent, {
-		Name = "Ring",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(4, 1000, 1000),
-		CFrame = CFrame.new(1500, 520, 900) * CFrame.Angles(0, math.rad(30), math.rad(70)),
-		Color = Color3.fromRGB(240, 210, 160),
-		Transparency = 0.55,
-		CanCollide = false,
-		CastShadow = false,
-	})
+	-- Deux petites lunes rocheuses et irrégulières (comme Phobos et Deimos), loin dans le ciel :
+	-- pas de planète géante colorée, qui ferait dessin animé.
+	for _, moon in {
+		{ name = "MoonNear", at = Vector3.new(-1300, 520, -1500), size = 70, color = Color3.fromRGB(122, 112, 104) },
+		{ name = "MoonFar", at = Vector3.new(1500, 640, 900), size = 34, color = Color3.fromRGB(138, 128, 118) },
+	} do
+		local body = Instance.new("Model")
+		body.Name = moon.name
+		body.Parent = parent
+		local rng = Random.new(#moon.name)
+		for i = 1, 4 do
+			local d = moon.size * (if i == 1 then 1 else rng:NextNumber(0.55, 0.8))
+			local offset = if i == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.6, 0.6), rng:NextNumber(-1, 1)).Unit * moon.size * 0.3
+			local lump = ball(body, CFrame.new(moon.at + offset), d, {
+				Name = "Moon",
+				Color = moon.color,
+				CanCollide = false,
+				CastShadow = false,
+			})
+			lump.Material = Enum.Material.Slate
+		end
+	end
 end
 
 -- Angle (degrés, 0..360) d'une position autour du centre de l'Arène.
@@ -576,22 +573,10 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 	end
 
-	-- arbres extraterrestres (turquoise ou violets), souvent en petits bosquets
-	scatter(16, 7, 12, 0.6, function(position, size)
-		local trees = rng:NextInteger(1, 3)
-		for k = 1, trees do
-			local offset = if k == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * size * rng:NextNumber(0.9, 1.4)
-			local spot = position + offset
-			if k == 1 or isFree(spot, size * 0.5) then
-				local scale = size / 10 * rng:NextNumber(0.75, 1.15)
-				local foliage = if rng:NextNumber() < 0.6 then Planet.leafTeal else Planet.leafPurple
-				PlanetSurface.alienTree(parent, grounded(spot, -0.3) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), scale, foliage, Planet.trunk, rng)
-			end
-		end
-	end)
+	-- pas d'arbres : la planète est un désert de roche, comme Mars (style réaliste)
 
 	-- rochers : gros blocs en Terrain (boules fondues), galets ronds à moitié enterrés
-	scatter(60, 2, 8, 1, function(position, size)
+	scatter(80, 2, 8, 1, function(position, size)
 		if terrainGround and size >= 4.5 then
 			local material = if rng:NextNumber() < 0.7 then Enum.Material.Rock else Enum.Material.Basalt
 			PlanetTerrain.boulder(terrain, grounded(position, 0).Position, size * 1.25, rng, material)
@@ -637,53 +622,31 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		})
 	end)
 
-	-- cristaux lumineux
+	-- orgues de basalte : colonnes de roche sombre à huit pans, penchées, sans lumière
 	scatter(18, 5, 9, 1, function(position, size)
-		local color = Planet.crystals[rng:NextInteger(1, #Planet.crystals)]
 		local cluster = Instance.new("Model")
-		cluster.Name = "Crystals"
-		cluster:SetAttribute("Pulse", true) -- respiration lumineuse (client)
+		cluster.Name = "BasaltColumns"
 		cluster.Parent = parent
-		local foot = grounded(position, -0.5)
-		local first: Part? = nil
-		for i = 1, rng:NextInteger(3, 5) do
-			local height = size * rng:NextNumber(0.6, 1.4)
-			local width = height * 0.26
-			local tip = width * 1.1
-			local body = height - tip
+		local foot = grounded(position, -0.8)
+		for i = 1, rng:NextInteger(4, 7) do
+			local height = size * rng:NextNumber(0.5, 1.3)
+			local width = size * rng:NextNumber(0.22, 0.32)
+			local color = Planet.rockDark:Lerp(Planet.rock, rng:NextNumber(0, 0.5))
 			local axis = foot
-				* CFrame.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5))
-				* CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5))
-			-- prisme à huit faces (deux pavés tournés de 45°) et pointe en toit
-			local function piece(name: string, size3: Vector3, cf: CFrame, wedge: boolean?): BasePart
-				local p: BasePart = Instance.new(if wedge then "WedgePart" else "Part") :: any
-				p.Name = name
-				p.Anchored = true
-				p.TopSurface = Enum.SurfaceType.Smooth
-				p.BottomSurface = Enum.SurfaceType.Smooth
-				p.Size = size3
-				p.CFrame = cf
-				p.Color = color
-				p.Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass
-				p.Transparency = if i == 1 then 0.15 else 0.3
-				p.CastShadow = false
-				p.Parent = cluster
-				return p
+				* CFrame.new(rng:NextNumber(-1.6, 1.6), 0, rng:NextNumber(-1.6, 1.6))
+				* CFrame.Angles(rng:NextNumber(-0.15, 0.15), rng:NextNumber(0, 6.28), rng:NextNumber(-0.15, 0.15))
+			for turn = 0, 1 do -- deux pavés tournés de 45° : un prisme à huit pans
+				local column = Instance.new("Part")
+				column.Name = "Column"
+				column.Anchored = true
+				column.TopSurface = Enum.SurfaceType.Smooth
+				column.BottomSurface = Enum.SurfaceType.Smooth
+				column.Size = Vector3.new(width, height, width)
+				column.CFrame = axis * CFrame.new(0, height / 2, 0) * CFrame.Angles(0, math.rad(45 * turn), 0)
+				column.Color = color
+				column.Material = if i % 2 == 0 then Enum.Material.Basalt else Enum.Material.Slate
+				column.Parent = cluster
 			end
-			local crystal = piece("Crystal", Vector3.new(width, body, width), axis * CFrame.new(0, body / 2, 0))
-			piece("CrystalFacet", Vector3.new(width, body, width), axis * CFrame.new(0, body / 2, 0) * CFrame.Angles(0, math.rad(45), 0))
-			for side = 0, 1 do
-				piece("CrystalTip", Vector3.new(width * 0.98, tip, width * 0.49), axis * CFrame.new(0, body + tip / 2, 0) * CFrame.Angles(0, math.pi * side, 0) * CFrame.new(0, 0, -width * 0.245), true)
-			end
-			first = first or crystal
-		end
-		if first then
-			local light = Instance.new("PointLight")
-			light.Color = color
-			light.Range = 16
-			light.Brightness = 0.9
-			SoftLight.nightOnly(light, 0.15) -- les cristaux brillent surtout la nuit
-			light.Parent = first
 		end
 	end)
 
@@ -845,7 +808,7 @@ local function buildHub(parent: Instance): Instance
 			Position = UDim2.fromScale(0, 0.22),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Font = Enum.Font.FredokaOne,
+			Font = WorldBuilder.LabelFont,
 			TextWrapped = true,
 		}
 	)
@@ -870,7 +833,7 @@ local function buildHub(parent: Instance): Instance
 			Size = UDim2.new(0.9, 0, 0.075, 0),
 			Position = UDim2.new(0.05, 0, 0.13 + (i - 1) * 0.085, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Font = Enum.Font.FredokaOne,
+			Font = WorldBuilder.LabelFont,
 		})
 	end
 
@@ -943,7 +906,7 @@ local function buildPackStand(parent: Instance, position: Vector3, facing: Vecto
 			Size = UDim2.fromScale(0.9, 0.2),
 			Position = UDim2.fromScale(0.05, 0.7),
 			TextColor3 = Color3.fromRGB(220, 230, 255),
-			Font = Enum.Font.FredokaOne,
+			Font = WorldBuilder.LabelFont,
 		})
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -1080,7 +1043,7 @@ function WorldBuilder.createPad(parent: Instance, o: CFrame, item: Items.Item): 
 		Name = "DescLabel",
 		Size = UDim2.fromScale(1, 0.26),
 		Position = UDim2.fromScale(0, 0.74),
-		Font = Enum.Font.FredokaOne,
+		Font = WorldBuilder.LabelFont,
 		TextColor3 = Color3.fromRGB(200, 220, 255),
 		TextStrokeTransparency = 0.5,
 	})
@@ -1296,6 +1259,10 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 	ModelLibrary.restyle(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true, GateSign = true })
 	-- finitions réalistes puis arêtes arrondies (clôtures, portail, tour) ; le sol et les dalles restent plats
 	local flat = { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true }
+	local keepColors = table.clone(ModelLibrary.Palette)
+	table.insert(keepColors, color)
+	table.insert(keepColors, WorldBuilder.FreeColor)
+	Realism.apply(static, keepColors) -- teintes sobres (la couleur d'équipe reste)
 	Detailing.apply(static, flat, o.Position.Y)
 	Soften.apply(static, flat)
 
@@ -1604,6 +1571,10 @@ function WorldBuilder.build(): { PlotSlot }
 	WorldBuilder.path(world, hub + toArena * Config.HubRadius + lift, shop - toArena * Config.Shop.radius + lift, Color3.fromRGB(0, 200, 255))
 	WorldBuilder.path(world, shop + toArena * Config.Shop.radius + lift, -toArena * Config.Arena.radius + lift, Color3.fromRGB(0, 200, 255))
 	buildSkyObjects(world)
+	-- style réaliste : tout le décor en teintes sobres et usées (les couleurs d'équipe restent)
+	local keep = table.clone(WorldBuilder.PlotColors)
+	table.insert(keep, WorldBuilder.FreeColor)
+	Realism.apply(world, keep)
 
 	-- Le terrain par défaut d'un nouveau place (Baseplate) n'est pas utile ici.
 	local baseplate = Workspace:FindFirstChild("Baseplate")

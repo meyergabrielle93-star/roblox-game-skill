@@ -19,8 +19,8 @@ local Ambience = {}
 Ambience.Range = 170 -- studs : au-delà, rien n'est animé
 Ambience.PulseSpeed = 12 -- studs par seconde dans les câbles
 Ambience.Wind = Vector3.new(0.92, 0, 0.39) -- direction du vent (horizontale)
-Ambience.DustDay = Color3.fromRGB(232, 168, 124)
-Ambience.DustNight = Color3.fromRGB(150, 142, 190)
+Ambience.DustDay = Color3.fromRGB(204, 160, 124)
+Ambience.DustNight = Color3.fromRGB(128, 126, 146)
 
 local DUST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local DUSTY_FLOORS = {

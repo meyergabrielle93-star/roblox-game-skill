@@ -1044,7 +1044,13 @@ local rateBefore = Economy.researchRate(plotB.base.owned, plotB.base.research.sc
 plotB.base.owned.labslot_4 = true
 plotB.base.owned.supercomputer = true
 ResearchService.publish(plotB)
-check(Economy.researchRate(plotB.base.owned, plotB.base.research.scientists) > rateBefore * 1.5, "un poste de plus et le supercalculateur accélèrent la recherche")
+local rateAfter = Economy.researchRate(plotB.base.owned, plotB.base.research.scientists)
+local expectedRate = 0
+for index = 1, Research.baseSlots + 1 do
+	expectedRate += Research.speed(plotB.base.research.scientists[index])
+end
+expectedRate *= 1.25
+check(math.abs(rateAfter - expectedRate) < 1e-6 and rateAfter > rateBefore * 1.25, "un poste de plus et le supercalculateur accélèrent la recherche")
 check((plotB.slot.model:GetAttribute("ResearchSlots") or 0) == 4, "nombre de postes répliqué")
 plotB.base.owned.labslot_4 = nil
 plotB.base.owned.supercomputer = nil

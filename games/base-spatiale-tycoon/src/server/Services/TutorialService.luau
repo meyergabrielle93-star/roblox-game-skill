@@ -35,6 +35,7 @@ local PreviewModels = require(script.Parent.PreviewModels)
 local ProductionService = require(script.Parent.ProductionService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+local Realism = require(script.Parent.Realism)
 
 local TutorialService = {}
 
@@ -268,6 +269,7 @@ function TutorialService.buildStation(parent: Instance, origin: CFrame, name: st
 	packPrompt.Parent = column
 	billboard(column, "Cadeau", Vector2.new(110, 22), 6.5)
 	stand.Parent = static
+	Realism.apply(static, ModelLibrary.Palette) -- style réaliste, comme sur la carte
 
 	model.Parent = parent
 	return model, {

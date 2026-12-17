@@ -19,6 +19,7 @@ local DecorModels = require(script.Parent.DecorModels)
 local TowerModels = require(script.Parent.TowerModels)
 local Soften = require(script.Parent.Soften)
 local Detailing = require(script.Parent.Detailing)
+local Realism = require(script.Parent.Realism)
 
 local ModelLibrary = {}
 
@@ -137,18 +138,21 @@ function ModelLibrary.calmNeon(root: Instance)
 end
 
 --[[
-	Style de la maquette validée : coque blanche, bandes bleues, détails bleu nuit.
-	Les gris des recettes sont repeints (clair -> coque blanche, moyen -> acier bleuté,
-	foncé -> bleu nuit) ; les couleurs franches (paliers, couleur de l'équipe, voyants),
+	Style réaliste : coque blanc cassé, bandes graphite, détails gris foncé.
+	Les gris des recettes sont repeints (clair -> coque blanc cassé, moyen -> acier,
+	foncé -> graphite) ; les couleurs franches (paliers, couleur de l'équipe, voyants),
 	le verre, le néon, les champs de force et les pièces marquées KeepStyle restent tels quels.
 ]]
-ModelLibrary.Hull = Color3.fromRGB(236, 239, 243)
-ModelLibrary.Steel = Color3.fromRGB(160, 170, 186)
-ModelLibrary.Navy = Color3.fromRGB(30, 44, 78)
-ModelLibrary.Band = Color3.fromRGB(42, 106, 224)
-ModelLibrary.Concrete = Color3.fromRGB(178, 174, 168)
-ModelLibrary.EnergyColor = Color3.fromRGB(56, 232, 255)
-ModelLibrary.MoneyColor = Color3.fromRGB(255, 201, 58)
+-- Style réaliste : peinture blanc cassé ternie, acier, graphite, béton ; voyants sobres.
+ModelLibrary.Hull = Color3.fromRGB(214, 209, 198)
+ModelLibrary.Steel = Color3.fromRGB(146, 146, 142)
+ModelLibrary.Navy = Color3.fromRGB(54, 57, 62)
+ModelLibrary.Band = Color3.fromRGB(86, 96, 108)
+ModelLibrary.Concrete = Color3.fromRGB(156, 152, 146)
+ModelLibrary.EnergyColor = Color3.fromRGB(122, 200, 220)
+ModelLibrary.MoneyColor = Color3.fromRGB(222, 184, 100)
+-- teintes déjà réalistes : la palette réaliste (Realism) les laisse telles quelles
+ModelLibrary.Palette = { ModelLibrary.Hull, ModelLibrary.Steel, ModelLibrary.Navy, ModelLibrary.Band, ModelLibrary.Concrete }
 
 local KEEP_MATERIALS = {
 	[Enum.Material.Neon] = true,
@@ -1313,6 +1317,10 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	if not template then
 		ModelLibrary.calmNeon(model)
 		ModelLibrary.restyle(model)
+		-- teintes sobres et usées (la couleur de l'équipe ou du thème reste : les thèmes la recolorent)
+		local keep = table.clone(ModelLibrary.Palette)
+		table.insert(keep, plotColor)
+		Realism.apply(model, keep)
 		-- matières réalistes, joints de panneaux, sable au pied (au rez-de-chaussée, et pas sur
 		-- les décorations : elles restent dans leur emprise)
 		local onGround = (item.level or 0) == 0 and item.kind ~= "decor"
