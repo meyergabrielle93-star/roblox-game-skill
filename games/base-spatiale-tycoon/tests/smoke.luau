@@ -1901,6 +1901,34 @@ step("graphismes : dallage des bases et socles des bâtiments", function()
 		end
 	end
 	assert(plinths >= 10, "socles sous les bâtiments : " .. plinths)
+	-- câbles lumineux : chaque voie mène au coffre, aucun câble ne passe sur un bouton d'achat,
+	-- et ils restent sous le dessus des socles qu'ils traversent
+	local cables = 0
+	for _, item in Items.List do
+		local path = ModelLibrary.cablePath(item)
+		if path then
+			cables += 1
+			assert(ModelLibrary.hasPlinth(item), "câble sans socle : " .. item.id)
+			local last = path[#path]
+			local vault = Items.Layout.Vault
+			assert(math.abs(last.X - (vault.x - vault.size / 2)) < 1e-6 and math.abs(last.Z - vault.z) <= vault.size / 2, "le câble de " .. item.id .. " n'arrive pas au coffre")
+			assert(last.Y + 0.15 + 0.02 < 0.45, "câble plus haut que les socles")
+			for k = 1, #path - 1 do
+				local a, b = path[k], path[k + 1]
+				for _, other in Items.List do
+					if other.padX and (other.padLevel or 0) == 0 then
+						-- distance du centre du bouton au segment (vu du dessus)
+						local p = roblox.Vector3.new(other.padX, a.Y, other.padZ)
+						local ab = b - a
+						local t = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-9), 0, 1)
+						local d = (a + ab * t - p).Magnitude
+						assert(d > 3, "le câble de " .. item.id .. " passe sur le bouton de " .. other.id)
+					end
+				end
+			end
+		end
+	end
+	assert(cables == 7, "7 bâtiments reliés au coffre, obtenu " .. cables)
 	-- dallage : présent sur chaque base, sans collision, teint par le thème
 	local plots = Workspace:FindFirstChild("Plots")
 	local tiles = 0

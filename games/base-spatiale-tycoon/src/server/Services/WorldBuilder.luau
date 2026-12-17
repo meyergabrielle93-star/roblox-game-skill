@@ -1175,6 +1175,10 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 	-- Tour du QG (rez-de-chaussée + sous-sol) : les étages s'achètent
 	ModelLibrary.buildTowerShell(static, o, color)
 
+	-- style de la maquette : clôtures, piliers et lampadaires en blanc et bleu nuit
+	-- (le sol, les dalles et les allées gardent leurs teintes de thème)
+	ModelLibrary.restyle(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true, GateSign = true })
+
 	-- Boutons d'achat
 	local pads = {}
 	for _, item in Items.List do

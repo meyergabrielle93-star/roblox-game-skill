@@ -134,6 +134,70 @@ function ModelLibrary.calmNeon(root: Instance)
 	end
 end
 
+--[[
+	Style de la maquette validée : coque blanche, bandes bleues, détails bleu nuit.
+	Les gris des recettes sont repeints (clair -> coque blanche, moyen -> acier bleuté,
+	foncé -> bleu nuit) ; les couleurs franches (paliers, couleur de l'équipe, voyants),
+	le verre, le néon, les champs de force et les pièces marquées KeepStyle restent tels quels.
+]]
+ModelLibrary.Hull = Color3.fromRGB(236, 239, 243)
+ModelLibrary.Steel = Color3.fromRGB(160, 170, 186)
+ModelLibrary.Navy = Color3.fromRGB(30, 44, 78)
+ModelLibrary.Band = Color3.fromRGB(42, 106, 224)
+ModelLibrary.EnergyColor = Color3.fromRGB(56, 232, 255)
+ModelLibrary.MoneyColor = Color3.fromRGB(255, 201, 58)
+
+local KEEP_MATERIALS = {
+	[Enum.Material.Neon] = true,
+	[Enum.Material.Glass] = true,
+	[Enum.Material.ForceField] = true,
+}
+local PAINTED = { -- matières qui deviennent de la peinture lisse sur la coque blanche
+	[Enum.Material.Metal] = true,
+	[Enum.Material.Plastic] = true,
+	[Enum.Material.SmoothPlastic] = true,
+	[Enum.Material.Concrete] = true,
+}
+
+-- Teinte de remplacement d'un gris (nil : couleur gardée).
+function ModelLibrary.restyleColor(color: Color3): Color3?
+	local high = math.max(color.R, color.G, color.B)
+	local low = math.min(color.R, color.G, color.B)
+	if high <= 0 or (high - low) / high > 0.18 then
+		return nil -- couleur franche
+	end
+	local luminance = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+	if luminance > 0.62 then
+		return ModelLibrary.Hull
+	elseif luminance > 0.33 then
+		return ModelLibrary.Steel
+	elseif luminance > 0.12 then
+		return ModelLibrary.Navy
+	end
+	return nil -- noirs (écrans, ombres) gardés
+end
+
+function ModelLibrary.restyle(root: Instance, keepNames: { [string]: boolean }?)
+	for _, d in root:GetDescendants() do
+		if
+			d:IsA("BasePart")
+			and d.Transparency < 0.3
+			and not KEEP_MATERIALS[d.Material]
+			and d.Name ~= "Laser"
+			and not d:GetAttribute("KeepStyle")
+			and not (keepNames and keepNames[d.Name])
+		then
+			local color = ModelLibrary.restyleColor(d.Color)
+			if color then
+				d.Color = color
+				if color == ModelLibrary.Hull and PAINTED[d.Material] then
+					d.Material = Enum.Material.SmoothPlastic
+				end
+			end
+		end
+	end
+end
+
 local function newModel(name: string): Model
 	local model = Instance.new("Model")
 	model.Name = name
@@ -1062,8 +1126,8 @@ local function customTemplate(itemId: string): Model?
 	return nil
 end
 
--- Socle sous les bâtiments posés au sol (pas sur les tapis, ni dans la tour) : une dalle
--- de béton avec un liseré de métal, pour qu'ils ne semblent pas posés à même le sol.
+-- Socle sous les bâtiments posés au sol (pas sur les tapis, ni dans la tour) : une plateforme
+-- blanche sur une bande bleue, avec un liseré lumineux doux sur le pourtour.
 ModelLibrary.PlinthMargin = 1
 local PLINTH_KINDS = { passive = true, multiplier = true, research = true, tower = true }
 
@@ -1082,9 +1146,16 @@ end
 
 function ModelLibrary.addPlinth(model: Model, o: CFrame, item: Items.Item)
 	local x, z, sx, sz = ModelLibrary.plinthArea(item)
+	local glow = if item.kind == "multiplier" then ModelLibrary.MoneyColor else ModelLibrary.EnergyColor
+	local strip = 0.18
 	for _, spec in {
-		{ name = "PlinthRim", size = Vector3.new(sx + 0.6, 0.25, sz + 0.6), y = 0.125, color = Color3.fromRGB(150, 154, 164), material = Enum.Material.Metal },
-		{ name = "Plinth", size = Vector3.new(sx, 0.45, sz), y = 0.225, color = Color3.fromRGB(78, 80, 88), material = Enum.Material.Concrete },
+		{ name = "PlinthRim", size = Vector3.new(sx + 0.6, 0.25, sz + 0.6), y = 0.125, color = ModelLibrary.Band, material = Enum.Material.SmoothPlastic },
+		{ name = "Plinth", size = Vector3.new(sx, 0.45, sz), y = 0.225, color = ModelLibrary.Hull, material = Enum.Material.SmoothPlastic },
+		-- liserés lumineux (néon voilé : doux, jamais éblouissant)
+		{ name = "PlinthGlow", size = Vector3.new(sx - 1.2, 0.04, strip), y = 0.47, z = sz / 2 - 0.5, color = glow, material = Enum.Material.Neon, transparency = 0.35 },
+		{ name = "PlinthGlow", size = Vector3.new(sx - 1.2, 0.04, strip), y = 0.47, z = -(sz / 2 - 0.5), color = glow, material = Enum.Material.Neon, transparency = 0.35 },
+		{ name = "PlinthGlow", size = Vector3.new(strip, 0.04, sz - 1.2), y = 0.47, x = sx / 2 - 0.5, color = glow, material = Enum.Material.Neon, transparency = 0.35 },
+		{ name = "PlinthGlow", size = Vector3.new(strip, 0.04, sz - 1.2), y = 0.47, x = -(sx / 2 - 0.5), color = glow, material = Enum.Material.Neon, transparency = 0.35 },
 	} do
 		local p = Instance.new("Part")
 		p.Name = spec.name
@@ -1095,11 +1166,87 @@ function ModelLibrary.addPlinth(model: Model, o: CFrame, item: Items.Item)
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Size = spec.size
-		p.CFrame = o * CFrame.new(x, spec.y, z)
+		p.CFrame = o * CFrame.new(x + ((spec :: any).x or 0), spec.y, z + ((spec :: any).z or 0))
 		p.Color = spec.color
 		p.Material = spec.material
+		p.Transparency = (spec :: any).transparency or 0
+		p.CastShadow = false
 		p.Parent = model
 	end
+end
+
+--[[
+	Câbles lumineux posés au sol, du bâtiment jusqu'au coffre : bleus pour l'énergie, jaunes
+	pour les multiplicateurs. Chaque bâtiment des deux rangées a sa voie, décalée des autres
+	pour que les câbles courent en faisceau sans se croiser ; trajet en L puis entrée dans
+	le coffre par son flanc. Les points du trajet sont gardés en attributs (impulsions
+	animées côté client).
+]]
+ModelLibrary.CableLanes = { solar = 0, habitat = 1, greenhouse = 2, lab = 3, dome = 4, reactor = 5, antenna = 6 }
+ModelLibrary.CableSpacing = 0.6
+ModelLibrary.CableY = 0.25 -- sur les dalles (dessus à 0,1), sous le dessus des socles (0,45)
+
+function ModelLibrary.cablePath(item: Items.Item): { Vector3 }?
+	local lane = ModelLibrary.CableLanes[item.id]
+	if lane == nil or item.footprint == nil then
+		return nil
+	end
+	local vault = Layout.Vault
+	local offset = (lane - 3) * ModelLibrary.CableSpacing
+	local y = ModelLibrary.CableY
+	local turnX = vault.x - vault.size / 2 - 2.5 + offset -- loin du bouton de la barrière du coffre
+	local endZ = vault.z + offset
+	local startX = item.x + item.footprint.x / 2 + ModelLibrary.PlinthMargin + 0.3
+	local rowZ = item.z + offset
+	return {
+		Vector3.new(startX, y, rowZ),
+		Vector3.new(turnX, y, rowZ),
+		Vector3.new(turnX, y, endZ),
+		Vector3.new(vault.x - vault.size / 2, y, endZ),
+	}
+end
+
+function ModelLibrary.addCable(model: Model, o: CFrame, item: Items.Item)
+	local path = ModelLibrary.cablePath(item)
+	if not path then
+		return
+	end
+	local glow = if item.kind == "multiplier" then ModelLibrary.MoneyColor else ModelLibrary.EnergyColor
+	local cable = Instance.new("Model")
+	cable.Name = "Cable"
+	cable:SetAttribute("Glow", glow)
+	cable:SetAttribute("Points", #path)
+	for index = 1, #path - 1 do
+		local a, b = o:PointToWorldSpace(path[index]), o:PointToWorldSpace(path[index + 1])
+		local length = (b - a).Magnitude
+		if length > 0.01 then
+			local along = CFrame.lookAt((a + b) / 2, b)
+			for _, spec in {
+				{ name = "CableSheath", size = Vector3.new(0.42, 0.3, length + 0.42), y = 0, color = ModelLibrary.Navy, material = Enum.Material.SmoothPlastic, transparency = 0 },
+				{ name = "CableGlow", size = Vector3.new(0.14, 0.04, length + 0.1), y = 0.15, color = glow, material = Enum.Material.Neon, transparency = 0.3 },
+			} do
+				local p = Instance.new("Part")
+				p.Name = spec.name
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.TopSurface = Enum.SurfaceType.Smooth
+				p.BottomSurface = Enum.SurfaceType.Smooth
+				p.Size = spec.size
+				p.CFrame = along * CFrame.new(0, spec.y, 0)
+				p.Color = spec.color
+				p.Material = spec.material
+				p.Transparency = spec.transparency
+				p.Parent = cable
+			end
+		end
+	end
+	for index, point in path do
+		cable:SetAttribute("P" .. index, o:PointToWorldSpace(point))
+	end
+	cable.Parent = model
 end
 
 function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, plotColor: Color3): Model
@@ -1135,9 +1282,11 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	model:SetAttribute("ItemId", item.id)
 	if not template then
 		ModelLibrary.calmNeon(model)
+		ModelLibrary.restyle(model)
 	end
 	if ModelLibrary.hasPlinth(item) then
 		ModelLibrary.addPlinth(model, o, item)
+		ModelLibrary.addCable(model, o, item)
 	end
 	model.Parent = parent
 	return model
