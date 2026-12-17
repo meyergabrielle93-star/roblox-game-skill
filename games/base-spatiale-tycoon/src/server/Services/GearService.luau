@@ -8,6 +8,8 @@
 	    client (contrôleur Jetpack : le personnage appartient physiquement à son joueur) ; le client
 	    prévient le serveur quand il allume ou coupe les réacteurs (JetpackThrust) pour que tout le
 	    monde voie les flammes. Le serveur refuse les flammes sans jet pack ou avec un butin.
+	  - Pendant un mini-jeu de l'Arène, l'équipement imposé (CombatService.loadoutOf) remplace celui
+	    de la base : pas d'armure, jet pack seulement si le mini-jeu en donne un à tout le monde.
 	Attributs joueur répliqués : ArmorId (string, "" sans armure), Jetpack (bool).
 ]]
 
@@ -32,8 +34,18 @@ local function techsOf(player: Player): { [string]: boolean }?
 	return if plot and plot.base then plot.base.research.done else nil
 end
 
+-- Armure et jet pack du joueur : ceux de sa base, ou l'équipement imposé d'un mini-jeu.
+local function gearOf(player: Player): (Gear.Armor?, boolean)
+	local loadout = CombatService.loadoutOf(player)
+	local techs = techsOf(player)
+	if loadout then
+		return if loadout.armor then Gear.armorFor(techs) else nil, loadout.jetpack
+	end
+	return Gear.armorFor(techs), Gear.hasJetpack(techs)
+end
+
 function GearService.armorOf(player: Player): Gear.Armor?
-	return Gear.armorFor(techsOf(player))
+	return (gearOf(player))
 end
 
 -- Allume ou coupe les flammes du jet pack d'un joueur.
@@ -43,7 +55,8 @@ function GearService.setThrust(player: Player, on: boolean)
 	if not jetpack then
 		return
 	end
-	if on and (not Gear.hasJetpack(techsOf(player)) or (player:GetAttribute("Loot") or 0) > 0 or (player:GetAttribute("LootResearch") or 0) > 0) then
+	local _, hasJetpack = gearOf(player)
+	if on and (not hasJetpack or (player:GetAttribute("Loot") or 0) > 0 or (player:GetAttribute("LootResearch") or 0) > 0) then
 		on = false
 	end
 	for _, descendant in jetpack:GetDescendants() do
@@ -55,9 +68,7 @@ end
 
 -- Équipe le joueur selon la recherche de sa base (appelé avec la synchronisation des armes).
 function GearService.syncPlayer(player: Player)
-	local techs = techsOf(player)
-	local armor = Gear.armorFor(techs)
-	local jetpack = Gear.hasJetpack(techs)
+	local armor, jetpack = gearOf(player)
 	player:SetAttribute("ArmorId", if armor then armor.id else "")
 	player:SetAttribute("Jetpack", jetpack)
 

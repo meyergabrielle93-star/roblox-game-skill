@@ -3,7 +3,8 @@
 
 	Maintenir Saut en l'air (Espace, bouton de saut sur mobile, A à la manette) : le personnage
 	monte tant qu'il reste du carburant et qu'il est sous l'altitude maximale (sous le haut des murs
-	des bases). Le réservoir se recharge au sol. Pas de vol avec un butin sur soi.
+	des bases ; plus haut pendant la Course au jet pack, attribut JetpackCeiling). Le réservoir se
+	recharge au sol. Pas de vol avec un butin sur soi.
 	Le personnage appartient physiquement à son joueur : le vol est calculé ici ; le serveur
 	affiche seulement les flammes (JetpackThrust) et refuse les flammes sans jet pack.
 	Une petite jauge de carburant s'affiche en bas de l'écran quand le réservoir n'est pas plein.
@@ -72,9 +73,9 @@ end
 
 -- Calcul d'une image : renvoie la nouvelle quantité de carburant et s'il faut pousser.
 -- (fonction pure, testée sans Roblox)
-function Jetpack.step(state: { fuel: number, held: boolean, airborne: boolean, altitude: number, allowed: boolean }, dt: number): (number, boolean)
+function Jetpack.step(state: { fuel: number, held: boolean, airborne: boolean, altitude: number, allowed: boolean, ceiling: number? }, dt: number): (number, boolean)
 	local config = Gear.Jetpack
-	local thrust = state.allowed and state.held and state.airborne and state.fuel > 0 and state.altitude < config.maxHeight
+	local thrust = state.allowed and state.held and state.airborne and state.fuel > 0 and state.altitude < (state.ceiling or config.maxHeight)
 	local nextFuel = state.fuel
 	if thrust then
 		nextFuel = math.max(0, nextFuel - dt)
@@ -101,6 +102,10 @@ local function update(dt: number)
 		airborne = humanoid.FloorMaterial == Enum.Material.Air,
 		altitude = root.Position.Y,
 		allowed = not carrying(),
+		ceiling = (function(): number?
+			local ceiling = player:GetAttribute("JetpackCeiling")
+			return if typeof(ceiling) == "number" then ceiling else nil
+		end)(),
 	}, dt)
 	fuel = nextFuel
 	if thrust then

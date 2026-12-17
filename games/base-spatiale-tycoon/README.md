@@ -19,7 +19,7 @@ sur un sol lunaire en gravité réduite.
 | **Pillage** | Un ennemi peut **piller** le coffre (`F`, maintenir 3 s) : il emporte **35 %** du coffre et doit le **ramener dans sa base**, ralenti. S'il est éliminé avant, le butin **retourne au coffre**. Le coffre est ensuite verrouillé 2 min ; les bases de moins de 5 constructions sont protégées. |
 | **Recherche** | À la **Boutique de scientifiques** (entre la station et l'Arène), on ouvre **5 paquets** de plus en plus chers pour recruter **25 scientifiques** à collectionner. Plus le paquet est cher et le scientifique rare, plus il produit de points de recherche dans le **labo du sous-sol** de la tour (touche `R` près du terminal, ou menu 🔬 *Recherche*). L'ouverture d'un paquet est **animée** : le paquet tremble, sa lueur monte de rareté en rareté, se déchire, puis la carte se retourne, avec une mise en scène différente par rareté. Les **avancées scientifiques** débloquent les armes, les armures, le jet pack, les défenses et des bonus de revenus. Piller une base vole aussi une partie de **sa recherche en cours**. |
 | **Arène** | Au centre de la carte, un **drapeau** : une équipe qui reste seule 12 s dans le cercle (8 s à deux) le capture et gagne **+15 % de revenus** tant qu'elle le garde. Si plusieurs équipes sont dans le cercle, il est contesté. Pendant la saison de Noël, le drapeau devient un **sapin** (même capture, même bonus) dont la guirlande et l'étoile prennent la couleur de l'équipe qui le tient. |
-| **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux** ou **Zone mouvante** (plus **Livraison du Père Noël** pendant la saison). L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
+| **Événements** | **Toutes les 30 minutes** (à xx:00 et xx:30), toutes les équipes sont téléportées dans l'Arène, fermée par un dôme, pour 3 minutes : **Drapeau d'or**, **Mêlée**, **Pluie de cristaux**, **Zone mouvante**, **Pluie de météores** ou **Course au jet pack** (plus **Livraison du Père Noël** pendant la saison), avec le **même équipement pour tous**. Seule sur le serveur, une équipe joue un **défi solo**. L'équipe gagnante est **championne jusqu'au prochain événement** : **+25 % de revenus** et un **titre au-dessus de la tête** (voir plus bas). |
 | **Récompenses** | Menu 🎁 *Récompenses* : **calendrier de connexion sur 7 jours**, **cadeaux de temps de jeu** dans la journée, **parrainage** (inviter des amis), et **+10 % de revenus par ami** présent sur le serveur. |
 | **Premiers pas** | À chaque connexion, une **cinématique de 10 s** présente le jeu (construction, combat, braquage), puis une de 13 s annonce la saison. « Passer » saute les deux. Un **nouveau joueur** enchaîne avec le **tutoriel** sur sa propre **station d'entraînement**, loin de la carte des autres (voir plus bas). |
 | **Passe de saison** | Menu 🎄 *Saison* : saison 1 **« Noël Galactique »** (1er déc. 2026 → 15 janv. 2027), 30 paliers, défis du jour et de la semaine, piste gratuite qui se termine par le **skin de base « Atelier du Père Noël »**, piste premium à 249 R$ (skins, scientifiques exclusifs), calendrier des 12 jours de Noël. |
@@ -130,12 +130,23 @@ revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages
 ### Événements de l'Arène (toutes les 30 minutes)
 
 1. **1 minute avant**, une annonce s'affiche et le bandeau en haut de l'écran lance le compte à rebours.
-2. Tous les joueurs qui ont une base sont **téléportés dans l'Arène**, fermée par un **dôme d'énergie**.
+2. Tous les joueurs **actifs** qui ont une base sont **téléportés dans l'Arène**, fermée par un **dôme d'énergie**.
    Pendant l'événement : **pas de pillage**, pas de téléportation, le drapeau (ou le sapin) de l'Arène
    **disparaît** pour laisser la place au mini-jeu, la **flèche guide est masquée**,
    et un joueur éliminé **réapparaît dans l'Arène**. Les joueurs sans base restent dehors.
-3. Après **3 minutes**, l'équipe au meilleur score gagne (égalité : plusieurs gagnants).
-4. Chacun est renvoyé dans sa base.
+3. Après **3 minutes**, l'équipe au meilleur score gagne (égalité : plusieurs gagnants). Les **30 dernières
+   secondes**, les points comptent **double** (« Points ×2 »).
+4. Le bandeau affiche le **podium** (🥇🥈🥉) et le **meilleur joueur**, puis chacun est renvoyé dans sa base.
+
+**Équité** (pour que les nouveaux joueurs aient leur chance) :
+- **Même équipement pour tous** : matraque et pistolet laser, **sans armure**. Les armes, l'armure et le jet
+  pack débloqués par la recherche, et les **bottes lunaires** (game pass), ne servent pas dans l'Arène.
+  Tout revient à la fin du mini-jeu.
+- **Pas de Vengeance** pendant un mini-jeu : le bouton disparaît et son délai est **mis en pause** ; une
+  élimination de mini-jeu n'ouvre pas de Vengeance.
+- **Seul face à un duo** : les points d'un joueur seul comptent **×1,5** (une **vie en plus** à la Pluie de météores).
+- **Absents** : un joueur qui n'a rien fait depuis **2 minutes** n'est pas emmené et ne gagne rien. S'il
+  revient pendant le mini-jeu (et qu'il reste au moins 20 s), il **rejoint l'Arène** avec son équipe.
 
 | Événement | But |
 |---|---|
@@ -143,12 +154,18 @@ revient pas à temps, l'acheteur reçoit 5 min de revenus à la place. Réglages
 | ⚔️ Mêlée de l'Arène | 1 point par élimination d'un adversaire. |
 | 💎 Pluie de cristaux | Ramasser les cristaux qui tombent du ciel (les dorés valent 3 points). |
 | 🎯 Zone mouvante | 1 point par seconde passée **seul** dans la zone, qui se déplace toutes les 25 s. |
+| ☄️ Pluie de météores | Des **zones rouges** préviennent 1,6 s avant chaque impact, de plus en plus souvent. Touché = éliminé (retour à la base). La **dernière équipe debout** gagne ; 1 point par seconde en jeu. Pas d'arme. |
+| 🚀 Course au jet pack | Tout le monde reçoit un **jet pack** (plafond relevé sous le dôme) : traverser un **anneau** rapporte 1 point (3 pour un doré). Pas d'arme. |
 | 🎁 Livraison du Père Noël *(saison de Noël uniquement)* | Le traîneau lâche des cadeaux dans l'Arène : on les ramasse et on les porte à la cheminée de son équipe (1 point, 3 pour un cadeau doré). Le porteur éliminé lâche son cadeau, que les autres peuvent voler. |
 
 **Récompenses** : l'équipe gagnante reçoit **10 min de revenus**, **+25 % de revenus** et le **titre** de
 l'événement (ex. « ⚔️ Gladiateurs de l'Arène ») au-dessus de la tête et dans le chat, **jusqu'au prochain
 événement**. Le titre suit les joueurs, même s'ils changent de base. Chaque participant reçoit 3 min de revenus.
-Il faut au moins **2 équipes** connectées (1 dans Studio, pour tester). Pour tester sans attendre :
+Il faut au moins **2 équipes** actives. **Défi solo** : si une seule équipe est là, un mini-jeu jouable seul
+(cristaux, météores, jet pack, ou livraison à Noël) est lancé avec un **score à atteindre** (ex. 40 cristaux,
+120 s de survie, 25 anneaux) : réussi, il rapporte **5 min de revenus** (sans titre ni bonus de champion),
+raté, la récompense de participation. Dans Studio, un mini-jeu de duel lancé à la main se joue aussi seul,
+pour tester. Pour tester sans attendre :
 connecté avec ton compte créateur, menu ⚔️ *Combat* → **Lancer un événement (créateur)**.
 Réglages : `src/shared/Events.luau`.
 

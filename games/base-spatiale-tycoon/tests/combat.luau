@@ -1818,6 +1818,7 @@ local function freshCharacters()
 		player.Character = makeCharacter(Vector3.new(0, 3, 0))
 		CombatService.hookCharacter(player)
 		player.Character.shield = nil
+		remotes.Activity.fire(player) -- le joueur touche au jeu (signe de vie du client)
 	end
 end
 freshCharacters()
@@ -1923,6 +1924,9 @@ advance(1.5)
 advance(3)
 check(EventService.debugState().crystals > 0, "des cristaux tombent")
 advance(Events.duration + Events.resultsTime + 1)
+for _, player in { alice, bob, dan, frank } do
+	remotes.Activity.fire(player) -- toujours devant l'écran
+end
 check(EventService.announce("zone", 1), "annonce de la Zone mouvante")
 advance(1.5)
 local zoneCenter = EventService.debugState().zoneCenter
@@ -2013,6 +2017,241 @@ eq(alice:GetAttribute("CarryingGift"), 0, "fin de l'événement : attribut remis
 check(EventService.isChampion(alice), "l'équipe qui a livré le plus de cadeaux gagne")
 advance(Events.resultsTime + 0.5)
 eq(EventService.phase(), "idle", "retour au calme après la Livraison")
+
+-- Équité des mini-jeux ------------------------------------------------------------------------------------
+section("Mini-jeux : équité")
+local function activate(list)
+	for _, player in list do
+		remotes.Activity.fire(player)
+	end
+end
+local function countKeys(map): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end
+-- Erin rejoint Alice : un duo face à des joueurs seuls
+join(erin, plotA, starter)
+plotA.slot.model:SetAttribute("TeamName", "Alice")
+local everyone = { alice, bob, dan, frank, erin }
+freshCharacters()
+-- Bob élimine Alice avant le mini-jeu : Alice peut se venger
+alice.Character.shield = nil
+CombatService.damage(alice, 500, { player = bob, label = "test" })
+eq(CombatService.revengeTarget(alice), bob, "Vengeance possible avant le mini-jeu")
+freshCharacters()
+-- la base d'Alice a une armure et le jet pack ; Alice a les bottes lunaires
+local doneA = plotA.base.research.done
+local hadTitanium, hadPropulsion = doneA.titanium, doneA.propulsion
+doneA.titanium = true
+doneA.propulsion = true
+alice:SetAttribute("Pass_MoonBoots", true)
+WeaponService.syncPlayer(alice)
+eq(alice:GetAttribute("ArmorId"), "titanium", "hors mini-jeu : l'armure de la base")
+eq(alice:GetAttribute("Jetpack"), true, "hors mini-jeu : le jet pack de la base")
+activate(everyone)
+check(EventService.announce("melee", 1), "annonce d'une Mêlée")
+eq(arenaModel:GetAttribute("EventSolo"), 0, "plusieurs équipes : pas de défi solo")
+advance(1.5)
+eq(EventService.phase(), "running", "la Mêlée commence")
+check(EventService.debugState().hasDuo, "un duo affronte des joueurs seuls")
+local kitAlice = CombatService.loadoutOf(alice)
+check(kitAlice ~= nil and kitAlice.weapons.baton and kitAlice.weapons.pistol and not kitAlice.armor and not kitAlice.jetpack, "équipement d'Arène : matraque et pistolet, sans armure ni jet pack")
+eq(CombatService.loadoutOf(carl), nil, "Carl (hors mini-jeu) garde son équipement")
+eq(alice:GetAttribute("ArmorId"), "", "pas d'armure dans l'Arène")
+eq(alice:GetAttribute("Jetpack"), false, "pas de jet pack dans l'Arène")
+local tools = {}
+for _, tool in alice.backpack:GetChildren() do
+	tools[tool:GetAttribute("WeaponId")] = true
+end
+check(tools.baton and tools.pistol and countKeys(tools) == 2, "les mêmes armes pour tous")
+check(FakePlayerService.equalMovement(alice), "bottes lunaires sans effet dans l'Arène")
+alice.Character.shield = nil
+CombatService.damage(alice, 20, { player = bob, label = "test" })
+eq(alice.Character.humanoid.Health, 80, "dégâts entiers : l'armure ne compte pas")
+-- Vengeance en pause
+eq(alice:GetAttribute("RevengePaused"), true, "Vengeance en pause pendant le mini-jeu")
+eq(CombatService.revengeTarget(alice), nil, "pas de Vengeance pendant le mini-jeu")
+-- seul face à un duo : ×1,5
+erin.Character.shield = nil
+CombatService.damage(erin, 500, { player = bob, label = "test" })
+eq(EventService.scoreOf(plotB), Events.soloMultiplier, "Bob (seul) élimine Erin (duo) : 1,5 point")
+eq(CombatService.revengeTarget(erin), nil, "une élimination de mini-jeu n'ouvre pas de Vengeance")
+bob.Character.shield = nil
+CombatService.damage(bob, 500, { player = alice, label = "test" })
+eq(EventService.scoreOf(plotA), 1, "le duo marque normalement")
+-- dernières secondes : points doublés
+advance(Events.duration - Events.rushTime + 1)
+eq(arenaModel:GetAttribute("EventRush"), true, "dernières secondes : points doublés")
+bob.Character = makeCharacter(Vector3.new(0, 3, 0))
+CombatService.hookCharacter(bob)
+bob.Character.shield = nil
+dan.Character.shield = nil
+local beforeRush = EventService.scoreOf(plotB)
+CombatService.damage(dan, 500, { player = bob, label = "test" })
+eq(EventService.scoreOf(plotB) - beforeRush, Events.soloMultiplier * Events.rushMultiplier, "seul et fin de partie : 3 points")
+advance(Events.rushTime)
+eq(EventService.phase(), "results", "fin de la Mêlée")
+check(EventService.isChampion(bob) and not EventService.isChampion(alice), "Bob gagne")
+eq(arenaModel:GetAttribute("EventResult"), "Bob gagne", "résultat affiché")
+eq(arenaModel:GetAttribute("EventMVP"), "Bob", "meilleur joueur")
+eq(arenaModel:GetAttribute("EventMVPScore"), math.floor(Events.soloMultiplier + Events.soloMultiplier * Events.rushMultiplier), "points du meilleur joueur")
+advance(Events.resultsTime + 0.5)
+eq(EventService.phase(), "idle", "retour au calme")
+eq(alice:GetAttribute("RevengePaused"), nil, "Vengeance relancée après le mini-jeu")
+eq(CombatService.revengeTarget(alice), bob, "Alice peut toujours se venger de Bob")
+check(alice:GetAttribute("RevengeUntil") > clock + 100, "le délai de Vengeance n'a pas coulé pendant le mini-jeu")
+eq(alice:GetAttribute("ArmorId"), "titanium", "Alice retrouve son armure")
+eq(alice:GetAttribute("Jetpack"), true, "et son jet pack")
+check(not FakePlayerService.equalMovement(alice), "bottes lunaires de retour")
+doneA.titanium = hadTitanium
+doneA.propulsion = hadPropulsion
+alice:SetAttribute("Pass_MoonBoots", nil)
+
+section("Mini-jeux : absents et retours")
+local idleLimit = Events.idleLimit
+Events.idleLimit = 3
+freshCharacters()
+advance(4.5)
+activate({ alice, bob })
+check(EventService.isActive(alice) and not EventService.isActive(dan) and not EventService.isActive(erin), "Dan et Erin sont absents")
+check(EventService.announce("crystals", 1), "annonce de la Pluie de cristaux")
+advance(1.5)
+check(EventService.isParticipant(alice) and EventService.isParticipant(bob), "les joueurs actifs participent")
+check(not EventService.isParticipant(dan) and not EventService.isParticipant(erin), "les absents restent dans leur base")
+eq(Events.decodeScores(arenaModel:GetAttribute("EventScores"))[plotC.id], nil, "l'équipe absente ne joue pas")
+check(not EventService.debugState().hasDuo, "Erin absente : Alice joue seule")
+remotes.Activity.fire(dan)
+advance(0.5)
+check(EventService.isParticipant(dan), "Dan revient : il rejoint le mini-jeu")
+check(flatDistance(dan.Character.root.Position) < Config.Arena.radius, "Dan est téléporté dans l'Arène")
+eq(dan:GetAttribute("RevengePaused"), true, "Dan reçoit les règles du mini-jeu")
+check(Events.decodeScores(arenaModel:GetAttribute("EventScores"))[plotC.id] ~= nil, "l'équipe de Dan entre au classement")
+advance(Events.duration + Events.resultsTime + 1)
+eq(EventService.phase(), "idle", "fin de la Pluie de cristaux")
+
+section("Mini-jeux : défi solo")
+freshCharacters()
+advance(4.5)
+activate({ alice })
+check(EventService.announce("rings", 1), "annonce de la Course au jet pack")
+eq(arenaModel:GetAttribute("EventSolo"), Events.ById.rings.soloTarget, "une seule équipe : défi solo annoncé")
+advance(1.5)
+eq(EventService.debugState().soloTarget, Events.ById.rings.soloTarget, "défi solo en cours")
+check(EventService.isParticipant(alice) and not EventService.isParticipant(bob), "seule l'équipe d'Alice joue")
+local kitRings = CombatService.loadoutOf(alice)
+check(kitRings ~= nil and kitRings.jetpack and next(kitRings.weapons) == nil, "jet pack pour tous, pas d'arme")
+eq(alice:GetAttribute("Jetpack"), true, "Alice a un jet pack pour la course")
+eq(alice:GetAttribute("JetpackCeiling"), Events.Rings.ceiling, "plafond du jet pack relevé")
+local ringCenters = EventService.debugState().rings
+eq(#ringCenters, Events.Rings.maxActive, "des anneaux sous le dôme")
+local ringsOk = true
+for _, center in ringCenters do
+	if center.Y < Events.Rings.minHeight or center.Y > Events.Rings.maxHeight or flatDistance(center) > Config.Arena.radius - Events.Rings.radius then
+		ringsOk = false
+	end
+end
+check(ringsOk, "anneaux en hauteur, dans l'Arène")
+remotes.Activity.fire(bob)
+advance(0.5)
+check(not EventService.isParticipant(bob), "un défi solo reste solo")
+local target = Events.ById.rings.soloTarget
+local guard = 0
+while EventService.scoreOf(plotA) < target and guard < 80 do
+	guard += 1
+	alice.Character:PivotTo(CFrame.new(EventService.debugState().rings[1]))
+	advance(0.25)
+end
+check(EventService.scoreOf(plotA) >= target, "Alice traverse assez d'anneaux")
+eq(#EventService.debugState().rings, Events.Rings.maxActive, "les anneaux réapparaissent")
+advance(arenaModel:GetAttribute("EventEndsAt") - clock - 20)
+eq(arenaModel:GetAttribute("EventRush"), true, "fin de course : points doublés")
+local beforeRing = EventService.scoreOf(plotA)
+alice.Character:PivotTo(CFrame.new(EventService.debugState().rings[1]))
+advance(0.25)
+local ringGain = EventService.scoreOf(plotA) - beforeRing
+check(ringGain == 2 or ringGain == 2 * Events.Rings.goldValue, "anneau en fin de course : points doublés")
+local creditsSolo = plotA.base.credits
+local bobWasChampion = EventService.isChampion(bob)
+local aliceWasChampion = EventService.isChampion(alice)
+advance(25)
+eq(EventService.phase(), "results", "fin du défi")
+check(string.find(arenaModel:GetAttribute("EventResult"), "Défi réussi", 1, true) ~= nil, "défi réussi")
+check(plotA.base.credits - creditsSolo >= Events.SoloReward.minimum, "récompense du défi solo")
+eq(EventService.isChampion(bob), bobWasChampion, "un défi solo ne change pas les champions")
+eq(EventService.isChampion(alice), aliceWasChampion, "pas de nouveau titre pour un défi solo")
+advance(Events.resultsTime + 0.5)
+eq(alice:GetAttribute("JetpackCeiling"), nil, "plafond normal après la course")
+eq(alice:GetAttribute("Jetpack"), Gear.hasJetpack(plotA.base.research.done), "Alice retrouve l'équipement de sa base")
+-- une seule équipe et un mini-jeu de duel : annulé
+freshCharacters()
+advance(4.5)
+activate({ alice })
+check(EventService.announce("melee", 1), "annonce d'une Mêlée")
+advance(1.5)
+eq(EventService.phase(), "idle", "une Mêlée ne se joue pas seul : annulée")
+local soloPick = 0
+for _ = 1, 10 do
+	activate({ alice })
+	advance(1)
+end
+
+section("Mini-jeux : Pluie de météores")
+freshCharacters()
+advance(4.5)
+activate({ alice, erin, bob })
+check(EventService.announce("meteors", 1), "annonce de la Pluie de météores")
+advance(1.5)
+local meteorState = EventService.debugState()
+eq(meteorState.lives[bob], Events.soloLives, "seul face à un duo : une vie en plus")
+eq(meteorState.lives[alice], 1, "le duo a une vie chacun")
+local kitMeteors = CombatService.loadoutOf(bob)
+check(kitMeteors ~= nil and next(kitMeteors.weapons) == nil, "pas d'arme à la Pluie de météores")
+alice.Character.shield = {} -- Alice et Erin restent protégées pendant le test
+erin.Character.shield = {}
+bob.Character.shield = nil
+eq(#EventService.debugState().meteors, 0, "pas de météore pendant le bouclier de départ")
+advance(Events.startShield + 0.5)
+local function meteorSpot(): Vector3
+	local tries = 0
+	while #EventService.debugState().meteors == 0 and tries < 20 do
+		tries += 1
+		advance(0.25)
+	end
+	return EventService.debugState().meteors[1]
+end
+local spot = meteorSpot()
+check(spot ~= nil, "une zone rouge prévient de l'impact")
+bob.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 0)))
+advance(Events.Meteors.warnTime + 0.3)
+eq(EventService.debugState().lives[bob], 1, "Bob touché : il lui reste une vie")
+check(EventService.isParticipant(bob), "Bob reste en jeu")
+check(FakePlayerService.spawnOverride(bob) ~= nil, "il réapparaît dans l'Arène")
+bob.Character = makeCharacter(Vector3.new(20, 3, 20))
+CombatService.hookCharacter(bob)
+bob.Character.shield = nil
+spot = meteorSpot()
+bob.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 0)))
+advance(Events.Meteors.warnTime + 0.3)
+check(EventService.debugState().out[bob] == true or EventService.phase() == "results", "Bob touché deux fois : éliminé")
+eq(EventService.phase(), "results", "il ne reste qu'une équipe : fin anticipée")
+check(EventService.isChampion(alice) and EventService.isChampion(erin), "le duo gagne")
+check(EventService.scoreOf(plotA) >= EventService.scoreOf(plotB) and not EventService.isChampion(bob), "le dernier debout gagne, même à la fraction de seconde")
+eq(arenaModel:GetAttribute("EventMVP"), "Alice", "meilleur joueur (égalité : premier nom)")
+advance(Events.resultsTime + 0.5)
+eq(EventService.phase(), "idle", "fin de la Pluie de météores")
+eq(bob:GetAttribute("RevengePaused"), nil, "le joueur éliminé retrouve la Vengeance à la fin")
+
+-- remise en état pour la suite
+Events.idleLimit = idleLimit
+table.remove(plotA.members, table.find(plotA.members, erin) :: number)
+erin.plot = nil
+erin:SetAttribute("PlotId", nil)
+plotA.slot.model:SetAttribute("TeamName", "Alice")
+freshCharacters()
+activate(everyone)
 
 -- Passe de saison ---------------------------------------------------------------------------------------------
 section("Passe de saison")

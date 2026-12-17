@@ -3,17 +3,22 @@
 
 	  - Entre deux événements : « 🏟️ Prochain événement dans 12:34 » (et 👑 si ton équipe est championne).
 	  - Annonce : nom de l'événement et compte à rebours.
-	  - Pendant l'événement : temps restant, info du moment (porteur du drapeau...) et classement des équipes.
-	  - Résultats : l'équipe gagnante.
+	  - Pendant l'événement : temps restant, info du moment (porteur du drapeau...), objectif du défi
+	    solo, « Points ×2 » à la fin, et classement des équipes.
+	  - Résultats : podium (🥇🥈🥉) et meilleur joueur.
 	Tout est lu sur les attributs de Workspace.World.Arena (voir EventService).
+	Le bandeau prévient aussi le serveur quand le joueur touche au jeu (Activity) : un joueur absent
+	depuis 2 minutes n'est pas emmené dans l'Arène.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Events = require(Shared.Events)
+local Net = require(Shared.Net)
 
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
@@ -30,6 +35,8 @@ local WIDTH = 300
 local HEADER = 26
 local ROW = 20
 local MAX_ROWS = 5
+local MEDALS = { "🥇", "🥈", "🥉" }
+local ACTIVITY_EVERY = 15 -- secondes entre deux signes de vie envoyés au serveur
 
 local frame: Frame
 local stroke: UIStroke
@@ -58,32 +65,63 @@ local function plotName(id: number): (string, Color3)
 		if typeof(color) == "Color3" then color else Theme.Text
 end
 
+local function sortedScores(arena: Model?): { { id: number, score: number } }
+	local list = {}
+	for id, score in Events.decodeScores(attr(arena, "EventScores")) do
+		table.insert(list, { id = id, score = score })
+	end
+	table.sort(list, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.id < b.id
+	end)
+	return list
+end
+
 -- Texte et contenu du bandeau selon la phase (fonction pure du point de vue de l'affichage).
-function EventBanner.describe(arena: Model?, now: number): { header: string, info: string?, scores: { { id: number, score: number } }, accent: Color3 }
+-- `medals` : classement final (podium) plutôt que numéroté.
+function EventBanner.describe(arena: Model?, now: number): { header: string, info: string?, scores: { { id: number, score: number } }, accent: Color3, medals: boolean }
 	local phase = attr(arena, "EventPhase") or "idle"
 	local event = Events.ById[attr(arena, "EventId") or ""]
-	local result = { header = "", info = nil, scores = {}, accent = Theme.Stroke }
+	local result = { header = "", info = nil, scores = {}, accent = Theme.Stroke, medals = false }
+	local solo = attr(arena, "EventSolo")
+	solo = if typeof(solo) == "number" and solo > 0 then solo else nil
 	if phase == "announce" and event then
 		result.header = event.icon .. " " .. event.name .. " dans " .. clockText((attr(arena, "EventStartsAt") or now) - now)
-		result.info = "Tout le monde ira à l'Arène"
+		result.info = if solo then "Défi solo : " .. solo .. " " .. event.scoreUnit .. " à atteindre" else "Tout le monde ira à l'Arène"
 		result.accent = Theme.Gold
 	elseif phase == "running" and event then
 		result.header = event.icon .. " " .. event.name .. " · " .. clockText((attr(arena, "EventEndsAt") or now) - now)
-		local text = attr(arena, "EventInfo")
-		result.info = if typeof(text) == "string" and text ~= "" then text else nil
-		for id, score in Events.decodeScores(attr(arena, "EventScores")) do
-			table.insert(result.scores, { id = id, score = score })
+		local parts = {}
+		if attr(arena, "EventRush") == true then
+			table.insert(parts, "Points ×2")
 		end
-		table.sort(result.scores, function(a, b)
-			if a.score ~= b.score then
-				return a.score > b.score
-			end
-			return a.id < b.id
-		end)
+		if solo then
+			table.insert(parts, "Objectif " .. solo .. " " .. event.scoreUnit)
+		end
+		local text = attr(arena, "EventInfo")
+		if typeof(text) == "string" and text ~= "" then
+			table.insert(parts, text)
+		end
+		result.info = if #parts > 0 then table.concat(parts, " · ") else nil
+		result.scores = sortedScores(arena)
 		result.accent = Theme.Danger
 	elseif phase == "results" and event then
-		local names = attr(arena, "ChampionNames")
-		result.header = if typeof(names) == "string" and names ~= "" then names .. " gagne" .. (if string.find(names, " & ", 1, true) then "nt" else "") else "Aucun gagnant"
+		local text = attr(arena, "EventResult")
+		if typeof(text) == "string" and text ~= "" then
+			result.header = text
+		else
+			local names = attr(arena, "ChampionNames")
+			result.header = if typeof(names) == "string" and names ~= "" then names .. " gagne" .. (if string.find(names, " & ", 1, true) then "nt" else "") else "Aucun gagnant"
+		end
+		local mvp = attr(arena, "EventMVP")
+		local mvpScore = attr(arena, "EventMVPScore")
+		if typeof(mvp) == "string" and mvp ~= "" then
+			result.info = "Meilleur joueur : " .. mvp .. (if typeof(mvpScore) == "number" then " (" .. mvpScore .. " " .. event.scoreUnit .. ")" else "")
+		end
+		result.scores = sortedScores(arena)
+		result.medals = solo == nil
 		result.accent = Theme.Gold
 	else
 		local nextAt = attr(arena, "EventNextAt")
@@ -117,7 +155,8 @@ local function refresh()
 			local name, color = plotName(entry.id)
 			local nameLabel = row:FindFirstChild("Name") :: TextLabel
 			local scoreLabel = row:FindFirstChild("Score") :: TextLabel
-			nameLabel.Text = index .. ". " .. name .. (if entry.id == myId then "  (toi)" else "")
+			local rank = if view.medals and MEDALS[index] then MEDALS[index] .. " " else index .. ". "
+			nameLabel.Text = rank .. name .. (if entry.id == myId then "  (toi)" else "")
 			nameLabel.TextColor3 = color
 			scoreLabel.Text = tostring(entry.score)
 			row.BackgroundTransparency = if entry.id == myId then 0.75 else 1
@@ -196,6 +235,23 @@ function EventBanner.init()
 	end
 	Hud.attachBanner(frame)
 	refresh()
+	-- signes de vie : touches, clics, mouvements de souris, écran tactile, manette
+	local lastInput = os.clock()
+	local function touched()
+		lastInput = os.clock()
+	end
+	pcall(function()
+		UserInputService.InputBegan:Connect(touched)
+		UserInputService.InputChanged:Connect(touched)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(ACTIVITY_EVERY)
+			if os.clock() - lastInput <= ACTIVITY_EVERY + 1 then
+				Net.get("Activity"):FireServer()
+			end
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.25)

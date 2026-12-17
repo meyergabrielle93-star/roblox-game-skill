@@ -37,6 +37,7 @@ Net.Names = {
 	"EventAdmin", -- client -> serveur (créateur) : lancer un événement de l'Arène
 	"SeasonAction", -- client -> serveur : passe de saison ("claimAll" | "calendar" | "equip" | "giftTarget" | "introSeen")
 	"Tutorial", -- client -> serveur : tutoriel ("continue" | "skip" | "graduate" | "restart")
+	"Activity", -- client -> serveur : le joueur touche au jeu (absents exclus des mini-jeux)
 }
 
 -- Événements "non fiables" : rapides, mais un message peut se perdre (parfait pour les effets visuels).

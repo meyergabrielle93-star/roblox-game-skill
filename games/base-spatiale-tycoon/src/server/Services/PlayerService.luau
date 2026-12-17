@@ -18,6 +18,8 @@ local PlayerService = {}
 
 -- Règle externe (EventService) : où faire réapparaître un joueur (nil : dans sa base).
 PlayerService.spawnOverride = nil :: ((player: Player) -> CFrame?)?
+-- Déplacements identiques pour tous (mini-jeux de l'Arène : pas de bottes lunaires). Voir EventService.
+PlayerService.equalMovement = nil :: ((player: Player) -> boolean)?
 
 local PlotService
 local SETTINGS = { music = true, sfx = true, guide = true, trail = true }
@@ -31,7 +33,8 @@ function PlayerService.applyMovement(player: Player)
 	if not humanoid then
 		return
 	end
-	local boots = player:GetAttribute("Pass_MoonBoots") == true
+	local equal = PlayerService.equalMovement ~= nil and PlayerService.equalMovement(player)
+	local boots = player:GetAttribute("Pass_MoonBoots") == true and not equal
 	humanoid.UseJumpPower = false
 	local loot = player:GetAttribute("Loot")
 	local science = player:GetAttribute("LootResearch")

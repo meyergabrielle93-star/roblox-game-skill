@@ -9,6 +9,12 @@
 
 	Toutes les armes et défenses passent par CombatService.damage : c'est le seul endroit
 	où des dégâts sont infligés aux joueurs.
+
+	Mini-jeux de l'Arène (EventService) :
+	  - `CombatService.loadoutOverride` impose un équipement (le même pour tous) à la place de celui
+	    de la base : armes, sans armure, jet pack ou non (lu par WeaponService et GearService) ;
+	  - la Vengeance d'un joueur peut être mise en pause (setRevengePaused) : pas d'achat, pas de
+	    foudre sur lui, son délai ne s'écoule pas, et ses éliminations n'ouvrent pas de vengeance.
 ]]
 
 local Debris = game:GetService("Debris")
@@ -25,6 +31,15 @@ local DataService = require(script.Parent.DataService)
 
 local CombatService = {}
 
+-- Équipement imposé pendant un mini-jeu de l'Arène (nil : celui de la base).
+export type Loadout = { weapons: { [string]: boolean }, armor: boolean, jetpack: boolean }
+CombatService.loadoutOverride = nil :: ((player: Player) -> Loadout?)?
+
+function CombatService.loadoutOf(player: Player): Loadout?
+	local override = CombatService.loadoutOverride
+	return if override then override(player) else nil
+end
+
 export type Source = {
 	player: Player?, -- tireur (nil pour une défense)
 	plot: any?, -- équipe responsable des dégâts
@@ -40,7 +55,7 @@ local notify: (player: Player, text: string, kind: string?) -> ()
 local onDeathCallbacks: { (victim: Player) -> () } = {}
 local lastHit: { [Player]: { source: Source, time: number } } = {}
 -- victime -> joueur qui l'a éliminée (vengeance possible jusqu'à `expires`, os.clock)
-local lastKiller: { [Player]: { killer: Player, expires: number } } = {}
+local lastKiller: { [Player]: { killer: Player, expires: number, remaining: number? } } = {}
 -- acheteur -> vengeance payée, en attente du retour en jeu de la cible
 local pendingRevenge: { [Player]: { target: Player, deadline: number, onFail: RevengeFail } } = {}
 
@@ -130,9 +145,12 @@ function CombatService.damage(victim: Player, amount: number, source: Source): b
 	if not humanoid then
 		return false
 	end
-	-- l'armure de la victime (recherche de sa base) réduit les dégâts
-	local victimPlot = CombatService.teamOf(victim)
-	amount = Gear.reduce(amount, Gear.armorFor(if victimPlot and victimPlot.base then victimPlot.base.research.done else nil))
+	-- l'armure de la victime (recherche de sa base) réduit les dégâts, sauf équipement imposé
+	local loadout = CombatService.loadoutOf(victim)
+	if not loadout or loadout.armor then
+		local victimPlot = CombatService.teamOf(victim)
+		amount = Gear.reduce(amount, Gear.armorFor(if victimPlot and victimPlot.base then victimPlot.base.research.done else nil))
+	end
 	lastHit[victim] = { source = source, time = os.clock() }
 	humanoid:TakeDamage(amount)
 	return true
@@ -146,10 +164,32 @@ local function clearRevenge(victim: Player)
 	victim:SetAttribute("RevengeUntil", nil)
 end
 
--- Le joueur que `victim` peut foudroyer, ou nil (délai passé, cible partie, sans base ou coéquipière).
+local function revengePaused(player: Player): boolean
+	return player:GetAttribute("RevengePaused") == true
+end
+
+-- Met en pause (mini-jeu de l'Arène) ou relance la Vengeance d'un joueur : le délai restant est gardé.
+function CombatService.setRevengePaused(player: Player, paused: boolean)
+	local record = lastKiller[player]
+	if paused then
+		player:SetAttribute("RevengePaused", true)
+		if record and not record.remaining then
+			record.remaining = math.max(0, record.expires - os.clock())
+		end
+	elseif revengePaused(player) then
+		player:SetAttribute("RevengePaused", nil)
+		if record and record.remaining then
+			record.expires = os.clock() + record.remaining
+			player:SetAttribute("RevengeUntil", Workspace:GetServerTimeNow() + record.remaining)
+			record.remaining = nil
+		end
+	end
+end
+
+-- Le joueur que `victim` peut foudroyer, ou nil (délai passé, en pause, cible partie, sans base ou coéquipière).
 function CombatService.revengeTarget(victim: Player): Player?
 	local record = lastKiller[victim]
-	if not record or os.clock() > record.expires then
+	if not record or record.remaining or revengePaused(victim) or os.clock() > record.expires then
 		return nil
 	end
 	local killer = record.killer
@@ -165,6 +205,9 @@ end
 
 -- Foudroie la cible si elle est en jeu et sans bouclier. Renvoie true si elle a été frappée.
 local function strike(buyer: Player, target: Player): boolean
+	if revengePaused(target) then
+		return false -- la cible joue un mini-jeu : la foudre attend son retour
+	end
 	local root, humanoid = CombatService.rootOf(target)
 	if not root or not humanoid then
 		return false
@@ -204,7 +247,10 @@ function CombatService.processRevenges()
 	for buyer, entry in pendingRevenge do
 		local target = entry.target
 		local valid = target.Parent == Players and CombatService.teamOf(target) ~= nil
-		if valid and strike(buyer, target) then
+		if valid and revengePaused(target) then
+			-- la cible joue un mini-jeu : l'attente ne compte pas
+			entry.deadline = math.max(entry.deadline, os.clock() + 1)
+		elseif valid and strike(buyer, target) then
 			pendingRevenge[buyer] = nil
 		elseif not valid or os.clock() > entry.deadline then
 			pendingRevenge[buyer] = nil
@@ -256,13 +302,15 @@ local function handleDeath(victim: Player)
 			end
 			notify(killer, "Tu as eu " .. victim.DisplayName .. ".", "success")
 			notify(victim, killer.DisplayName .. " t'a eu (" .. hit.source.label .. ").", "error")
-			-- la victime peut se venger pendant quelques minutes
-			lastKiller[victim] = { killer = killer, expires = os.clock() + Config.Revenge.window }
-			victim:SetAttribute("RevengeTarget", killer.DisplayName)
-			victim:SetAttribute("RevengeUntil", Workspace:GetServerTimeNow() + Config.Revenge.window)
-			-- le tueur s'est vengé à la main : plus besoin de payer
+			-- la victime peut se venger pendant quelques minutes (pas pour une élimination de mini-jeu)
+			if not revengePaused(victim) then
+				lastKiller[victim] = { killer = killer, expires = os.clock() + Config.Revenge.window }
+				victim:SetAttribute("RevengeTarget", killer.DisplayName)
+				victim:SetAttribute("RevengeUntil", Workspace:GetServerTimeNow() + Config.Revenge.window)
+			end
+			-- le tueur s'est vengé à la main : plus besoin de payer (une élimination de mini-jeu ne compte pas)
 			local record = lastKiller[killer]
-			if record and record.killer == victim then
+			if record and record.killer == victim and not revengePaused(killer) then
 				clearRevenge(killer)
 			end
 		elseif hit.source.plot then

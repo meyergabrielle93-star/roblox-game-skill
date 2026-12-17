@@ -356,6 +356,61 @@ function Effects.crystalFall(position: Vector3, color: Color3)
 	end)
 end
 
+-- Pluie de météores : une boule de feu tombe en biais sur la zone rouge et frappe à l'heure dite.
+function Effects.arenaMeteor(position: Vector3, fallTime: number)
+	local rock = Instance.new("Part")
+	rock.Name = "ArenaMeteor"
+	rock.Shape = Enum.PartType.Ball
+	rock.Anchored = true
+	rock.CanCollide = false
+	rock.CanQuery = false
+	rock.CanTouch = false
+	rock.CastShadow = false
+	rock.Material = Enum.Material.Basalt
+	rock.Color = Color3.fromRGB(70, 44, 36)
+	rock.Size = Vector3.new(3.4, 3.4, 3.4)
+	local start = position + Vector3.new(-45, 110, 30)
+	rock.CFrame = CFrame.new(start)
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 140, 60)
+	glow.Range = 14
+	glow.Brightness = 1.2
+	glow.Parent = rock
+	local fire = Instance.new("ParticleEmitter")
+	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+	fire.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 80, 30))
+	fire.Size = NumberSequence.new(3, 0.5)
+	fire.Lifetime = NumberRange.new(0.3, 0.5)
+	fire.Rate = 60
+	fire.Speed = NumberRange.new(2)
+	fire.LightEmission = 0.6
+	fire.Parent = rock
+	rock.Parent = Workspace
+	local travel = math.max(0.4, fallTime - 0.05)
+	-- la boule n'apparaît qu'à mi-chemin du délai : la zone rouge laisse le temps de s'écarter
+	local wait = math.max(0, fallTime - math.min(travel, 0.9))
+	rock.Transparency = 1
+	fire.Enabled = false
+	task.delay(wait, function()
+		rock.Transparency = 0
+		fire.Enabled = true
+		TweenService:Create(rock, TweenInfo.new(fallTime - wait, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0)),
+		}):Play()
+	end)
+	task.delay(fallTime, function()
+		Effects.playSound("MeteorImpact", nil, position)
+		Effects.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 120, 40), 40)
+		rock:Destroy()
+	end)
+end
+
+-- Points affichés au-dessus d'un ramassage : « +1 pt », « +1,5 pts », « +6 pts ».
+function Effects.pointsText(value: number): string
+	local text = if value % 1 == 0 then tostring(value) else string.gsub(string.format("%.1f", value), "%.", ",")
+	return "+" .. text .. " pt" .. (if value > 1 then "s" else "")
+end
+
 -- Vengeance : un éclair tombe du ciel sur la cible (visible par tout le serveur).
 function Effects.revenge(position: Vector3, buyer: string, target: string)
 	Effects.playSound("Revenge", 0.9)
@@ -480,7 +535,13 @@ function Effects.init()
 		elseif kind == "eventAnnounce" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("EventAnnounce")
-			Effects.banner(event.icon .. " " .. event.name, "Dans 1 min, à l'Arène", Color3.fromRGB(255, 200, 60), 5)
+			local solo = typeof(c) == "number" and c > 0
+			Effects.banner(
+				event.icon .. " " .. event.name,
+				if solo then "Défi solo dans 1 min, à l'Arène" else "Dans 1 min, à l'Arène",
+				Color3.fromRGB(255, 200, 60),
+				5
+			)
 		elseif kind == "eventStart" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("EventStart")
@@ -488,25 +549,46 @@ function Effects.init()
 				Effects.playSound("SantaLaugh")
 			end
 			flash(Color3.fromRGB(255, 200, 60))
-			Effects.banner(event.icon .. " " .. string.upper(event.name), event.description, Color3.fromRGB(255, 90, 90), 6)
+			local solo = typeof(c) == "number" and c > 0
+			Effects.banner(
+				if solo then "DÉFI SOLO · " .. string.upper(event.name) else event.icon .. " " .. string.upper(event.name),
+				if solo then "Objectif : " .. c .. " " .. event.scoreUnit .. ". " .. event.description else event.description,
+				Color3.fromRGB(255, 90, 90),
+				6
+			)
+		elseif kind == "eventRush" and typeof(a) == "string" and Events.ById[a] then
+			Effects.playSound("EventAnnounce")
+			Effects.banner("POINTS ×2", "Dernières " .. Events.rushTime .. " secondes", Color3.fromRGB(255, 120, 60), 3)
 		elseif kind == "eventEnd" and typeof(a) == "string" and Events.ById[a] then
 			local event = Events.ById[a]
 			Effects.playSound("EventEnd")
-			local winners = if typeof(b) == "string" and b ~= "" then b else nil
-			Effects.banner(
-				if winners then winners else event.name .. " terminé",
-				if winners
+			local details = if typeof(d) == "table" then d else {}
+			local mvp = if typeof(details.mvp) == "string" and details.mvp ~= "" then details.mvp else nil
+			if typeof(details.solo) == "number" then
+				Effects.banner(
+					if details.success then "Défi réussi" else "Défi raté",
+					"Score : " .. tostring(details.score) .. " / " .. details.solo .. " " .. event.scoreUnit,
+					if details.success then Color3.fromRGB(90, 230, 140) else Color3.fromRGB(255, 200, 60),
+					6
+				)
+			else
+				local winners = if typeof(b) == "string" and b ~= "" then b else nil
+				local subtitle = if winners
 					then "+" .. math.floor((Events.championBonus - 1) * 100 + 0.5) .. " % jusqu'au prochain"
-					else "Personne n'a marqué.",
-				Color3.fromRGB(255, 200, 60),
-				6
-			)
+					else "Personne n'a marqué."
+				if winners and mvp then
+					subtitle ..= " · Meilleur joueur : " .. mvp
+				end
+				Effects.banner(if winners then winners else event.name .. " terminé", subtitle, Color3.fromRGB(255, 200, 60), 6)
+			end
+		elseif kind == "arenaMeteor" and typeof(a) == "Vector3" and typeof(b) == "number" then
+			Effects.arenaMeteor(a, b)
 		elseif kind == "crystalFall" and typeof(a) == "Vector3" and typeof(b) == "Color3" then
 			Effects.crystalFall(a, b)
 		elseif kind == "crystalPicked" and typeof(a) == "Vector3" and typeof(b) == "number" then
 			Effects.playSound("CrystalPick", nil, a)
 			Effects.burst(a, Color3.fromRGB(110, 230, 255), 25)
-			Effects.floatingText(a + Vector3.new(0, 3, 0), "+" .. b .. " pt" .. (if b > 1 then "s" else ""), Color3.fromRGB(255, 220, 90))
+			Effects.floatingText(a + Vector3.new(0, 3, 0), Effects.pointsText(b), Color3.fromRGB(255, 220, 90))
 		elseif kind == "reward" and typeof(a) == "string" and typeof(b) == "string" then
 			Effects.playSound("Reward")
 			Effects.banner("🎁 " .. a, b, Color3.fromRGB(90, 230, 140), 3.5)

@@ -624,6 +624,18 @@ local function renderCombat()
 				Net.get("EventAdmin"):FireServer("start", "delivery")
 			end)
 		end
+		-- tester directement les nouveaux modes
+		for _, entry in { { id = "meteors", text = "Lancer les météores (créateur)" }, { id = "rings", text = "Lancer la course au jet pack (créateur)" } } do
+			local button = Widgets.button(entry.text, Theme.Gold, {
+				Name = "Start_" .. entry.id,
+				Size = UDim2.new(1, 0, 0, 38),
+				LayoutOrder = nextOrder(),
+				Parent = combatContent,
+			})
+			Widgets.onClick(button, function()
+				Net.get("EventAdmin"):FireServer("start", entry.id)
+			end)
+		end
 	end
 
 	section(combatContent, "Armes", nextOrder())

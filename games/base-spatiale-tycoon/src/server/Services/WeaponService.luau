@@ -114,7 +114,10 @@ function WeaponService.syncPlayer(player: Player)
 	end
 	local plot = CombatService.teamOf(player)
 	local desired: { [string]: boolean } = {}
-	if plot and plot.base then
+	local loadout = CombatService.loadoutOf(player)
+	if loadout then
+		desired = loadout.weapons -- mini-jeu de l'Arène : les mêmes armes pour tous
+	elseif plot and plot.base then
 		for _, weapon in Weapons.unlocked(plot.base.owned, plot.base.research.done) do
 			desired[weapon.id] = true
 		end
@@ -172,7 +175,15 @@ local function onFire(player: Player, weaponId: unknown, target: unknown)
 		return
 	end
 	local plot = CombatService.teamOf(player)
-	if not plot or not plot.base or not Weapons.isUnlocked(weapon, plot.base.owned, plot.base.research.done) then
+	if not plot or not plot.base then
+		return
+	end
+	local loadout = CombatService.loadoutOf(player)
+	if loadout then
+		if not loadout.weapons[weapon.id] then
+			return
+		end
+	elseif not Weapons.isUnlocked(weapon, plot.base.owned, plot.base.research.done) then
 		return
 	end
 	local character = player.Character

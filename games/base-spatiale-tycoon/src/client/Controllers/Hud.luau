@@ -392,13 +392,15 @@ local function refreshTravel()
 end
 Hud.refreshTravel = refreshTravel
 
--- Bouton de Vengeance : visible pendant quelques minutes après avoir été éliminé par un joueur.
+-- Bouton de Vengeance : visible pendant quelques minutes après avoir été éliminé par un joueur,
+-- caché pendant un mini-jeu de l'Arène (le délai est en pause, attribut RevengePaused).
 local function refreshRevenge()
 	local product = Monetization.productByKey("Revenge")
 	local target = player:GetAttribute("RevengeTarget")
 	local untilTime = player:GetAttribute("RevengeUntil")
 	local left = if typeof(untilTime) == "number" then untilTime - Workspace:GetServerTimeNow() else 0
-	local visible = product ~= nil and product.id ~= 0 and typeof(target) == "string" and left > 0
+	local paused = player:GetAttribute("RevengePaused") == true
+	local visible = product ~= nil and product.id ~= 0 and typeof(target) == "string" and left > 0 and not paused
 	revengeButton.Visible = visible
 	if visible then
 		local seconds = math.ceil(left)
@@ -606,6 +608,7 @@ function Hud.init()
 	end)
 	player:GetAttributeChangedSignal("RevengeTarget"):Connect(refreshRevenge)
 	player:GetAttributeChangedSignal("RevengeUntil"):Connect(refreshRevenge)
+	player:GetAttributeChangedSignal("RevengePaused"):Connect(refreshRevenge)
 	refreshRevenge()
 
 	layoutTop()

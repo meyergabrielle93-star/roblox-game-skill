@@ -732,6 +732,47 @@ do
 	end
 	check(Events.Crystals.spawnRadius < Config.Arena.radius - 4 and Events.Zone.spawnRadius + Events.Zone.radius < Config.Arena.radius, "cristaux et zone dans l'Arène")
 	check(Events.championBonus > 1 and Events.championBonus <= 1.5, "bonus des champions raisonnable")
+
+	-- équité : le même équipement pour tous
+	for _, event in Events.List do
+		check(type(event.weapons) == "table", event.id .. " : équipement d'Arène défini")
+		for _, id in event.weapons do
+			check(Weapons.ById[id] ~= nil and Weapons.ById[id].kind ~= nil, event.id .. " : arme d'Arène connue (" .. id .. ")")
+		end
+		check(event.soloTarget == nil or event.soloTarget > 0, event.id .. " : objectif solo positif")
+	end
+	local melee, meteorsEvent, rings = Events.ById.melee, Events.ById.meteors, Events.ById.rings
+	check(meteorsEvent ~= nil and rings ~= nil, "Pluie de météores et Course au jet pack")
+	eq(#meteorsEvent.weapons + #rings.weapons, 0, "pas de combat dans les deux nouveaux modes")
+	check(rings.jetpack == true and meteorsEvent.survival == true, "jet pack pour la course, survie pour les météores")
+	eq(Events.pointsMultiplier(melee, 1, false, 100), 1, "pas de duo : points normaux")
+	eq(Events.pointsMultiplier(melee, 1, true, 100), Events.soloMultiplier, "seul face à un duo : ×1,5")
+	eq(Events.pointsMultiplier(melee, 2, true, 100), 1, "un duo marque normalement")
+	eq(Events.pointsMultiplier(melee, 2, true, 10), Events.rushMultiplier, "fin de partie : ×2")
+	eq(Events.pointsMultiplier(melee, 1, true, 10), Events.soloMultiplier * Events.rushMultiplier, "seul et fin de partie : ×3")
+	eq(Events.pointsMultiplier(meteorsEvent, 1, true, 10), 1, "survie : pas de multiplicateur")
+	check(Events.isRush(melee, Events.rushTime) and not Events.isRush(melee, Events.rushTime + 1) and not Events.isRush(melee, 0), "points doublés pendant les 30 dernières secondes")
+	check(not Events.isRush(meteorsEvent, 5), "pas de points doublés en survie")
+	eq(Events.livesFor(1, true), Events.soloLives, "survie : un joueur seul face à un duo a une vie en plus")
+	eq(Events.livesFor(1, false) + Events.livesFor(2, true), 2, "sinon une vie")
+	check(Events.meteorInterval(0) > Events.meteorInterval(0.5) and Events.meteorInterval(0.5) > Events.meteorInterval(1), "les météores tombent de plus en plus vite")
+	check(math.abs(Events.meteorInterval(2) - Events.Meteors.endEvery) < 1e-9, "cadence plafonnée")
+	check(Events.Meteors.warnTime >= 1.2, "le temps de s'écarter d'une zone rouge")
+	check(Events.Meteors.spawnRadius + Events.Meteors.radius <= Config.Arena.radius + 2, "météores dans l'Arène")
+	check(Events.Rings.ceiling > Gear.Jetpack.maxHeight and Events.Rings.maxHeight + Events.Rings.radius <= Events.Rings.ceiling + 4, "anneaux accessibles avec le plafond relevé")
+	check(Events.Rings.minHeight - Events.Rings.radius > 3.6 + Config.JumpHeight, "anneaux hors de portée d'un simple saut")
+	check(Events.Rings.ceiling < 44, "plafond sous le haut du dôme")
+	check(Events.Rings.spawnRadius + Events.Rings.radius < Config.Arena.radius, "anneaux dans l'Arène")
+	local mvpName, mvpScore = Events.mvp({ Zoe = 4, Alice = 7, Bob = 7 })
+	check(mvpName == "Alice" and mvpScore == 7, "meilleur joueur (égalité : ordre alphabétique)")
+	eq((Events.mvp({ Zoe = 0 })), nil, "pas de meilleur joueur sans point")
+	for i = 0, 49 do
+		local event = Events.pick(nil, i / 50, nil, true)
+		check(event.soloTarget ~= nil and event.season == nil, "défi solo : seulement des mini-jeux jouables seul (" .. event.id .. ")")
+	end
+	check(Events.pick("crystals", 0.99, "noel2026", true).id ~= "crystals", "défi solo : jamais deux fois le même")
+	check(Events.SoloReward.minimum < Events.winnerMinimum and Events.SoloReward.minutes < Events.winnerMinutes, "défi solo : récompense plus petite qu'une victoire")
+	check(Events.lateJoinMinimum < Events.duration and Events.idleLimit >= 60, "absences et retours raisonnables")
 end
 
 print("Économie")
