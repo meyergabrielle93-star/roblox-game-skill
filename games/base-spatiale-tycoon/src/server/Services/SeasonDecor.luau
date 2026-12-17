@@ -12,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local PlanetTerrain = require(script.Parent.PlanetTerrain)
 
 local SeasonDecor = {}
 
@@ -123,7 +124,19 @@ local function snowCaps(parent: Instance, world: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "SnowCaps"
 	for _, rock in world:GetDescendants() do
-		if rock:IsA("BasePart") and (rock.Name == "Rock" or rock.Name == "SpireTop") then
+		if rock:IsA("Part") and rock.Shape == Enum.PartType.Ball and rock.Name == "Rock" then
+			-- galet rond : une boule de neige un peu plus petite, remontée, dépasse en calotte
+			local r = rock.Size.X / 2
+			part(folder, {
+				Name = "SnowCap",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * r * 1.9,
+				CFrame = CFrame.new(rock.CFrame.Position + Vector3.new(0, r * 0.18, 0)),
+				Color = SNOW,
+				Material = Enum.Material.Snow,
+				CanCollide = false,
+			})
+		elseif rock:IsA("BasePart") and (rock.Name == "Rock" or rock.Name == "SpireTop") then
 			local size = rock.Size
 			part(folder, {
 				Name = "SnowCap",
@@ -474,6 +487,23 @@ local function snowGround(parent: Instance, world: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "SnowGround"
 	local index = 0
+	-- sol en Terrain (dans Roblox) : le sable des plaques et le haut des gros rochers deviennent
+	-- de la neige (retirée par SeasonDecor.remove), avec un petit sapin sur une plaque sur six
+	if PlanetTerrain.terrain then
+		local ok, err = pcall(PlanetTerrain.setSnow, true)
+		if not ok then
+			warn("[SeasonDecor] neige sur le Terrain impossible : " .. tostring(err))
+		end
+		for _, center in PlanetTerrain.snowCells do
+			index += 1
+			if index % 6 == 0 then
+				local ground = if PlanetTerrain.field then PlanetTerrain.heightAt(PlanetTerrain.field, center.X, center.Z) else 0
+				smallTree(folder, Vector3.new(center.X, ground - 0.3, center.Z), 9 + (index % 4) * 2, index)
+			end
+		end
+		folder.Parent = parent
+		return
+	end
 	for _, facet in world:GetDescendants() do
 		if facet:IsA("WedgePart") and facet.Name == "Facet" and facet:GetAttribute("SnowCover") then
 			index += 1
@@ -546,6 +576,12 @@ function SeasonDecor.remove(world: Instance)
 	local existing = world:FindFirstChild("SeasonDecor")
 	if existing then
 		existing:Destroy()
+		if PlanetTerrain.terrain then
+			local ok, err = pcall(PlanetTerrain.setSnow, false)
+			if not ok then
+				warn("[SeasonDecor] retrait de la neige du Terrain impossible : " .. tostring(err))
+			end
+		end
 	end
 end
 

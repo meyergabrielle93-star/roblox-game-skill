@@ -17,6 +17,7 @@ local SoftLight = require(Shared.SoftLight)
 local Research = require(Shared.Research)
 local DecorModels = require(script.Parent.DecorModels)
 local TowerModels = require(script.Parent.TowerModels)
+local Soften = require(script.Parent.Soften)
 
 local ModelLibrary = {}
 
@@ -1192,6 +1193,12 @@ function ModelLibrary.addPlinth(model: Model, o: CFrame, item: Items.Item)
 		p.Transparency = (spec :: any).transparency or 0
 		p.CastShadow = false
 		p.Parent = model
+		-- coins arrondis vus du dessus
+		if spec.name == "Plinth" then
+			Soften.part(p, 2, 1)
+		elseif spec.name == "PlinthRim" then
+			Soften.part(p, 2, 1.3)
+		end
 	end
 end
 
@@ -1303,6 +1310,7 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	if not template then
 		ModelLibrary.calmNeon(model)
 		ModelLibrary.restyle(model)
+		Soften.apply(model) -- arêtes arrondies (pas sur ce qui est animé)
 	end
 	if ModelLibrary.hasPlinth(item) then
 		ModelLibrary.addPlinth(model, o, item)

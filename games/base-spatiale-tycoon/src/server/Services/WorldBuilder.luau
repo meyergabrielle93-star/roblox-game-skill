@@ -30,6 +30,8 @@ local SoftLight = require(Shared.SoftLight)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 local FloorTiles = require(script.Parent.FloorTiles)
 local PlanetSurface = require(script.Parent.PlanetSurface)
+local PlanetTerrain = require(script.Parent.PlanetTerrain)
+local Soften = require(script.Parent.Soften)
 
 local part = ModelLibrary.part
 local vcyl = ModelLibrary.vcyl
@@ -124,8 +126,8 @@ local Planet = {
 	sand = Color3.fromRGB(212, 100, 56),
 	sandLight = Color3.fromRGB(236, 150, 94),
 	sandDark = Color3.fromRGB(176, 78, 46),
-	rock = Color3.fromRGB(150, 88, 112), -- roches mauves de la maquette
-	rockDark = Color3.fromRGB(112, 66, 88),
+	rock = Color3.fromRGB(138, 88, 94), -- roches mauves de la maquette, plus naturelles
+	rockDark = Color3.fromRGB(98, 64, 72),
 	mountain = Color3.fromRGB(150, 80, 70),
 	leafTeal = Color3.fromRGB(47, 191, 168),
 	leafPurple = Color3.fromRGB(123, 91, 224),
@@ -284,9 +286,7 @@ end
 -- contreforts de sable. Renvoie false si le Terrain n'est pas disponible (tests hors Roblox).
 function WorldBuilder.terrainMountains(terrain: any, rng: Random): boolean
 	local ok, err = pcall(function()
-		terrain:SetMaterialColor(Enum.Material.Rock, Planet.mountain)
-		terrain:SetMaterialColor(Enum.Material.Sand, Planet.sandLight)
-		terrain:SetMaterialColor(Enum.Material.Ground, Planet.rockDark)
+		PlanetTerrain.applyPalette(terrain)
 		local count = 56
 		for i = 1, count do
 			local angle = (i / count) * math.pi * 2 + rng:NextNumber(-0.03, 0.03)
@@ -340,12 +340,12 @@ end
 -- Sol de planète : sable rouille, plaques de terrain, dunes, cratères, rochers, aiguilles
 -- de roche, cristaux lumineux, vaisseaux posés et une ceinture de montagnes à l'horizon.
 local function buildGround(parent: Instance, plotCenters: { Vector3 })
-	-- sols de secours sous les facettes (et l'horizon au-delà de la carte)
+	-- sol de secours sous le relief (et l'horizon au-delà de la carte)
 	part(parent, {
 		Name = "PlanetGround",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(4, Config.GroundRadius * 2, Config.GroundRadius * 2),
-		CFrame = CFrame.new(0, -2.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(0, -2.8, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Planet.sand,
 		Material = Enum.Material.Sand,
 	})
@@ -414,9 +414,14 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 	end
 
-	-- sol en facettes : plat dans les zones de jeu, en relief doux ailleurs.
+	-- sol : plat dans les zones de jeu, en relief ailleurs.
 	-- Distance au plus proche élément de jeu (négative à l'intérieur).
 	local halfX, halfZ = Config.PlotSize.x / 2, Config.PlotSize.z / 2
+	local plotFrames = {}
+	for _, center in plotCenters do
+		table.insert(plotFrames, CFrame.lookAt(center, Vector3.new(0, center.Y, 0)))
+	end
+	local shopCenter = shopPosition()
 	local function rectDistance(rel: Vector3, x1: number, x2: number, z1: number, z2: number): number
 		local dx = math.max(x1 - rel.X, 0, rel.X - x2)
 		local dz = math.max(z1 - rel.Z, 0, rel.Z - z2)
@@ -425,7 +430,7 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	local function zoneDistance(position: Vector3): number
 		local d = position.Magnitude - (Config.Arena.radius + 4)
 		d = math.min(d, (position - hub).Magnitude - (Config.HubRadius + 4))
-		d = math.min(d, (position - shopPosition()).Magnitude - (Config.Shop.radius + 4))
+		d = math.min(d, (position - shopCenter).Magnitude - (Config.Shop.radius + 4))
 		if position.Magnitude < Config.HubDistance then -- allées entre l'Arène et les bases
 			local offset = (angleOf(position) - Config.HubAngleDegrees) % Config.ArcStepDegrees
 			d = math.min(d, math.rad(math.min(offset, Config.ArcStepDegrees - offset)) * position.Magnitude - 9)
@@ -433,21 +438,84 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		for _, pad in padSpots do
 			d = math.min(d, (position - pad.position).Magnitude - 20)
 		end
-		for _, center in plotCenters do
-			local rel = CFrame.lookAt(center, Vector3.new(0, center.Y, 0)):PointToObjectSpace(Vector3.new(position.X, center.Y, position.Z))
+		for _, frame in plotFrames do
+			local rel = frame:PointToObjectSpace(Vector3.new(position.X, frame.Position.Y, position.Z))
 			d = math.min(d, rectDistance(rel, -halfX - 4, halfX + 4, -halfZ - 4, halfZ + 4))
 			d = math.min(d, rectDistance(rel, tower.x1 - 4, tower.x2 + 4, tower.z1 - 4, tower.z2 + 4))
 		end
 		return d
 	end
-	-- tout sommet à moins d'une diagonale de case d'une zone reste plat : aucun triangle
-	-- ne dépasse donc sous un sol de bâtiment
+	-- neige de Noël : par plaques, jamais sur les bases, la station ni la boutique
+	local function snowy(point: Vector3): boolean
+		return math.noise(point.X / 60 + 0.5, point.Z / 60 - 0.5, 77) > 0.02 and zoneDistance(point) > 6
+	end
+
+	-- Dans Roblox : relief lisse en Terrain (dunes, cratères, matériaux variés).
+	local terrain = WorldBuilder.Terrain or Workspace:FindFirstChildOfClass("Terrain")
+	WorldBuilder.field = nil
+	PlanetTerrain.terrain = nil
+	PlanetTerrain.field = nil
+	PlanetTerrain.features = {}
+	PlanetTerrain.snowCells = {}
+	if terrain then
+		local function flatness(x: number, z: number): number
+			local t = math.clamp((zoneDistance(Vector3.new(x, 0, z)) - PlanetTerrain.FlatMargin) / PlanetTerrain.Blend, 0, 1)
+			return t * t * (3 - 2 * t)
+		end
+		-- cratères d'impact, loin des zones de jeu
+		local craters: { PlanetTerrain.Crater } = {}
+		for _ = 1, 200 do
+			if #craters >= 6 then
+				break
+			end
+			local angle = rng:NextNumber(0, math.pi * 2)
+			-- jusque sur le bourrelet du bord, visible depuis les bases
+			local distance = rng:NextNumber(Config.Arena.radius + 60, Config.GroundRadius + 45)
+			local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+			local radius = rng:NextNumber(12, 24)
+			local apart = true
+			for _, c in craters do
+				if (Vector3.new(c.x, 0, c.z) - position).Magnitude < c.radius + radius + 30 then
+					apart = false
+				end
+			end
+			-- assez loin des zones de jeu pour que le relief y soit entier (cuvette bien creusée)
+			if apart and zoneDistance(position) > radius * 1.2 + PlanetTerrain.FlatMargin + PlanetTerrain.Blend * 0.6 then
+				table.insert(craters, { x = position.X, z = position.Z, radius = radius, depth = rng:NextNumber(3, 5) })
+			end
+		end
+		local field = PlanetTerrain.new(Config.GroundRadius, flatness, 2026, craters)
+		local ok, err = pcall(PlanetTerrain.write, terrain, field)
+		if ok then
+			WorldBuilder.field = field
+			PlanetTerrain.terrain = terrain
+			PlanetTerrain.field = field
+			-- plaques de neige (Noël) : posées et retirées par SeasonDecor
+			local cell = PlanetTerrain.SnowCell
+			local reach = math.ceil(Config.GroundRadius / cell)
+			for i = -reach, reach do
+				for j = -reach, reach do
+					local point = Vector3.new(i * cell, 0, j * cell)
+					if point.Magnitude < Config.GroundRadius - cell and snowy(point) and zoneDistance(point) > 6 + cell * 0.75 then
+						table.insert(PlanetTerrain.snowCells, point)
+					end
+				end
+			end
+		else
+			warn("[WorldBuilder] sol en Terrain impossible, sol en facettes : " .. tostring(err))
+		end
+	end
+	local terrainGround = WorldBuilder.field ~= nil
+
+	-- Hors de Roblox (ou si le Terrain échoue) : sol en facettes.
+	-- Tout sommet à moins d'une diagonale de case d'une zone reste plat : aucun triangle
+	-- ne dépasse donc sous un sol de bâtiment.
 	local flatUntil = PlanetSurface.Cell * (math.sqrt(2) + 2 * PlanetSurface.Jitter) + 4
 	local function flatness(x: number, z: number): number
 		local t = math.clamp((zoneDistance(Vector3.new(x, 0, z)) - flatUntil) / 45, 0, 1)
 		return t * t * (3 - 2 * t)
 	end
-	local surface = PlanetSurface.new(Config.GroundRadius, flatness, 2026)
+	local surface = if terrainGround then nil else PlanetSurface.new(Config.GroundRadius, flatness, 2026)
 	WorldBuilder.surface = surface
 	local function hidden(point: Vector3): boolean
 		if point.Magnitude < Config.Arena.radius - 1 then
@@ -464,13 +532,11 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 		return false
 	end
-	-- neige de Noël : par plaques, jamais sur les bases, la station ni la boutique
-	local function snowy(point: Vector3): boolean
-		return math.noise(point.X / 60 + 0.5, point.Z / 60 - 0.5, 77) > 0.02 and zoneDistance(point) > 6
+	if surface then
+		PlanetSurface.build(surface, parent, hidden, snowy)
 	end
-	PlanetSurface.build(surface, parent, hidden, snowy)
 	local function grounded(position: Vector3, lift: number): CFrame
-		return CFrame.new(position.X, PlanetSurface.heightAt(surface, position.X, position.Z) + lift, position.Z)
+		return CFrame.new(position.X, WorldBuilder.groundHeight(position.X, position.Z) + lift, position.Z)
 	end
 
 	local function randomSpot(): Vector3
@@ -503,26 +569,40 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 			if k == 1 or isFree(spot, size * 0.5) then
 				local scale = size / 10 * rng:NextNumber(0.75, 1.15)
 				local foliage = if rng:NextNumber() < 0.6 then Planet.leafTeal else Planet.leafPurple
-				PlanetSurface.alienTree(parent, grounded(spot, -0.3) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), scale, foliage, Planet.trunk)
+				PlanetSurface.alienTree(parent, grounded(spot, -0.3) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), scale, foliage, Planet.trunk, rng)
 			end
 		end
 	end)
 
-	-- rochers
+	-- rochers : gros blocs en Terrain (boules fondues), galets ronds à moitié enterrés
 	scatter(60, 2, 8, 1, function(position, size)
-		part(parent, {
-			Name = "Rock",
-			Size = Vector3.new(size, size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.7, 1.2)),
-			CFrame = grounded(position, size * 0.15)
-				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)),
-			Color = if rng:NextNumber() < 0.5 then Planet.rock else Planet.rockDark,
-			Material = Enum.Material.Rock,
-		})
+		if terrainGround and size >= 4.5 then
+			local material = if rng:NextNumber() < 0.7 then Enum.Material.Rock else Enum.Material.Basalt
+			PlanetTerrain.boulder(terrain, grounded(position, 0).Position, size * 1.25, rng, material)
+			return
+		end
+		local stones = if size >= 4.5 then 1 else rng:NextInteger(1, 3)
+		for k = 1, stones do
+			local d = if k == 1 then size else size * rng:NextNumber(0.35, 0.6)
+			local spot = if k == 1 then position else position + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * size * 0.8
+			part(parent, {
+				Name = "Rock",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * d,
+				CFrame = grounded(spot, d * rng:NextNumber(0.05, 0.2)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
+				Color = if rng:NextNumber() < 0.5 then Planet.rock else Planet.rockDark,
+				Material = if rng:NextNumber() < 0.6 then Enum.Material.Rock else Enum.Material.Slate,
+			})
+		end
 	end)
 
 	-- aiguilles de roche (formations hautes et penchées)
 	scatter(12, 8, 14, 1, function(position, size)
 		local height = size * rng:NextNumber(2, 3.5)
+		if terrainGround then
+			PlanetTerrain.spire(terrain, grounded(position, 0).Position, size, height, rng)
+			return
+		end
 		local tilt = CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(0, 6.28), rng:NextNumber(-0.12, 0.12))
 		local foot = grounded(position, 0)
 		part(parent, {
@@ -552,16 +632,33 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		local first: Part? = nil
 		for i = 1, rng:NextInteger(3, 5) do
 			local height = size * rng:NextNumber(0.6, 1.4)
-			local offset = Vector3.new(rng:NextNumber(-1.5, 1.5), height / 2, rng:NextNumber(-1.5, 1.5))
-			local crystal = part(cluster, {
-				Name = "Crystal",
-				Size = Vector3.new(height * 0.28, height, height * 0.28),
-				CFrame = foot * CFrame.new(offset) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
-				Color = color,
-				Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass,
-				Transparency = if i == 1 then 0.15 else 0.3,
-				CastShadow = false,
-			})
+			local width = height * 0.26
+			local tip = width * 1.1
+			local body = height - tip
+			local axis = foot
+				* CFrame.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5))
+				* CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5))
+			-- prisme à huit faces (deux pavés tournés de 45°) et pointe en toit
+			local function piece(name: string, size3: Vector3, cf: CFrame, wedge: boolean?): BasePart
+				local p: BasePart = Instance.new(if wedge then "WedgePart" else "Part") :: any
+				p.Name = name
+				p.Anchored = true
+				p.TopSurface = Enum.SurfaceType.Smooth
+				p.BottomSurface = Enum.SurfaceType.Smooth
+				p.Size = size3
+				p.CFrame = cf
+				p.Color = color
+				p.Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass
+				p.Transparency = if i == 1 then 0.15 else 0.3
+				p.CastShadow = false
+				p.Parent = cluster
+				return p
+			end
+			local crystal = piece("Crystal", Vector3.new(width, body, width), axis * CFrame.new(0, body / 2, 0))
+			piece("CrystalFacet", Vector3.new(width, body, width), axis * CFrame.new(0, body / 2, 0) * CFrame.Angles(0, math.rad(45), 0))
+			for side = 0, 1 do
+				piece("CrystalTip", Vector3.new(width * 0.98, tip, width * 0.49), axis * CFrame.new(0, body + tip / 2, 0) * CFrame.Angles(0, math.pi * side, 0) * CFrame.new(0, 0, -width * 0.245), true)
+			end
 			first = first or crystal
 		end
 		if first then
@@ -587,7 +684,6 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	local mountains = Instance.new("Folder")
 	mountains.Name = "Mountains"
 	mountains.Parent = parent
-	local terrain = Workspace:FindFirstChildOfClass("Terrain")
 	if not (terrain and WorldBuilder.terrainMountains(terrain, rng)) then
 		buildBlockMountains(mountains, rng)
 	end
@@ -762,6 +858,7 @@ local function buildHub(parent: Instance): Instance
 		})
 	end
 
+	Soften.apply(hub)
 	hub.Parent = parent
 	return hub
 end
@@ -925,6 +1022,7 @@ local function buildShop(parent: Instance): ShopInfo
 		table.insert(prompts, buildPackStand(shop, position, facing, pack, big))
 	end
 
+	Soften.apply(shop)
 	shop.Parent = parent
 	return { model = shop, center = c, prompts = prompts }
 end
@@ -1178,6 +1276,8 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 	-- style de la maquette : clôtures, piliers et lampadaires en blanc et bleu nuit
 	-- (le sol, les dalles et les allées gardent leurs teintes de thème)
 	ModelLibrary.restyle(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true, GateSign = true })
+	-- arêtes arrondies (clôtures, portail, tour) ; le sol et les dalles restent plats
+	Soften.apply(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true })
 
 	-- Boutons d'achat
 	local pads = {}
@@ -1436,9 +1536,16 @@ end
 WorldBuilder.arena = nil :: ArenaInfo?
 WorldBuilder.shop = nil :: ShopInfo?
 WorldBuilder.surface = nil :: PlanetSurface.Surface?
+WorldBuilder.field = nil :: PlanetTerrain.Field?
+-- Terrain à utiliser pour le sol : nil = celui du Workspace (les tests en mettent un simulé).
+WorldBuilder.Terrain = nil :: any
 
--- Hauteur du sol (dessus des facettes) en (x, z) ; 0 tant que le monde n'est pas construit.
+-- Hauteur du sol en (x, z) ; 0 tant que le monde n'est pas construit.
 function WorldBuilder.groundHeight(x: number, z: number): number
+	local field = WorldBuilder.field
+	if field then
+		return PlanetTerrain.heightAt(field, x, z)
+	end
 	local surface = WorldBuilder.surface
 	if surface then
 		return PlanetSurface.heightAt(surface, x, z)

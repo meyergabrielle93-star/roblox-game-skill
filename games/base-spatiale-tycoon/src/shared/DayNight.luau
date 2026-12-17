@@ -3,7 +3,7 @@
 
 	Le temps vient de l'horloge du serveur : tous les joueurs voient la même heure, sans aucun
 	échange réseau. Une journée complète dure DAY + NIGHT minutes :
-	  - le jour : de 6 h (lever) à 18 h 30 (coucher), ciel bleu et nuages turquoise ;
+	  - le jour : de 6 h (lever) à 18 h 30 (coucher), ciel pâle et brumeux, horizon poussiéreux ;
 	  - la nuit : de 18 h 30 à 6 h, ciel étoilé ; les lampes, câbles et hublots éclairent la base.
 
 	Chaque « ambiance » (aube, jour, crépuscule, nuit) donne les réglages de la lumière ;
@@ -77,16 +77,17 @@ DayNight.Presets = {
 		outdoorAmbient = Color3.fromRGB(150, 146, 156),
 		brightness = 2.9,
 		exposure = 0.05,
-		atmosphereColor = Color3.fromRGB(196, 226, 255),
-		atmosphereDecay = Color3.fromRGB(104, 164, 226),
-		density = 0.26,
-		haze = 1.1,
-		glare = 0.2,
-		cloudColor = Color3.fromRGB(176, 242, 246),
-		cloudCover = 0.48,
-		tint = Color3.fromRGB(255, 249, 242),
-		saturation = 0.12,
-		contrast = 0.08,
+		-- ciel pâle et brumeux, horizon poussiéreux : plus réaliste qu'un bleu franc
+		atmosphereColor = Color3.fromRGB(206, 214, 226),
+		atmosphereDecay = Color3.fromRGB(168, 138, 122),
+		density = 0.3,
+		haze = 1.9,
+		glare = 0.3,
+		cloudColor = Color3.fromRGB(238, 236, 236),
+		cloudCover = 0.46,
+		tint = Color3.fromRGB(255, 247, 238),
+		saturation = -0.02,
+		contrast = 0.1,
 		night = 0,
 	},
 	dusk = {

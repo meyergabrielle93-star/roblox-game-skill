@@ -22,6 +22,8 @@ local Workspace = dataModel:GetService("Workspace")
 local terrain = RealInstance.new("Folder")
 terrain.Name = "Terrain"
 terrain.Parent = Workspace
+-- ce que le sol en relief écrit dans le Terrain simulé (voir la construction du monde)
+local terrainLog = { writes = 0, solid = 0, kinds = {}, colors = {}, balls = {}, cylinders = {}, replaced = {} }
 
 -- Signaux simulés -------------------------------------------------------------------------
 local function newSignal()
@@ -203,6 +205,7 @@ local function makeLoader(services: { [string]: any }, globals: { [string]: any 
 			Enum = roblox.Enum,
 			Font = roblox.Font,
 			PhysicalProperties = roblox.PhysicalProperties,
+			Region3 = roblox.Region3,
 			TweenInfo = { new = function() return {} end },
 			warn = function(...)
 				print("warn:", ...)
@@ -262,7 +265,54 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
 	local Items = serverLoad("shared/Items")
 	local Research = serverLoad("shared/Research")
+	-- Terrain simulé : enregistre ce que le sol en relief écrit (dans Roblox, c'est le vrai Terrain)
+	WorldBuilder.Terrain = {
+		SetMaterialColor = function(_, material, color)
+			terrainLog.colors[material.Name] = color
+		end,
+		WriteVoxels = function(_, region, resolution, materials, occupancy)
+			assert(resolution == 4, "résolution du Terrain")
+			local size = region.Size / 4
+			assert(#materials == size.X and #occupancy == size.X, "tuile : largeur des tableaux")
+			assert(#materials[1] == size.Y and #materials[1][1] == size.Z, "tuile : hauteur et profondeur des tableaux")
+			local low = region.CFrame.Position - region.Size / 2
+			assert(low.X % 4 == 0 and low.Y % 4 == 0 and low.Z % 4 == 0, "tuile alignée sur la grille des voxels")
+			terrainLog.writes += 1
+			for x = 1, size.X do
+				for y = 1, size.Y do
+					for z = 1, size.Z do
+						local o = occupancy[x][y][z]
+						assert(o >= 0 and o <= 1, "remplissage entre 0 et 1")
+						assert((o > 0) == (materials[x][y][z] ~= roblox.Enum.Material.Air), "matériau et remplissage cohérents")
+						if o > 0 then
+							terrainLog.solid += 1
+							terrainLog.kinds[materials[x][y][z].Name] = true
+						end
+					end
+				end
+			end
+		end,
+		FillBall = function(_, center, radius, material)
+			table.insert(terrainLog.balls, { center = center, radius = radius, material = material })
+		end,
+		FillCylinder = function(_, cframe, height, radius, material)
+			table.insert(terrainLog.cylinders, { cframe = cframe, height = height, radius = radius, material = material })
+		end,
+		ReplaceMaterial = function(_, region, resolution, from, to)
+			assert(resolution == 4, "résolution du Terrain")
+			table.insert(terrainLog.replaced, { from = from.Name, to = to.Name, region = region })
+		end,
+	}
 	local slots = WorldBuilder.build()
+	do -- sol en relief lisse (Terrain) : écrit par tuiles, plus de facettes
+		assert(WorldBuilder.field ~= nil and WorldBuilder.surface == nil, "sol en Terrain attendu")
+		assert(terrainLog.writes >= 40 and terrainLog.solid > 100000, string.format("sol en Terrain trop petit (%d tuiles)", terrainLog.writes))
+		for _, kind in { "Sand", "Sandstone", "Ground", "Salt" } do
+			assert(terrainLog.kinds[kind], "matériau du sol absent : " .. kind)
+			assert(terrainLog.colors[kind], "couleur du matériau non réglée : " .. kind)
+		end
+		assert(Workspace:FindFirstChild("PlanetSurface", true) == nil, "facettes posées en plus du Terrain")
+	end
 	do -- halo lumineux discret : les LEDs n'éblouissent pas
 		local bloom = dataModel:GetService("Lighting"):FindFirstChildOfClass("BloomEffect")
 		assert(bloom and bloom.Intensity <= 0.3 and bloom.Threshold >= 0.9, "halo lumineux trop fort")
@@ -487,10 +537,29 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 			checkFootprint(pad.CFrame.Position, 18, "aire d'atterrissage")
 		end
 	end
+	-- gros rochers et aiguilles en Terrain
+	local PlanetTerrain = serverLoad("server/Services/PlanetTerrain")
+	local boulders, spires = 0, 0
+	for _, feature in PlanetTerrain.features do
+		checkFootprint(feature.center, feature.radius * 0.7, feature.kind)
+		if feature.kind == "boulder" then
+			boulders += 1
+		else
+			spires += 1
+		end
+	end
+	assert(boulders >= 15 and spires >= 6, string.format("rochers en Terrain : %d gros rochers, %d aiguilles", boulders, spires))
 	assert(checked > 100, "décor trop pauvre : " .. checked)
 	assert(pads == 2, "2 vaisseaux posés attendus, obtenu " .. pads)
+	-- montagnes : en Terrain dans Roblox (boules de roche), sinon en blocs
 	local mountains = world:FindFirstChild("Mountains")
-	assert(mountains and #mountains:GetChildren() >= 60, "ceinture de montagnes absente")
+	local mountainBalls = 0
+	for _, b in terrainLog.balls do
+		if Vector3.new(b.center.X, 0, b.center.Z).Magnitude > Config.GroundRadius + 40 then
+			mountainBalls += 1
+		end
+	end
+	assert(mountainBalls >= 150, "ceinture de montagnes en Terrain absente : " .. mountainBalls)
 	for _, m in mountains:GetChildren() do
 		local p = m.CFrame.Position
 		local inner = Vector3.new(p.X, 0, p.Z).Magnitude - math.max(m.Size.X, m.Size.Z) * 0.6
@@ -1376,7 +1445,26 @@ step("passe de saison et ambiance de Noël", function()
 	assert(count("CandyCanes", "Wreath") >= plotCount * 2 * 2 * 10, "couronnes sur les portails des bases")
 	assert(count("CandyCanes", "CandyStripe") > plotCount * 12, "sucres d'orge sur piliers et lampadaires")
 	assert(count("FenceLights", "Bulb") > plotCount * 40, "guirlandes sur les clôtures : " .. count("FenceLights", "Bulb"))
-	assert(count("SnowGround", "SnowPatch") >= 20 and count("SnowGround", "SmallTree") >= 6, string.format("neige et sapins au sol (%d, %d)", count("SnowGround", "SnowPatch"), count("SnowGround", "SmallTree")))
+	-- neige au sol : le sable des plaques devient de la neige dans le Terrain
+	local function replaced(from: string, to: string): number
+		local n = 0
+		for _, r in terrainLog.replaced do
+			if r.from == from and r.to == to then
+				n += 1
+			end
+		end
+		return n
+	end
+	local PlanetTerrain = serverLoad("server/Services/PlanetTerrain")
+	assert(replaced("Sand", "Snow") >= 20 and count("SnowGround", "SmallTree") >= 6, string.format("neige et sapins au sol (%d, %d)", replaced("Sand", "Snow"), count("SnowGround", "SmallTree")))
+	assert(replaced("Rock", "Snow") + replaced("Basalt", "Snow") == #PlanetTerrain.features, "neige sur chaque gros rocher et aiguille")
+	for _, cell in PlanetTerrain.snowCells do
+		for _, plot in Workspace:FindFirstChild("Plots"):GetChildren() do
+			local rel = plot.PrimaryPart.CFrame:PointToObjectSpace(roblox.Vector3.new(cell.X, 0, cell.Z))
+			local reach = PlanetTerrain.SnowCell * 0.75
+			assert(not (math.abs(rel.X) < Config.PlotSize.x / 2 + reach and math.abs(rel.Z) < Config.PlotSize.z / 2 + reach), "plaque de neige sur une base")
+		end
+	end
 	assert(count("HubShopDecor", "Snowman") == 2 and count("HubShopDecor", "GiftPile") == 4, "bonshommes de neige et cadeaux")
 	local decorParts = 0
 	for _, d in decor:GetDescendants() do
@@ -1403,8 +1491,22 @@ step("passe de saison et ambiance de Noël", function()
 			end
 		end
 	end
+	local snowed = replaced("Sand", "Snow")
 	SeasonDecor.remove(world)
 	assert(world:FindFirstChild("SeasonDecor") == nil, "décor de Noël retiré")
+	assert(replaced("Snow", "Sand") == snowed, "neige du sol retirée")
+	assert(replaced("Snow", "Rock") + replaced("Snow", "Basalt") == #PlanetTerrain.features, "neige des rochers retirée")
+	-- au retrait, les rochers d'abord (sinon leur neige deviendrait du sable)
+	local firstRock, lastRock, firstSand = math.huge, 0, math.huge
+	for k, r in terrainLog.replaced do
+		if r.from == "Snow" and r.to ~= "Sand" then
+			firstRock = math.min(firstRock, k)
+			lastRock = math.max(lastRock, k)
+		elseif r.from == "Snow" and r.to == "Sand" then
+			firstSand = math.min(firstSand, k)
+		end
+	end
+	assert(lastRock < firstSand, "neige des rochers retirée avant celle du sol")
 
 	-- traîneau du Père Noël et neige dans le ciel
 	local Sky = clientLoad("client/Controllers/SkyController")
@@ -2036,7 +2138,7 @@ step("graphismes : dallage des bases et socles des bâtiments", function()
 	print(string.format("      %d dalles, %d bâtiments sur socle", tiles, plinths))
 end)
 
-step("sol en facettes et arbres extraterrestres", function()
+step("sol en relief lisse, facettes de secours et arbres extraterrestres", function()
 	local Config = serverLoad("shared/Config")
 	local PlanetSurface = serverLoad("server/Services/PlanetSurface")
 	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
@@ -2074,9 +2176,10 @@ step("sol en facettes et arbres extraterrestres", function()
 		end
 	end
 	folder:Destroy()
-	-- hauteur du sol : identique aux sommets de la grille, plate dans les zones de jeu
-	local surface = WorldBuilder.surface
-	assert(surface, "le sol en facettes n'est pas construit")
+	-- sol en facettes (secours hors de Roblox) : hauteur identique aux sommets de la grille
+	local surface = PlanetSurface.new(200, function(x, z)
+		return if x * x + z * z < 60 * 60 then 0 else 1
+	end, 7)
 	for i = -3, 3 do
 		for j = -3, 3 do
 			local v = PlanetSurface.vertex(surface, i, j)
@@ -2086,7 +2189,17 @@ step("sol en facettes et arbres extraterrestres", function()
 			assert(mid > PlanetSurface.EdgeLevel - 1e-6 and mid < PlanetSurface.RimHeight + PlanetSurface.MaxBump, "hauteur hors du relief")
 		end
 	end
-	local base = PlanetSurface.BaseLevel
+	assert(math.abs(PlanetSurface.heightAt(surface, 0, 0) - PlanetSurface.BaseLevel) < 1e-6, "facettes plates au centre")
+	local facetFolder = RealInstance.new("Folder")
+	local facets = PlanetSurface.build(surface, facetFolder)
+	assert(facets > 100, "facettes : " .. facets)
+	facetFolder:Destroy()
+
+	-- sol en relief lisse (Terrain) : plat partout dans les zones de jeu
+	local PlanetTerrain = serverLoad("server/Services/PlanetTerrain")
+	local field = WorldBuilder.field
+	assert(field, "le sol en relief n'est pas construit")
+	local base = PlanetTerrain.BaseLevel
 	local function flatAt(position: Vector3, what: string)
 		local h = WorldBuilder.groundHeight(position.X, position.Z)
 		assert(math.abs(h - base) < 1e-6, what .. " : le sol n'est pas plat (" .. h .. ")")
@@ -2107,24 +2220,45 @@ step("sol en facettes et arbres extraterrestres", function()
 		flatAt(roblox.Vector3.new(math.cos(a), 0, math.sin(a)) * Config.Arena.radius, "bord de l'Arène")
 	end
 	flatAt(roblox.Vector3.new(0, 0, 0), "Arène")
-	-- relief ailleurs : assez de facettes en relief, rien de trop haut dans la zone jouable
-	local highest, raised = 0, 0
-	for _, d in Workspace:GetDescendants() do
-		if d.Name == "Facet" then
-			local y = d.CFrame.Position.Y
-			highest = math.max(highest, y)
-			if y > base + 0.5 then
-				raised += 1
+	local hx, hz = Config.hubCenter()
+	flatAt(roblox.Vector3.new(hx, 0, hz), "station")
+	local sx, sz = Config.shopCenter()
+	flatAt(roblox.Vector3.new(sx, 0, sz), "boutique")
+	-- relief ailleurs : dunes, cratères, et rien de trop haut ni trop bas
+	local highest, lowest, raised, columns = -math.huge, math.huge, 0, 0
+	local kinds = {}
+	for i = -field.count, field.count - 1 do
+		for j = -field.count, field.count - 1 do
+			local h = PlanetTerrain.columnHeight(field, i, j)
+			if h then
+				columns += 1
+				highest = math.max(highest, h)
+				lowest = math.min(lowest, h)
+				if h > base + 1.5 then
+					raised += 1
+				end
+				kinds[PlanetTerrain.columnMaterial(field, i, j).Name] = true
 			end
 		end
 	end
-	assert(raised > 50, "trop peu de relief : " .. raised)
-	assert(highest < PlanetSurface.RimHeight + PlanetSurface.MaxBump + 1, "relief trop haut : " .. highest)
-	-- le sol de secours et l'horizon sont sous les facettes
+	assert(raised > columns * 0.2, string.format("trop peu de relief : %d / %d colonnes", raised, columns))
+	assert(highest < PlanetTerrain.Top - 2 and lowest > PlanetTerrain.Bottom + 4, string.format("relief hors des voxels écrits (%.1f à %.1f)", lowest, highest))
+	assert(kinds.Sand and kinds.Sandstone and kinds.Ground and kinds.Salt, "matériaux variés au sol")
+	assert(#field.craters >= 3, "cratères : " .. #field.craters)
+	for _, c in field.craters do
+		local bottom = WorldBuilder.groundHeight(c.x, c.z)
+		local rim = 0
+		for k = 0, 3 do
+			local a = k * math.pi / 2
+			rim += WorldBuilder.groundHeight(c.x + math.cos(a) * c.radius, c.z + math.sin(a) * c.radius) / 4
+		end
+		assert(bottom < rim - 2, string.format("cratère sans creux (fond %.1f, bord %.1f)", bottom, rim))
+	end
+	-- le sol de secours et l'horizon sont sous le relief
 	local ground = Workspace:FindFirstChild("PlanetGround", true)
-	assert(ground and ground.CFrame.Position.Y + ground.Size.X / 2 < base - 0.2, "sol de secours au-dessus des facettes")
-	-- arbres : posés au sol, feuillage qui se balance, sans collision
-	local trees, facets = 0, 0
+	assert(ground and ground.CFrame.Position.Y + ground.Size.X / 2 < base - 0.2, "sol de secours au-dessus du relief")
+	-- arbres : posés au sol, feuillage rond qui se balance, sans collision
+	local trees = 0
 	for _, d in Workspace:GetDescendants() do
 		if d:IsA("Model") and d.Name == "AlienTree" then
 			trees += 1
@@ -2134,13 +2268,81 @@ step("sol en facettes et arbres extraterrestres", function()
 			assert(foot.Y <= h + 0.05 and foot.Y > h - 1, "arbre qui flotte ou s'enfonce")
 			for _, leaf in d.Crown:GetChildren() do
 				assert(not leaf.CanCollide, "feuillage bloquant")
+				assert(leaf.Shape == roblox.Enum.PartType.Ball, "feuillage arrondi")
 			end
-		elseif d.Name == "Facet" then
-			facets += 1
 		end
 	end
 	assert(trees >= 12, "arbres : " .. trees)
-	print(string.format("      %d facettes, %d en relief, %d arbres", facets, raised, trees))
+	print(string.format("      %d colonnes de relief (%d en relief, %.1f à %.1f studs), %d cratères, %d arbres", columns, raised, lowest, highest, #field.craters, trees))
+end)
+
+step("arêtes arrondies des bâtiments", function()
+	local Soften = serverLoad("server/Services/Soften")
+	-- un mur : même encombrement, quatre arêtes arrondies le long de sa longueur
+	local folder = RealInstance.new("Folder")
+	local wall = RealInstance.new("Part")
+	wall.Anchored = true
+	wall.Size = roblox.Vector3.new(20, 7, 2)
+	wall.CFrame = roblox.CFrame.new(5, 3.5, -4) * roblox.CFrame.Angles(0, 0.7, 0)
+	wall.Color = roblox.Color3.fromRGB(200, 205, 215)
+	wall.Material = roblox.Enum.Material.Metal
+	wall.CanQuery = false
+	wall.Parent = folder
+	assert(Soften.eligible(wall, folder), "mur éligible")
+	assert(Soften.part(wall) == 5, "deux pavés et quatre cylindres")
+	local low, high = roblox.Vector3.new(math.huge, math.huge, math.huge), roblox.Vector3.new(-math.huge, -math.huge, -math.huge)
+	local frame = roblox.CFrame.new(5, 3.5, -4) * roblox.CFrame.Angles(0, 0.7, 0)
+	for _, p in folder:GetChildren() do
+		assert(p.Color == wall.Color and p.Material == wall.Material and p.CanQuery == false, "les pièces ajoutées copient le mur")
+		-- encombrement dans le repère du mur
+		local half = p.Size / 2
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local corner = frame:PointToObjectSpace(p.CFrame:PointToWorldSpace(roblox.Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)))
+					low = roblox.Vector3.new(math.min(low.X, corner.X), math.min(low.Y, corner.Y), math.min(low.Z, corner.Z))
+					high = roblox.Vector3.new(math.max(high.X, corner.X), math.max(high.Y, corner.Y), math.max(high.Z, corner.Z))
+				end
+			end
+		end
+	end
+	assert((high - low - roblox.Vector3.new(20, 7, 2)).Magnitude < 1e-3, "même encombrement qu'avant")
+	assert(wall:GetAttribute("Softened") and not Soften.eligible(wall, folder), "arrondi une seule fois")
+	-- ce qui brille, s'affiche ou bouge reste tel quel
+	local neon = wall:Clone()
+	neon.Material = roblox.Enum.Material.Neon
+	neon:SetAttribute("Softened", nil)
+	neon.Parent = folder
+	assert(not Soften.eligible(neon, folder), "néon laissé tel quel")
+	local sign = wall:Clone()
+	sign:SetAttribute("Softened", nil)
+	RealInstance.new("SurfaceGui").Parent = sign
+	sign.Parent = folder
+	assert(not Soften.eligible(sign, folder), "panneau avec affichage laissé tel quel")
+	local spinning = RealInstance.new("Model")
+	spinning:SetAttribute("Spin", 1)
+	spinning.Parent = folder
+	local blade = wall:Clone()
+	blade:SetAttribute("Softened", nil)
+	blade.Parent = spinning
+	assert(not Soften.eligible(blade, folder), "pièce animée laissée telle quelle")
+	folder:Destroy()
+	-- sur la carte : clôtures, portail et bâtiments arrondis, jamais dans ce qui est animé
+	local softened, bevels = 0, 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Softened") then
+			softened += 1
+		elseif d.Name == "Bevel" then
+			bevels += 1
+			local node = d.Parent
+			while node and node ~= Workspace do
+				assert(node:GetAttribute("Spin") == nil and node:GetAttribute("Float") == nil, "arrondi dans une pièce animée")
+				node = node.Parent
+			end
+		end
+	end
+	assert(softened >= 200 and bevels >= softened * 5, string.format("pièces arrondies : %d (%d ajoutées)", softened, bevels))
+	print(string.format("      %d pièces arrondies (%d pièces ajoutées)", softened, bevels))
 end)
 
 step("ambiance : poussière, arbres, cristaux, câbles", function()

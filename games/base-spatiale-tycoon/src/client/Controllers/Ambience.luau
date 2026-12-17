@@ -27,6 +27,7 @@ local DUSTY_FLOORS = {
 	[Enum.Material.Sand] = true,
 	[Enum.Material.Sandstone] = true,
 	[Enum.Material.Ground] = true,
+	[Enum.Material.Salt] = true,
 	[Enum.Material.Snow] = true,
 }
 

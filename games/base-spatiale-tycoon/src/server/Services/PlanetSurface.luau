@@ -1,5 +1,7 @@
 --[[
-	PlanetSurface — sol de la planète en facettes (style « low-poly » de la maquette validée).
+	PlanetSurface — sol de la planète en facettes (secours quand le Terrain de Roblox n'est pas
+	disponible, par exemple dans les tests : dans Roblox, le sol est en relief lisse, voir
+	PlanetTerrain), et arbres extraterrestres.
 
 	Une grille de triangles couvre tout le disque de la carte :
 	  - les zones de jeu (bases, Arène, allées, station, boutique, aires des vaisseaux) restent
@@ -224,45 +226,67 @@ function PlanetSurface.build(s: Surface, parent: Instance, hidden: ((Vector3) ->
 	return placed
 end
 
--- Arbre extraterrestre low-poly : un tronc et trois pyramides de feuillage, chacune tournée
--- de 45° par rapport à la précédente. base : pied du tronc, au sol. Le feuillage (modèle
--- « Crown ») se balance au vent côté client (attribut Sway).
-function PlanetSurface.alienTree(parent: Instance, base: CFrame, scale: number, foliage: Color3, trunkColor: Color3): Model
+-- Arbre extraterrestre aux formes douces : tronc légèrement courbé (trois segments avec des
+-- nœuds arrondis) et feuillage en boules qui se chevauchent, en dôme ou en parasol.
+-- base : pied du tronc, au sol. Le feuillage (modèle « Crown ») se balance au vent côté
+-- client (attribut Sway).
+function PlanetSurface.alienTree(parent: Instance, base: CFrame, scale: number, foliage: Color3, trunkColor: Color3, rng: Random): Model
 	local tree = Instance.new("Model")
 	tree.Name = "AlienTree"
 	tree:SetAttribute("Sway", true)
-	local trunkHeight = 12 * scale
-	local trunk = Instance.new("Part")
-	trunk.Name = "Trunk"
-	trunk.Shape = Enum.PartType.Cylinder
-	trunk.Anchored = true
-	trunk.Size = Vector3.new(trunkHeight, 2.4 * scale, 2.4 * scale)
-	trunk.CFrame = base * CFrame.new(0, trunkHeight / 2, 0) * CFrame.Angles(0, 0, math.rad(90))
-	trunk.Color = trunkColor
-	trunk.Material = Enum.Material.Wood
-	trunk.TopSurface = Enum.SurfaceType.Smooth
-	trunk.BottomSurface = Enum.SurfaceType.Smooth
-	trunk.Parent = tree
+	local function piece(container: Instance, name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, collide: boolean): Part
+		local piece = Instance.new("Part")
+		piece.Name = name
+		piece.Shape = shape
+		piece.Anchored = true
+		piece.CanCollide = collide
+		piece.Size = size
+		piece.CFrame = cf
+		piece.Color = color
+		piece.Material = material
+		piece.TopSurface = Enum.SurfaceType.Smooth
+		piece.BottomSurface = Enum.SurfaceType.Smooth
+		piece.Parent = container
+		return piece
+	end
+	-- tronc : un pied droit, puis deux segments penchés dans un sens puis dans l'autre
+	local lean = rng:NextNumber(0, math.pi * 2)
+	local width = 2.2 * scale
+	local lower = 8 * scale
+	local trunk = piece(tree, "Trunk", Enum.PartType.Cylinder, Vector3.new(lower, width, width), base * CFrame.new(0, lower / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), trunkColor, Enum.Material.Wood, true)
+	local joint = base * CFrame.new(0, lower, 0)
+	local bends = { rng:NextNumber(0.18, 0.3), -rng:NextNumber(0.12, 0.24) }
+	for k, bend in bends do
+		local length = (if k == 1 then 7 else 6) * scale
+		local w = width * (if k == 1 then 0.85 else 0.7)
+		piece(tree, "Knot", Enum.PartType.Ball, Vector3.one * w * 1.08, joint, shade(trunkColor, 0.92), Enum.Material.Wood, true)
+		local dir = CFrame.Angles(0, lean, 0) * CFrame.Angles(bend, 0, 0) * CFrame.Angles(0, -lean, 0)
+		local segment = CFrame.new(joint.Position) * (joint - joint.Position) * dir
+		piece(tree, "Branch", Enum.PartType.Cylinder, Vector3.new(length, w, w), segment * CFrame.new(0, length / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), trunkColor, Enum.Material.Wood, true)
+		joint = segment * CFrame.new(0, length, 0)
+	end
+	-- feuillage : dôme (grosse boule et satellites) ou parasol (couronne aplatie de boules)
 	local crown = Instance.new("Model")
 	crown.Name = "Crown"
-	for layer = 0, 2 do
-		local radius = (10.4 - 2.4 * layer) * scale
-		local bottom = (6.4 + 8 * layer) * scale
-		local apex = base:PointToWorldSpace(Vector3.new(0, bottom + 12.8 * scale, 0))
-		local corners = {}
-		for side = 0, 3 do
-			local angle = math.rad(side * 90 + layer * 45)
-			corners[side + 1] = base:PointToWorldSpace(Vector3.new(math.cos(angle) * radius, bottom, math.sin(angle) * radius))
+	local top = joint.Position
+	local radius = 5.2 * scale
+	local function leaf(offset: Vector3, r: number)
+		piece(crown, "Leaf", Enum.PartType.Ball, Vector3.one * r * 2, CFrame.new(top + offset), shade(foliage, rng:NextNumber(0.86, 1.08)), Enum.Material.Grass, false)
+	end
+	if rng:NextNumber() < 0.5 then
+		leaf(Vector3.new(0, radius * 0.45, 0), radius)
+		local around = rng:NextInteger(4, 5)
+		for k = 1, around do
+			local a = (k / around) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			leaf(Vector3.new(math.cos(a) * radius * 0.8, rng:NextNumber(-0.1, 0.4) * radius, math.sin(a) * radius * 0.8), radius * rng:NextNumber(0.55, 0.72))
 		end
-		for side = 1, 4 do
-			local shadeFactor = 0.9 + 0.1 * ((side + layer) % 2) -- faces alternées : effet facettes
-			PlanetSurface.triangle(crown, corners[side], corners[side % 4 + 1], apex, 0.5, {
-				Name = "Leaf",
-				Color = shade(foliage, shadeFactor),
-				Material = Enum.Material.SmoothPlastic,
-				CanCollide = false,
-			})
+	else
+		local ring = 6
+		for k = 1, ring do
+			local a = (k / ring) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+			leaf(Vector3.new(math.cos(a) * radius * 0.95, rng:NextNumber(-0.15, 0.15) * radius, math.sin(a) * radius * 0.95), radius * rng:NextNumber(0.5, 0.62))
 		end
+		leaf(Vector3.new(0, radius * 0.25, 0), radius * 0.75)
 	end
 	crown.WorldPivot = base
 	crown.Parent = tree

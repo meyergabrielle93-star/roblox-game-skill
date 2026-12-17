@@ -420,20 +420,30 @@ puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `
 
 ### Style graphique
 
-Le style suit la maquette validée : bâtiments à **coque blanche** et **bandes bleues**, sol de la planète en
-**facettes**, arbres extraterrestres, lumières douces.
+Le style suit la maquette validée (bâtiments à **coque blanche** et **bandes bleues**, arbres extraterrestres,
+lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, plus réaliste que des blocs.
 
 - **Cycle jour/nuit** (`src/shared/DayNight.luau`) : 20 min de jour puis 10 min de nuit, le même pour tous les
   joueurs (horloge du serveur). Le soleil se lève et se couche, le ciel, l'atmosphère, les nuages et
   l'étalonnage passent en douceur par l'aube, le plein jour, le crépuscule et la nuit. Les durées et les
   ambiances se règlent en haut du fichier (`Enabled = false` remet l'heure fixe de `Config.Lighting`).
+  Le jour, le ciel est pâle et brumeux, avec un horizon poussiéreux.
 - **Lumières douces** (`src/shared/SoftLight.luau`) : aucune lumière ne dépasse une intensité de 1,2, le halo
   lumineux est faible et les liserés lumineux sont en néon voilé. Les lampadaires, les cristaux et les lampes
   du décor s'allument à la tombée de la nuit et baissent ou s'éteignent le jour.
-- **Sol en facettes** (`src/server/Services/PlanetSurface.luau`) : des triangles irréguliers en deux tons de
-  sable, plats sous les bases, l'Arène, les allées, la station et la boutique, en relief doux ailleurs, avec
-  un bourrelet de dunes au bord de la carte. Arbres extraterrestres turquoise et violets, rochers mauves,
-  cristaux.
+- **Sol en relief lisse** (`src/server/Services/PlanetTerrain.luau`), en **Terrain** de Roblox : plat sous les
+  bases, l'Arène, les allées, la station et la boutique ; ailleurs, grandes ondulations, **crêtes de dunes**
+  allongées par le vent, petites rides, **cratères** d'impact, et un bourrelet de dunes qui monte vers les
+  montagnes. Le matériau suit la pente et forme des plaques : sable, grès clair sur les pentes, sol sombre,
+  croûte de sel. Le relief est calculé une fois (une colonne tous les 4 studs) puis écrit par tuiles.
+  Hors de Roblox (tests), le sol en facettes (`PlanetSurface.luau`) le remplace.
+- **Nature** : gros rochers et **aiguilles de roche** en strates en Terrain (formes fondues), galets ronds à
+  moitié enterrés, **arbres extraterrestres** turquoise et violets au tronc courbé et au feuillage en boules
+  (en dôme ou en parasol), **cristaux** à huit faces et pointe taillée.
+- **Arêtes arrondies** (`src/server/Services/Soften.luau`) : les pavés des clôtures, du portail, de la tour,
+  de la station, de la boutique et des bâtiments achetés ont leurs arêtes arrondies (deux pavés et quatre
+  cylindres, même encombrement et mêmes collisions). Le néon, le verre, les panneaux et tout ce qui est animé
+  restent tels quels. Les socles ont des coins arrondis.
 - **Bâtiments** : les gris deviennent coque blanche, acier bleuté et bleu nuit (`ModelLibrary.restyle`) ; les
   couleurs d'équipe et de palier restent. Chaque bâtiment est posé sur un **socle blanc** à bande bleue, bordé
   d'un liseré lumineux. Des **câbles** posés au sol le relient au coffre : bleus pour l'énergie, jaunes pour
@@ -447,6 +457,8 @@ Le style suit la maquette validée : bâtiments à **coque blanche** et **bandes
 - Sol des bases en **dallage** avec **bandes de sécurité** (`FloorTiles.luau`, teint par les thèmes).
 - Éclairage **Future** et **matériaux 2022** de Roblox (réglés dans `default.project.json`).
 - Les montagnes sont en **Terrain** ; une limite invisible ferme la carte.
+- **Neige de Noël** : pendant la saison, des plaques de sable et le haut des gros rochers deviennent de la
+  neige dans le Terrain, puis reprennent leur matériau à la fin de la saison.
 - **Textures** fournies (`assets/textures`) : à importer une fois, voir [Textures](#textures-srcsharedtexturesluau).
 
 ## Sons, musiques et textures
@@ -532,7 +544,7 @@ raccord. Tant qu'un emplacement est vide, le matériau Roblox d'origine reste.
 
 | Fichier | Emplacements | Où dans le jeu |
 |---|---|---|
-| `sable.png` | `Sand`, `Sandstone` | sol de la planète (facettes) |
+| `sable.png` | `Sand`, `Sandstone` | sol de la planète (relief) |
 | `roche.png` | `Rock`, `Ground` | rochers, aiguilles, montagnes |
 | `coque.png` | `SmoothPlastic` | coque blanche des bâtiments, de la tour et des socles (panneaux, rivets) |
 | `metal-brosse.png` | `Metal` | pièces en métal : tours de défense, machines, rails |
@@ -575,7 +587,9 @@ src/
 │   ├── Packages/ProfileStore.luau   sauvegarde (MadStudio, licence Apache 2.0)
 │   └── Services/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
-│       ├── PlanetSurface    sol en facettes, hauteur du sol, arbres extraterrestres
+│       ├── PlanetTerrain    sol en relief lisse (Terrain), rochers et aiguilles, neige de Noël
+│       ├── PlanetSurface    sol en facettes (secours hors de Roblox), arbres extraterrestres
+│       ├── Soften           arêtes arrondies des bâtiments
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
 │       ├── IntroStage       base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
