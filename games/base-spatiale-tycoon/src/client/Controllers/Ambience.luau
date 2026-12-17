@@ -3,7 +3,8 @@
 	  - poussière fine portée par le vent autour de la caméra, et nappes de poussière au ras du sol ;
 	  - petits nuages de poussière sous les pas des joueurs qui marchent sur le sable ;
 	  - arbres qui se balancent (modèles marqués Sway), cristaux qui respirent (Pulse) ;
-	  - impulsions lumineuses qui courent dans les câbles jusqu'au coffre (modèles « Cable »).
+	  - impulsions lumineuses qui courent dans les câbles jusqu'au coffre (modèles « Cable ») ;
+	  - spécimens qui flottent dans les cuves du labo (Float), hologrammes qui tournent (Spin).
 	La poussière prend la couleur du sable le jour et une teinte lilas la nuit (attribut Night).
 	Les animations ne tournent que près de la caméra, pour rester légères sur mobile.
 ]]
@@ -31,11 +32,13 @@ local DUSTY_FLOORS = {
 
 type Tree = { crown: Model, pivot: CFrame, phase: number, position: Vector3 }
 type Crystal = { parts: { BasePart }, base: { number }, phase: number, position: Vector3 }
+type Mover = { model: Model, pivot: CFrame, phase: number, spin: number?, position: Vector3 }
 type Cable = { points: { Vector3 }, lengths: { number }, total: number, pulse: BasePart?, glow: Color3, offset: number }
 
 local trees: { [Model]: Tree } = {}
 local crystals: { [Model]: Crystal } = {}
 local cables: { [Model]: Cable } = {}
+local movers: { [Model]: Mover } = {} -- spécimens qui flottent (Float), hologrammes qui tournent (Spin)
 local footsteps: { [Model]: ParticleEmitter } = {}
 local folder: Folder? = nil
 local dustPart: Part? = nil
@@ -150,6 +153,16 @@ function Ambience.track(instance: Instance)
 		end
 		local position = instance:GetPivot().Position
 		crystals[instance] = { parts = parts, base = base, phase = rng:NextNumber(0, 6.28), position = position }
+	elseif instance:GetAttribute("Float") or instance:GetAttribute("Spin") then
+		local pivot = instance:GetPivot()
+		local spin = instance:GetAttribute("Spin")
+		movers[instance] = {
+			model = instance,
+			pivot = pivot,
+			phase = rng:NextNumber(0, 6.28),
+			spin = if type(spin) == "number" then spin else nil,
+			position = pivot.Position,
+		}
 	elseif instance.Name == "Cable" then
 		local count = instance:GetAttribute("Points")
 		if type(count) ~= "number" or count < 2 then
@@ -267,6 +280,20 @@ function Ambience.update(dt: number, cameraPosition: Vector3)
 		end
 	end
 
+	-- spécimens qui flottent dans leur cuve, hologrammes qui tournent
+	for model, info in movers do
+		if model.Parent == nil then
+			movers[model] = nil
+		elseif (info.position - cameraPosition).Magnitude < range then
+			if info.spin then
+				model:PivotTo(info.pivot * CFrame.Angles(0, clock * info.spin, 0))
+			else
+				local t = clock * 0.9 + info.phase
+				model:PivotTo(info.pivot * CFrame.new(0, math.sin(t) * 0.35, 0) * CFrame.Angles(0, math.sin(t * 0.5) * 0.25, 0))
+			end
+		end
+	end
+
 	-- câbles : une impulsion lumineuse court vers le coffre
 	for cable, info in cables do
 		if cable.Parent == nil then
@@ -315,8 +342,11 @@ function Ambience.updateFootsteps(cameraPosition: Vector3)
 	end
 end
 
-function Ambience.counts(): (number, number, number)
-	local t, c, k = 0, 0, 0
+function Ambience.counts(): (number, number, number, number)
+	local t, c, k, m = 0, 0, 0, 0
+	for _ in movers do
+		m += 1
+	end
 	for _ in trees do
 		t += 1
 	end
@@ -326,7 +356,7 @@ function Ambience.counts(): (number, number, number)
 	for _ in cables do
 		k += 1
 	end
-	return t, c, k
+	return t, c, k, m
 end
 
 function Ambience.init()

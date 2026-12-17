@@ -2065,8 +2065,9 @@ end)
 step("ambiance : poussière, arbres, cristaux, câbles", function()
 	local Ambience = clientLoad("client/Controllers/Ambience")
 	Ambience.scan(wrap(Workspace))
-	local trees, crystals, cables = Ambience.counts()
+	local trees, crystals, cables, movers = Ambience.counts()
 	assert(trees >= 12 and crystals >= 10, string.format("décor animé : %d arbres, %d cristaux", trees, crystals))
+	assert(movers >= 5 * 4, "spécimens et hologrammes animés dans chaque labo : " .. movers)
 	assert(cables >= 7, "impulsions dans les câbles d'une base complète : " .. cables)
 	local folder = Workspace:FindFirstChild("Ambience")
 	assert(folder and folder:FindFirstChild("WindDust") and folder:FindFirstChild("GroundWisps"), "poussière autour de la caméra")
@@ -2143,6 +2144,56 @@ step("ambiance : poussière, arbres, cristaux, câbles", function()
 	assert(vapor, "vapeur de la fusée")
 	holder:Destroy()
 	print(string.format("      %d arbres, %d cristaux, %d câbles animés", trees, crystals, cables))
+end)
+
+step("labo du sous-sol : cuves, hologramme, lumières douces", function()
+	local Items = serverLoad("shared/Items")
+	local TowerModels = serverLoad("server/Services/TowerModels")
+	local T = Items.Layout.Tower
+	-- rien du décor ne gêne un poste de travail, un bouton d'achat, l'ascenseur ou l'allée
+	local spots = {}
+	for _, spot in TowerModels.LabTanks do
+		table.insert(spots, { x = spot.x, z = spot.z, r = 2.8, name = "cuve" })
+	end
+	table.insert(spots, { x = TowerModels.LabHolo.x, z = TowerModels.LabHolo.z, r = 2.5, name = "hologramme" })
+	local e = T.elevator
+	for _, spot in spots do
+		assert(spot.x - spot.r > T.x1 + T.wall and spot.x + spot.r < T.x2 - T.wall and spot.z - spot.r > T.z1 + T.wall and spot.z + spot.r < T.z2 - T.wall, spot.name .. " hors du sous-sol")
+		for _, slot in Items.Layout.Lab.slots do
+			assert(math.abs(spot.x - slot.x) > spot.r + 2 or math.abs(spot.z - slot.z) > spot.r + 3, spot.name .. " sur un poste de travail")
+		end
+		for _, item in Items.List do
+			if item.level == -1 and item.padX then
+				assert(math.sqrt((spot.x - item.padX) ^ 2 + (spot.z - item.padZ) ^ 2) > spot.r + 3, spot.name .. " sur le bouton de " .. item.id)
+			end
+			if item.level == -1 and item.footprint and item.kind ~= "labslot" then
+				local dx = math.abs(spot.x - item.x) - item.footprint.x / 2
+				local dz = math.abs(spot.z - item.z) - item.footprint.z / 2
+				assert(dx > spot.r or dz > spot.r, spot.name .. " dans la salle " .. item.id)
+			end
+		end
+		assert(spot.x + spot.r < e.x - e.sx / 2 - 2 or spot.z + spot.r < e.z - e.sz / 2 - 2, spot.name .. " devant l'ascenseur")
+	end
+	-- dans chaque base : 3 cuves avec spécimen flottant et bulles, une hélice qui tourne
+	local plots = Workspace:FindFirstChild("Plots")
+	for _, plot in plots:GetChildren() do
+		local tanks, helix = 0, 0
+		for _, d in plot:GetDescendants() do
+			if d:IsA("Model") and d.Name == "SpecimenTank" then
+				tanks += 1
+				local specimen = d:FindFirstChild("Specimen")
+				assert(specimen and specimen:GetAttribute("Float"), "spécimen flottant")
+				assert(d:FindFirstChild("Bubbles", true), "bulles dans la cuve")
+				for _, part in specimen:GetChildren() do
+					assert(not part.CanCollide, "spécimen bloquant")
+				end
+			elseif d:IsA("Model") and d.Name == "HoloHelix" then
+				helix += 1
+				assert(type(d:GetAttribute("Spin")) == "number", "hélice qui tourne")
+			end
+		end
+		assert(tanks == 3 and helix == 1, string.format("labo de %s : %d cuves, %d hélices", plot.Name, tanks, helix))
+	end
 end)
 
 step("cycle jour/nuit et lumières douces", function()

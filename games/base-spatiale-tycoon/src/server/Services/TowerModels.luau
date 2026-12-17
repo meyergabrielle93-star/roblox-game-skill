@@ -296,6 +296,157 @@ function TowerModels.buildBasement(parent: Instance, o: CFrame, color: Color3)
 	box(parent, Vector3.new(44, 0.05, 30), o * CFrame.new(14, 0.03, 98.5), rgb(210, 214, 222), M.SmoothPlastic, { CanCollide = false })
 	box(parent, Vector3.new(44.6, 0.04, 30.6), o * CFrame.new(14, 0.02, 98.5), color, M.SmoothPlastic, { CanCollide = false })
 	elevatorCore(parent, o, -1, height, color)
+	TowerModels.buildLabDecor(parent, o, height)
+end
+
+--[[
+	Décor du laboratoire souterrain (style de la maquette validée) :
+	  - trois cuves vertes contre le mur du fond, un spécimen en silhouette qui flotte
+	    (attribut Float, animé côté client) et des bulles qui montent ;
+	  - une table holographique avec une double hélice d'ADN qui tourne (attribut Spin) ;
+	  - des bandes lumineuses cyan le long des murs, des câbles qui pendent du plafond,
+	    des caisses médicales. Lumières douces, jamais éblouissantes.
+	Tout reste hors des allées, des postes de travail et des boutons d'achat.
+]]
+TowerModels.LabTanks = { { x = 28, z = 112 }, { x = 34, z = 112 }, { x = 40, z = 112 } }
+TowerModels.LabHolo = { x = 38, z = 93 }
+local TANK_GREEN = rgb(70, 210, 120)
+local NAVY = rgb(30, 44, 78)
+local LAB_CYAN = rgb(56, 232, 255)
+
+local function specimenTank(parent: Instance, o: CFrame, x: number, z: number, index: number)
+	local tank = Instance.new("Model")
+	tank.Name = "SpecimenTank"
+	local base = o * CFrame.new(x, 0, z)
+	h.vcyl(tank, base * CFrame.new(0, 0.6, 0), 1.2, 5.4, { Name = "TankBase", Color = NAVY, Material = M.Metal })
+	h.vcyl(tank, base * CFrame.new(0, 1.3, 0), 0.2, 5.6, { Color = LAB_CYAN, Material = M.Neon, Transparency = 0.4, CanCollide = false })
+	h.vcyl(tank, base * CFrame.new(0, 5.6, 0), 8.4, 4.6, { Name = "TankGlass", Color = rgb(170, 235, 200), Material = M.Glass, Transparency = 0.55, CanCollide = true })
+	local liquid = h.vcyl(tank, base * CFrame.new(0, 5.2, 0), 7.4, 4.2, {
+		Name = "TankLiquid",
+		Color = TANK_GREEN,
+		Material = M.SmoothPlastic,
+		Transparency = 0.55,
+		CanCollide = false,
+		CastShadow = false,
+	})
+	h.vcyl(tank, base * CFrame.new(0, 10.3, 0), 1, 5.2, { Name = "TankCap", Color = NAVY, Material = M.Metal })
+	-- tuyaux vers le plafond
+	for _, dx in { -1.2, 1.2 } do
+		h.vcyl(tank, base * CFrame.new(dx, 11.9, 0), 2.2, 0.5, { Color = STEEL, Material = M.Metal })
+	end
+	-- lueur verte douce
+	local light = Instance.new("PointLight")
+	light.Color = TANK_GREEN
+	light.Range = 12
+	light.Brightness = 0.8
+	light.Shadows = false
+	light.Parent = liquid
+	-- bulles qui montent dans la cuve
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Name = "Bubbles"
+	bubbles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	bubbles.Rate = 6
+	bubbles.Lifetime = NumberRange.new(1.5, 2.6)
+	bubbles.Speed = NumberRange.new(2, 3.5)
+	bubbles.EmissionDirection = Enum.NormalId.Top
+	bubbles.SpreadAngle = Vector2.new(8, 8)
+	bubbles.Size = NumberSequence.new(0.18)
+	bubbles.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	bubbles.Color = ColorSequence.new(rgb(210, 255, 225))
+	bubbles.LightEmission = 0.4
+	bubbles.Parent = liquid
+	-- spécimen en silhouette (forme vague : corps, tête, bras)
+	local specimen = Instance.new("Model")
+	specimen.Name = "Specimen"
+	specimen:SetAttribute("Float", true)
+	local dark = rgb(22, 52, 38)
+	local turn = base * CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(index * 50), 0)
+	local body = h.part(specimen, { Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), CFrame = turn * CFrame.new(0, 4.6, 0), Color = dark, Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false })
+	h.part(specimen, { Size = Vector3.new(1.2, 2.4, 0.9), CFrame = turn * CFrame.new(0, 5.6, 0), Color = dark, Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false })
+	h.part(specimen, { Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.5, 1.5), CFrame = turn * CFrame.new(0, 7.4, 0), Color = dark, Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false })
+	for _, side in { -1, 1 } do
+		h.part(specimen, { Size = Vector3.new(0.35, 2, 0.35), CFrame = turn * CFrame.new(side * 0.9, 5.8, 0) * CFrame.Angles(0, 0, side * 0.5), Color = dark, Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false })
+		h.part(specimen, { Size = Vector3.new(0.35, 1.8, 0.35), CFrame = turn * CFrame.new(side * 0.4, 3.6, 0) * CFrame.Angles(0, 0, side * 0.15), Color = dark, Material = M.SmoothPlastic, Transparency = 0.15, CanCollide = false })
+	end
+	specimen.PrimaryPart = body
+	specimen.Parent = tank
+	tank.Parent = parent
+	return tank
+end
+
+-- Double hélice d'ADN en hologramme au-dessus d'une table ronde.
+local function holoTable(parent: Instance, o: CFrame, x: number, z: number)
+	local base = o * CFrame.new(x, 0, z)
+	h.vcyl(parent, base * CFrame.new(0, 1.1, 0), 2.2, 1.6, { Color = NAVY, Material = M.Metal })
+	h.vcyl(parent, base * CFrame.new(0, 2.35, 0), 0.3, 4.6, { Name = "HoloTable", Color = rgb(236, 239, 243), Material = M.SmoothPlastic })
+	h.vcyl(parent, base * CFrame.new(0, 2.52, 0), 0.05, 3.6, { Color = LAB_CYAN, Material = M.Neon, Transparency = 0.5, CanCollide = false })
+	local helix = Instance.new("Model")
+	helix.Name = "HoloHelix"
+	helix:SetAttribute("Spin", 0.6) -- vitesse de rotation (radians par seconde)
+	local first: BasePart? = nil
+	for i = 0, 11 do
+		local y = 3.2 + i * 0.42
+		local angle = i * 0.62
+		for strand = 0, 1 do
+			local a = angle + strand * math.pi
+			local ball = h.ball(helix, base * CFrame.new(math.cos(a) * 1, y, math.sin(a) * 1), 0.32, {
+				Color = if strand == 0 then LAB_CYAN else rgb(120, 255, 190),
+				Material = M.Neon,
+				Transparency = 0.3,
+				CanCollide = false,
+				CastShadow = false,
+			})
+			first = first or ball
+		end
+		if i % 2 == 0 then
+			h.part(helix, {
+				Size = Vector3.new(2, 0.08, 0.08),
+				CFrame = base * CFrame.new(0, y, 0) * CFrame.Angles(0, -angle, 0),
+				Color = LAB_CYAN,
+				Material = M.Neon,
+				Transparency = 0.55,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
+	end
+	helix.WorldPivot = base * CFrame.new(0, 5.5, 0)
+	helix.Parent = parent
+	if first then
+		local glow = Instance.new("PointLight")
+		glow.Color = LAB_CYAN
+		glow.Range = 10
+		glow.Brightness = 0.6
+		glow.Shadows = false
+		glow.Parent = first
+	end
+end
+
+function TowerModels.buildLabDecor(parent: Instance, o: CFrame, height: number)
+	for index, spot in TowerModels.LabTanks do
+		specimenTank(parent, o, spot.x, spot.z, index)
+	end
+	holoTable(parent, o, TowerModels.LabHolo.x, TowerModels.LabHolo.z)
+	-- bandes lumineuses cyan le long des murs (néon voilé)
+	local inset = T.wall + 0.06
+	for _, spec in {
+		{ size = Vector3.new(T.x2 - T.x1 - 2 * inset, 0.12, 0.06), cf = CFrame.new((T.x1 + T.x2) / 2, 3.2, T.z2 - inset) },
+		{ size = Vector3.new(0.06, 0.12, T.z2 - T.z1 - 2 * inset), cf = CFrame.new(T.x1 + inset, 3.2, (T.z1 + T.z2) / 2) },
+		{ size = Vector3.new(T.x2 - T.x1 - 2 * inset, 0.12, 0.06), cf = CFrame.new((T.x1 + T.x2) / 2, 3.2, T.z1 + inset) },
+	} do
+		box(parent, spec.size, o * spec.cf, LAB_CYAN, M.Neon, { Name = "WallStrip", Transparency = 0.45, CanCollide = false, CastShadow = false })
+	end
+	-- câbles qui pendent du plafond (au-dessus de l'allée de droite)
+	for i, x in { 27, 31, 36, 42, 46 } do
+		local length = 2 + (i % 3) * 1.1
+		h.vcyl(parent, o * CFrame.new(x, height - length / 2, 100 + (i % 2) * 3), length, 0.22, { Name = "HangingCable", Color = DARK, Material = M.SmoothPlastic, CanCollide = false })
+	end
+	-- caisses médicales près des cuves
+	for i, spot in { { 45.5, 112.5 }, { 45.5, 109.3 } } do
+		local crate = box(parent, Vector3.new(2.6, 1.8, 2.6), o * CFrame.new(spot[1], 0.9, spot[2]) * CFrame.Angles(0, math.rad(i * 12), 0), rgb(236, 239, 243), M.SmoothPlastic, { Name = "MedCrate" })
+		box(parent, Vector3.new(1.2, 0.35, 0.04), crate.CFrame * CFrame.new(0, 0.1, -1.32), rgb(220, 60, 60), M.SmoothPlastic, { CanCollide = false })
+		box(parent, Vector3.new(0.35, 1.2, 0.04), crate.CFrame * CFrame.new(0, 0.1, -1.32), rgb(220, 60, 60), M.SmoothPlastic, { CanCollide = false })
+	end
 end
 
 -- Toit terrasse : platelage, garde-corps, barrière d'énergie (on ne saute pas hors de la base),
