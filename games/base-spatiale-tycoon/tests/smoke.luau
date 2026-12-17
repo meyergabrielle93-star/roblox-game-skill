@@ -690,6 +690,8 @@ step("client : initialisation de tous les contrôleurs", function()
 	assert(Guide.hidden("build", "idle"), "flèche cachée pendant le tutoriel")
 	clientLoad("client/Controllers/ChatTags").init()
 	clientLoad("client/Controllers/Weapons").init()
+	clientLoad("client/Controllers/DayNightController").init()
+	clientLoad("client/Controllers/Ambience").init()
 	clientLoad("client/Controllers/SkyController").init()
 	clientLoad("client/Controllers/ReportPanel").init()
 	clientLoad("client/Controllers/Jetpack").init()
@@ -2058,6 +2060,89 @@ step("sol en facettes et arbres extraterrestres", function()
 	end
 	assert(trees >= 12, "arbres : " .. trees)
 	print(string.format("      %d facettes, %d en relief, %d arbres", facets, raised, trees))
+end)
+
+step("ambiance : poussière, arbres, cristaux, câbles", function()
+	local Ambience = clientLoad("client/Controllers/Ambience")
+	Ambience.scan(wrap(Workspace))
+	local trees, crystals, cables = Ambience.counts()
+	assert(trees >= 12 and crystals >= 10, string.format("décor animé : %d arbres, %d cristaux", trees, crystals))
+	assert(cables >= 7, "impulsions dans les câbles d'une base complète : " .. cables)
+	local folder = Workspace:FindFirstChild("Ambience")
+	assert(folder and folder:FindFirstChild("WindDust") and folder:FindFirstChild("GroundWisps"), "poussière autour de la caméra")
+	-- la poussière suit la caméra et file dans le sens du vent
+	Ambience.update(0.1, roblox.Vector3.new(30, 8, -20))
+	local dust = folder:FindFirstChild("WindDust")
+	assert((dust.CFrame.Position - roblox.Vector3.new(30, 12, -20)).Magnitude < 1e-3, "poussière centrée sur la caméra")
+	assert(dust.CFrame.RightVector:Dot(Ambience.Wind.Unit) > 0.999, "poussière poussée par le vent")
+	assert(dust:FindFirstChild("Dust").Rate > 0 and folder:FindFirstChild("GroundWisps"):FindFirstChild("Wisps").Rate > 0, "émetteurs actifs")
+	-- un arbre proche se balance, sans quitter son pied
+	local tree
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name == "AlienTree" then
+			tree = d
+			break
+		end
+	end
+	local crown = wrap(tree:FindFirstChild("Crown"))
+	local before = crown:GetPivot()
+	local near = before.Position + roblox.Vector3.new(10, 5, 0)
+	Ambience.update(0.5, near)
+	local after = crown:GetPivot()
+	assert((after.Position - before.Position).Magnitude < 1e-3, "le pied de l'arbre ne bouge pas")
+	assert(after.UpVector:Dot(before.UpVector) < 1 - 1e-7 and after.UpVector:Dot(before.UpVector) > 0.99, "balancement léger")
+	-- impulsions : le long du câble, du bâtiment au coffre
+	local cable
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name == "Cable" then
+			cable = d
+			break
+		end
+	end
+	local first, last = cable:GetAttribute("P1"), cable:GetAttribute("P" .. cable:GetAttribute("Points"))
+	Ambience.update(0.1, first)
+	-- chaque impulsion visible court sur l'un des câbles
+	local paths = {}
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name == "Cable" then
+			table.insert(paths, d)
+		end
+	end
+	local pulse
+	for _, d in folder:GetChildren() do
+		if d.Name == "CablePulse" then
+			pulse = d
+			assert(d.Material == roblox.Enum.Material.Neon and d.Transparency >= 0.2, "impulsion douce")
+			local onPath = false
+			for _, c in paths do
+				for k = 1, c:GetAttribute("Points") - 1 do
+					local a, b = c:GetAttribute("P" .. k), c:GetAttribute("P" .. (k + 1))
+					local p = d.CFrame.Position - roblox.Vector3.new(0, 0.2, 0)
+					local ab = b - a
+					local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
+					if (a + ab * t - p).Magnitude < 1e-3 then
+						onPath = true
+					end
+				end
+			end
+			assert(onPath, "une impulsion sort des câbles")
+		end
+	end
+	assert(pulse, "impulsion près de la caméra")
+	assert((last - first).Magnitude > 10, "câble trop court")
+	-- loin de tout : rien ne s'anime, l'impulsion disparaît
+	Ambience.update(0.1, roblox.Vector3.new(5000, 0, 5000))
+	assert(pulse.Parent == nil, "impulsion masquée loin de la caméra")
+	Ambience.updateFootsteps(roblox.Vector3.new(0, 0, 0))
+	-- vapeur au pied de la fusée
+	local ModelLibrary = serverLoad("server/Services/ModelLibrary")
+	local Items = serverLoad("shared/Items")
+	local holder = RealInstance.new("Folder")
+	local rocket = ModelLibrary.buildItem(holder, roblox.CFrame.new(), Items.ById.rocket, roblox.Color3.new(1, 0, 0))
+	local vapor = unwrap(rocket):FindFirstChild("Vapor", true)
+	assert(vapor, "vapeur de la fusée")
+	holder:Destroy()
+	print(string.format("      %d arbres, %d cristaux, %d câbles animés", trees, crystals, cables))
 end)
 
 step("cycle jour/nuit et lumières douces", function()

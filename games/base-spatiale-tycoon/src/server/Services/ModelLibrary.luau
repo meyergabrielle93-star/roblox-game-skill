@@ -639,7 +639,27 @@ function recipes.rocket(model, o, item, plotColor)
 	local y0 = 1.5 -- dessus de la rampe
 	local body = vcyl(model, o * CFrame.new(x, y0 + 11, z), 18, 6, { Name = "Base", Color = Color3.fromRGB(240, 240, 245) })
 	model.PrimaryPart = body
-	vcyl(model, o * CFrame.new(x, y0 + 1, z), 2, 4, { Name = "Engine", Color = DARK, Material = Enum.Material.Metal })
+	local engine = vcyl(model, o * CFrame.new(x, y0 + 1, z), 2, 4, { Name = "Engine", Color = DARK, Material = Enum.Material.Metal })
+	-- vapeur qui s'échappe doucement au pied de la fusée
+	local vent = Instance.new("Attachment")
+	vent.Name = "Vapor"
+	vent.Position = Vector3.new(0, -1, 0)
+	vent.Parent = engine
+	local vapor = Instance.new("ParticleEmitter")
+	vapor.Name = "Vapor"
+	vapor.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	vapor.Rate = 5
+	vapor.Lifetime = NumberRange.new(2, 3.5)
+	vapor.Speed = NumberRange.new(1.5, 3)
+	vapor.SpreadAngle = Vector2.new(80, 80)
+	vapor.EmissionDirection = Enum.NormalId.Bottom
+	vapor.Acceleration = Vector3.new(0, 1.2, 0)
+	vapor.Drag = 1.5
+	vapor.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 5) })
+	vapor.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	vapor.Color = ColorSequence.new(Color3.fromRGB(235, 238, 245))
+	vapor.Rotation = NumberRange.new(0, 360)
+	vapor.Parent = vent
 	vcyl(model, o * CFrame.new(x, y0 + 15, z), 1, 6.2, { Color = plotColor, Material = Enum.Material.Neon })
 	local noseY = y0 + 21
 	for i, dia in { 5, 4, 2.8 } do
