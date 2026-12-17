@@ -401,9 +401,17 @@ Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de
 
 Il remplace celui de Roblox dès les premières secondes, dans un style **« Crépuscule »** réaliste : un paysage
 de la planète au coucher du soleil (zoom très lent), le titre en lettres fines à gauche, la **liste des vraies
-étapes** du chargement (connexion, planète, 5 bases, interface, personnage) qui se cochent « OK » une à une, une
-fine barre de progression, et une astuce de jeu en bas à droite qui change toutes les 4,5 s. Il reste affiché au
-moins 2,5 s, propose « Passer » après 6 s et se ferme seul au bout de 30 s.
+étapes** du chargement (connexion, planète, 5 bases, interface, **textures et sons**, personnage) qui se cochent
+« OK » une à une, une fine barre de progression, et une astuce de jeu en bas à droite qui change toutes les 4,5 s.
+
+**Textures et sons** : une fois la carte et l'interface arrivées, l'écran demande à Roblox de télécharger toutes
+les images, textures, maillages, bruitages et musiques du jeu (`ContentProvider:PreloadAsync`), et reste affiché
+tant qu'il en reste : le joueur arrive sur une carte déjà texturée, sans son manquant. L'étape affiche le vrai
+avancement (fichiers reçus / fichiers en attente). Un fichier introuvable ne bloque pas l'écran.
+
+Il reste affiché au moins 8 s (le temps de lire deux astuces), propose « Passer » après 3 s pour entrer sans
+attendre, et se ferme de toute façon au bout de 2 min (connexion très lente). Ces durées sont en haut de
+`src/first/LoadingScreen.luau` (`MIN_TIME`, `SKIP_AFTER`, `TIMEOUT`).
 
 **Image de fond** : le fichier `assets/loading-background.png` (1024 × 576) est à importer une fois sur Roblox,
 puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `src/first/LoadingScreen.luau`),

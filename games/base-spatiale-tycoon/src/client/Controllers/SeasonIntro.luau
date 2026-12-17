@@ -523,7 +523,7 @@ function SeasonIntro.init()
 		local playerGui = player:WaitForChild("PlayerGui")
 		-- l'écran de chargement (ReplicatedFirst) se détruit en se fermant
 		local waited = 0
-		while playerGui:FindFirstChild("LoadingScreen") and waited < 40 do
+		while playerGui:FindFirstChild("LoadingScreen") and waited < 130 do
 			waited += task.wait(0.2)
 		end
 		task.wait(0.3)

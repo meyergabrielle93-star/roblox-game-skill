@@ -6,8 +6,13 @@
 
 	Style « Crépuscule » : un paysage de la planète au coucher du soleil, le titre et la liste
 	des vraies étapes du chargement à gauche, une astuce en bas à droite.
-	  connexion -> planète -> 5 bases -> interface -> personnage
+	  connexion -> planète -> 5 bases -> interface -> textures et sons -> personnage
 	Chaque étape se coche (« OK ») quand elle est finie, puis l'écran disparaît en fondu.
+
+	Textures et sons : une fois le monde et l'interface arrivés, l'écran demande à Roblox de
+	télécharger toutes les images, textures, maillages et sons du jeu (ContentProvider:PreloadAsync)
+	et reste affiché tant qu'il en reste. Le joueur arrive donc sur une carte déjà texturée,
+	sans sons manquants. Le bouton « Passer » permet toujours d'entrer sans attendre.
 
 	Image de fond : mettre l'identifiant de l'image importée dans BackgroundImage
 	(fichier assets/loading-background.png). Sans image, un crépuscule dessiné avec des cadres
@@ -16,15 +21,17 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local LoadingScreen = {}
 
-LoadingScreen.MIN_TIME = 2.5 -- l'écran reste au moins ce temps (pas de flash)
-LoadingScreen.SKIP_AFTER = 6 -- le bouton « Passer » apparaît après ce délai
-LoadingScreen.TIMEOUT = 30 -- fermeture forcée (connexion très lente)
+LoadingScreen.MIN_TIME = 8 -- l'écran reste au moins ce temps (le temps de lire deux astuces)
+LoadingScreen.SKIP_AFTER = 3 -- le bouton « Passer » apparaît après ce délai
+LoadingScreen.TIMEOUT = 120 -- fermeture forcée (connexion très lente)
 LoadingScreen.TIP_INTERVAL = 4.5
+local ROW = 36 -- hauteur d'une ligne de la liste des étapes
 -- Image du paysage (ex. "rbxassetid://123456789"). Vide = paysage dessiné.
 LoadingScreen.BackgroundImage = "rbxassetid://105322147957023"
 
@@ -373,7 +380,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	local panel = block("Panel", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 64, 0.5, -10),
-		Size = UDim2.fromOffset(400, 440),
+		Size = UDim2.fromOffset(400, 182 + ROW * #LoadingScreen.Stages + 26 + 28),
 	})
 	text(panel, HEAD, 10, {
 		Name = "Eyebrow",
@@ -403,7 +410,7 @@ function LoadingScreen.create(parent: Instance): Screen
 	local steps = make("Frame", {
 		Name = "Steps",
 		Position = UDim2.fromOffset(0, 182),
-		Size = UDim2.fromOffset(400, 40 * #LoadingScreen.Stages),
+		Size = UDim2.fromOffset(400, ROW * #LoadingScreen.Stages),
 		BackgroundTransparency = 1,
 	}, panel)
 	type Row = { dot: Frame, halo: Frame, ring: UIStroke, label: TextLabel, state: TextLabel }
@@ -411,14 +418,14 @@ function LoadingScreen.create(parent: Instance): Screen
 	for index, stage in LoadingScreen.Stages do
 		local row = make("Frame", {
 			Name = "Step" .. index,
-			Position = UDim2.fromOffset(0, (index - 1) * 40),
-			Size = UDim2.fromOffset(400, 40),
+			Position = UDim2.fromOffset(0, (index - 1) * ROW),
+			Size = UDim2.fromOffset(400, ROW),
 			BackgroundTransparency = 1,
 		}, steps)
 		local halo = make("Frame", {
 			Name = "Halo",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(6, 20),
+			Position = UDim2.fromOffset(6, ROW / 2),
 			Size = UDim2.fromOffset(18, 18),
 			BackgroundColor3 = WHITE,
 			BackgroundTransparency = 1,
@@ -428,7 +435,7 @@ function LoadingScreen.create(parent: Instance): Screen
 		local dot = make("Frame", {
 			Name = "Dot",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(6, 20),
+			Position = UDim2.fromOffset(6, ROW / 2),
 			Size = UDim2.fromOffset(8, 8),
 			BackgroundColor3 = WHITE,
 			BackgroundTransparency = 1,
@@ -465,7 +472,7 @@ function LoadingScreen.create(parent: Instance): Screen
 		table.insert(rows, { dot = dot, halo = halo, ring = ring, label = label, state = state })
 	end
 
-	local barY = 182 + 40 * #LoadingScreen.Stages + 26
+	local barY = 182 + ROW * #LoadingScreen.Stages + 26
 	local bar = make("Frame", {
 		Name = "Bar",
 		Position = UDim2.fromOffset(0, barY),
@@ -667,7 +674,122 @@ function LoadingScreen.create(parent: Instance): Screen
 	return screen :: Screen
 end
 
+-- Téléchargement des textures, images, maillages et sons.
+-- ContentProvider : laisser nil (service de Roblox) ; les tests en mettent un faux.
+LoadingScreen.ContentProvider = nil :: any
+-- Catalogue des sons : laisser nil (lu dans ReplicatedStorage.Shared.Sounds) ; les tests le fournissent.
+LoadingScreen.SoundsModule = nil :: any
+LoadingScreen.Preload = { started = false, finished = false, done = 0, total = 0 }
+
+-- Identifiants de tous les sons du jeu (bruitages et musiques), lus dans Shared/Sounds une fois
+-- ReplicatedStorage arrivé. Ces sons ne sont créés qu'au moment de les jouer : sans ça ils ne
+-- seraient pas téléchargés pendant le chargement.
+function LoadingScreen.soundIds(): { string }
+	local ids = {}
+	local ok, sounds = pcall(function(): any
+		if LoadingScreen.SoundsModule then
+			return LoadingScreen.SoundsModule
+		end
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = shared and shared:FindFirstChild("Sounds")
+		return if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
+	end)
+	if not ok or type(sounds) ~= "table" then
+		return ids
+	end
+	local seen = {}
+	for _, group in { sounds.Effects, sounds.Music } do
+		if type(group) ~= "table" then
+			continue
+		end
+		for _, entry in group do
+			local id = type(entry) == "table" and entry.id
+			if type(id) == "string" and id ~= "" and not seen[id] then
+				seen[id] = true
+				table.insert(ids, id)
+			end
+		end
+	end
+	return ids
+end
+
+-- Tout ce qu'il faut télécharger : la carte, l'éclairage et le ciel, les textures (MaterialService),
+-- l'interface, l'image de fond de cet écran et les sons.
+function LoadingScreen.assetList(): { any }
+	local list: { any } = {}
+	for _, name in { "Workspace", "Lighting", "MaterialService", "SoundService", "ReplicatedStorage" } do
+		local ok, service = pcall(function()
+			return game:GetService(name :: any)
+		end)
+		if ok and service then
+			table.insert(list, service)
+		end
+	end
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if playerGui then
+		table.insert(list, playerGui)
+	end
+	if LoadingScreen.BackgroundImage ~= "" then
+		table.insert(list, LoadingScreen.BackgroundImage)
+	end
+	for _, id in LoadingScreen.soundIds() do
+		local sound = Instance.new("Sound")
+		sound.SoundId = id
+		table.insert(list, sound)
+	end
+	return list
+end
+
+-- Télécharge tout (attend la fin). Les échecs comptent comme terminés : un fichier
+-- introuvable ou une erreur ne doivent pas bloquer l'écran.
+function LoadingScreen.preload()
+	local state = LoadingScreen.Preload
+	state.started = true
+	local ok, err = pcall(function()
+		local provider = LoadingScreen.ContentProvider or game:GetService("ContentProvider")
+		local list = LoadingScreen.assetList()
+		state.total = #list
+		provider:PreloadAsync(list, function()
+			state.done += 1
+		end)
+	end)
+	if not ok then
+		warn("[LoadingScreen] préchargement interrompu : " .. tostring(err))
+	end
+	state.finished = true
+end
+
+-- Lance le téléchargement en arrière-plan, une seule fois.
+function LoadingScreen.startPreload()
+	if LoadingScreen.Preload.started then
+		return
+	end
+	LoadingScreen.Preload.started = true
+	task.spawn(LoadingScreen.preload)
+end
+
+-- Avancement du téléchargement (0 à 1) : fichiers reçus / (reçus + encore dans la file d'attente).
+function LoadingScreen.preloadProgress(): number
+	local state = LoadingScreen.Preload
+	if state.finished then
+		return 1
+	end
+	if not state.started then
+		return 0
+	end
+	local queued = 0
+	pcall(function()
+		local provider = LoadingScreen.ContentProvider or game:GetService("ContentProvider")
+		queued = provider.RequestQueueSize
+	end)
+	if state.done + queued <= 0 then
+		return 0
+	end
+	return math.clamp(state.done / (state.done + queued), 0, 1)
+end
+
 -- Étapes du chargement : nom affiché dans la liste et test « cette étape est terminée ».
+-- progress (facultatif) : avancement réel de l'étape, sinon la barre avance en douceur.
 LoadingScreen.Stages = {
 	{
 		label = "Connexion à la station",
@@ -703,6 +825,17 @@ LoadingScreen.Stages = {
 		done = function(): boolean
 			local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 			return playerGui ~= nil and playerGui:FindFirstChild("BaseSpatialeUI") ~= nil
+		end,
+	},
+	{
+		label = "Chargement des textures et des sons",
+		done = function(): boolean
+			-- ne démarre qu'une fois la carte et l'interface arrivées (étapes précédentes)
+			LoadingScreen.startPreload()
+			return LoadingScreen.Preload.finished
+		end,
+		progress = function(): number
+			return LoadingScreen.preloadProgress()
 		end,
 	},
 	{
@@ -753,11 +886,17 @@ function LoadingScreen.run()
 			lastDone = done
 			stageStart = elapsed
 		end
+		local stageProgress = 1 - math.exp(-(elapsed - stageStart) / 3)
+		local measure = done < total and (stage :: any).progress
+		if measure then
+			local ok, value = pcall(measure)
+			stageProgress = if ok and type(value) == "number" then value else 0
+		end
 		local target = done / total
 		if done < total then
-			target += (1 / total) * 0.8 * (1 - math.exp(-(elapsed - stageStart) / 3))
+			target += (1 / total) * (if measure then 0.95 else 0.8) * stageProgress
 		end
-		screen:setStage(done, 1 - math.exp(-(elapsed - stageStart) / 3))
+		screen:setStage(done, stageProgress)
 		shown = math.max(shown, shown + (target - shown) * 0.15)
 		if done >= total and elapsed >= LoadingScreen.MIN_TIME then
 			shown = math.min(1, shown + 0.08)

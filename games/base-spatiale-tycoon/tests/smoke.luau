@@ -1437,9 +1437,60 @@ end)
 
 step("écran de chargement", function()
 	local LoadingScreen = clientLoad("first/LoadingScreen")
-	-- étapes : monde, 5 bases et interface sont prêts ; le personnage simulé n'existe pas
+	-- étapes : monde, 5 bases et interface sont prêts ; textures et sons pas encore téléchargés
 	local done = LoadingScreen.completedStages()
 	assert(done == 4, "4 étapes terminées attendues, obtenu " .. done)
+	local preloadIndex = 0
+	for i, stage in LoadingScreen.Stages do
+		if stage.progress then
+			preloadIndex = i
+		end
+	end
+	assert(preloadIndex == 5 and LoadingScreen.Stages[6].label == "Arrivée de ton astronaute", "textures et sons juste avant le personnage")
+	assert(LoadingScreen.Preload.started and not LoadingScreen.Preload.finished, "téléchargement lancé une fois la carte et l'interface arrivées")
+	assert(LoadingScreen.MIN_TIME >= 6 and LoadingScreen.SKIP_AFTER <= 4 and LoadingScreen.TIMEOUT >= 90, "écran plus long, toujours passable")
+	-- téléchargement simulé : l'écran attend la fin, avec un avancement réel
+	local Sounds = clientLoad("shared/Sounds")
+	LoadingScreen.SoundsModule = Sounds
+	local received: { any } = {}
+	local midway = -1
+	LoadingScreen.ContentProvider = {
+		RequestQueueSize = 3,
+		PreloadAsync = function(self, list, callback)
+			received = list
+			callback("a", roblox.Enum.AssetFetchStatus.Success)
+			callback("b", roblox.Enum.AssetFetchStatus.Failure)
+			midway = LoadingScreen.preloadProgress()
+			self.RequestQueueSize = 0
+		end,
+	}
+	assert(LoadingScreen.preloadProgress() == 0, "rien de reçu au départ")
+	LoadingScreen.preload()
+	assert(math.abs(midway - 0.4) < 1e-6, "avancement = reçus / (reçus + en attente) : " .. midway)
+	assert(LoadingScreen.Preload.finished and LoadingScreen.preloadProgress() == 1, "téléchargement terminé")
+	assert(LoadingScreen.completedStages() == 5, "étape des textures cochée, personnage encore attendu")
+	local hasMusic, hasImage = false, false
+	for _, item in received do
+		if type(item) == "string" and item == LoadingScreen.BackgroundImage then
+			hasImage = true
+		elseif type(item) ~= "string" and item.ClassName == "Sound" and item.SoundId == Sounds.Music.Game.id then
+			hasMusic = true
+		end
+	end
+	assert(hasMusic and hasImage, "sons du jeu et image de fond dans la liste à télécharger")
+	assert(#LoadingScreen.soundIds() >= 10, "tous les sons du catalogue")
+	-- une erreur de téléchargement ne bloque pas l'écran
+	LoadingScreen.Preload = { started = false, finished = false, done = 0, total = 0 }
+	LoadingScreen.ContentProvider = {
+		RequestQueueSize = 0,
+		PreloadAsync = function()
+			error("réseau coupé")
+		end,
+	}
+	LoadingScreen.preload()
+	assert(LoadingScreen.Preload.finished, "fini même après une erreur")
+	LoadingScreen.ContentProvider = nil
+	LoadingScreen.SoundsModule = nil
 	local configuredImage = LoadingScreen.BackgroundImage
 	assert(string.match(configuredImage, "^rbxassetid://%d+$"), "identifiant de l'image de fond mal écrit")
 	LoadingScreen.BackgroundImage = ""
