@@ -32,6 +32,7 @@ local FloorTiles = require(script.Parent.FloorTiles)
 local PlanetSurface = require(script.Parent.PlanetSurface)
 local PlanetTerrain = require(script.Parent.PlanetTerrain)
 local Soften = require(script.Parent.Soften)
+local Detailing = require(script.Parent.Detailing)
 
 local part = ModelLibrary.part
 local vcyl = ModelLibrary.vcyl
@@ -145,14 +146,17 @@ local function setupLighting()
 	end)
 	Lighting.ClockTime = if DayNight.Enabled then DayNight.clockAt(if okNow then now else os.time()) else Config.Lighting.clockTime
 	Lighting.GeographicLatitude = 20
-	Lighting.Brightness = 2.6
-	Lighting.Ambient = Color3.fromRGB(112, 100, 122)
-	Lighting.OutdoorAmbient = Color3.fromRGB(176, 150, 160)
-	Lighting.ExposureCompensation = 0.2
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.6
+	-- Rendu « film » : la lumière ambiante est basse et le ciel éclaire les matières
+	-- (reflets et lumière d'ambiance réalistes), les ombres du soleil sont nettes.
+	local preset = DayNight.presetAt(Lighting.ClockTime)
+	Lighting.Brightness = preset.brightness
+	Lighting.Ambient = preset.ambient
+	Lighting.OutdoorAmbient = preset.outdoorAmbient
+	Lighting.ExposureCompensation = preset.exposure
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.3
+	Lighting.ShadowSoftness = 0.12
 	Lighting.FogEnd = 100000
 
 	for _, child in Lighting:GetChildren() do
@@ -161,38 +165,50 @@ local function setupLighting()
 		end
 	end
 	local sky = Instance.new("Sky")
-	sky.StarCount = 5000
-	sky.MoonAngularSize = 14
+	sky.StarCount = 3000
+	sky.SunAngularSize = 11 -- petit soleil net, comme vu à travers une vraie atmosphère
+	sky.MoonAngularSize = 11
 	sky.Parent = Lighting
 
-	-- Atmosphère de la planète : horizon orange, ciel qui vire au violet puis au bleu nuit.
+	-- Atmosphère de la planète : horizon poussiéreux, profondeur dans les lointains.
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.34
-	atmosphere.Offset = 0.22
-	atmosphere.Color = Color3.fromRGB(255, 172, 122)
-	atmosphere.Decay = Color3.fromRGB(112, 70, 122)
-	atmosphere.Glare = 0.55
-	atmosphere.Haze = 1.6
+	atmosphere.Density = preset.density
+	atmosphere.Offset = 0.25
+	atmosphere.Color = preset.atmosphereColor
+	atmosphere.Decay = preset.atmosphereDecay
+	atmosphere.Glare = preset.glare
+	atmosphere.Haze = preset.haze
 	atmosphere.Parent = Lighting
 
 	local rays = Instance.new("SunRaysEffect")
-	rays.Intensity = 0.06
-	rays.Spread = 0.6
+	rays.Name = "MapRays"
+	rays.Intensity = preset.rays
+	rays.Spread = 0.5
 	rays.Parent = Lighting
+
+	-- Profondeur de champ : les lointains s'adoucissent un peu (la mise au point suit le
+	-- joueur sur son appareil : client/Controllers/FilmLook).
+	local focus = Instance.new("DepthOfFieldEffect")
+	focus.Name = "MapFocus"
+	focus.NearIntensity = 0
+	focus.FarIntensity = preset.far
+	focus.FocusDistance = 40
+	focus.InFocusRadius = 70
+	focus.Parent = Lighting
 
 	-- halo léger : les voyants brillent sans éblouir, même la nuit
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.2
-	bloom.Size = 16
-	bloom.Threshold = 0.97
+	bloom.Intensity = 0.22
+	bloom.Size = 20
+	bloom.Threshold = 0.95
 	bloom.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
 	color.Name = "MapGrade"
-	color.Brightness = 0.03
-	color.Saturation = 0.02
-	color.Contrast = 0.12
-	color.TintColor = Color3.fromRGB(255, 240, 228)
+	color.Brightness = 0
+	color.Saturation = preset.saturation
+	color.Contrast = preset.contrast
+	color.TintColor = preset.tint
 	color.Parent = Lighting
 
 	-- nuages (turquoise le jour, bleu nuit la nuit : réglés par le cycle)
@@ -858,6 +874,7 @@ local function buildHub(parent: Instance): Instance
 		})
 	end
 
+	Detailing.apply(hub, nil, c.Y + 1) -- matières, joints de panneaux, sable au pied des murs
 	Soften.apply(hub)
 	hub.Parent = parent
 	return hub
@@ -1022,6 +1039,7 @@ local function buildShop(parent: Instance): ShopInfo
 		table.insert(prompts, buildPackStand(shop, position, facing, pack, big))
 	end
 
+	Detailing.apply(shop, nil, c.Y + 1)
 	Soften.apply(shop)
 	shop.Parent = parent
 	return { model = shop, center = c, prompts = prompts }
@@ -1276,8 +1294,10 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame?): Plot
 	-- style de la maquette : clôtures, piliers et lampadaires en blanc et bleu nuit
 	-- (le sol, les dalles et les allées gardent leurs teintes de thème)
 	ModelLibrary.restyle(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true, GateSign = true })
-	-- arêtes arrondies (clôtures, portail, tour) ; le sol et les dalles restent plats
-	Soften.apply(static, { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true })
+	-- finitions réalistes puis arêtes arrondies (clôtures, portail, tour) ; le sol et les dalles restent plats
+	local flat = { Floor = true, Tile = true, Path = true, Hazard = true, ClaimPad = true }
+	Detailing.apply(static, flat, o.Position.Y)
+	Soften.apply(static, flat)
 
 	-- Boutons d'achat
 	local pads = {}

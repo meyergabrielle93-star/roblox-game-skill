@@ -2,7 +2,8 @@
 	DayNightController — applique le cycle jour/nuit (shared/DayNight) sur l'appareil du joueur.
 
 	L'heure suit l'horloge du serveur : tout le monde voit le même ciel. À chaque instant :
-	  - heure du soleil (Lighting.ClockTime), lumières ambiantes, atmosphère, nuages, étalonnage ;
+	  - heure du soleil (Lighting.ClockTime), lumières ambiantes, atmosphère, nuages, étalonnage,
+	    rayons du soleil et flou des lointains ;
 	  - toutes les lumières du monde sont plafonnées (shared/SoftLight) pour ne pas éblouir ;
 	    celles qui portent l'attribut « NightLight » (lampadaires, cristaux, décor) s'allument
 	    en douceur la nuit et baissent ou s'éteignent le jour ;
@@ -100,6 +101,14 @@ function DayNightController.apply(hour: number)
 		grade.TintColor = p.tint
 		grade.Saturation = p.saturation
 		grade.Contrast = p.contrast
+	end
+	local rays = Lighting:FindFirstChild("MapRays")
+	if rays and rays:IsA("SunRaysEffect") then
+		rays.Intensity = p.rays
+	end
+	local focus = Lighting:FindFirstChild("MapFocus")
+	if focus and focus:IsA("DepthOfFieldEffect") then
+		focus.FarIntensity = p.far
 	end
 	local terrain = Workspace:FindFirstChildOfClass("Terrain")
 	local clouds = terrain and terrain:FindFirstChildOfClass("Clouds")

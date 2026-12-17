@@ -30,7 +30,8 @@ local SKIP_MATERIALS = {
 local ANIMATED = { "Float", "Spin", "Sway", "Pulse", "Glow", "Laser" }
 local DISPLAYS = { "SurfaceGui", "Decal", "Texture", "SurfaceAppearance", "ClickDetector" }
 
-local function animated(part: Instance, root: Instance): boolean
+-- Vrai si la pièce ou un de ses parents (jusqu'à root) est animé.
+function Soften.animated(part: Instance, root: Instance): boolean
 	local node: Instance? = part
 	while node and node ~= root.Parent do
 		for _, name in ANIMATED do
@@ -43,12 +44,27 @@ local function animated(part: Instance, root: Instance): boolean
 	return false
 end
 
+-- Vrai si la pièce porte un affichage (écran, image, clic) ou une forme maillée.
+function Soften.hasDisplay(part: Instance): boolean
+	for _, child in part:GetChildren() do
+		if child:IsA("DataModelMesh") then
+			return true
+		end
+		for _, class in DISPLAYS do
+			if child:IsA(class) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Vrai si la pièce peut être arrondie. skip : noms à laisser tels quels.
 function Soften.eligible(part: Instance, root: Instance, skip: { [string]: boolean }?): boolean
 	if not part:IsA("Part") or part.Shape ~= Enum.PartType.Block or not part.Anchored then
 		return false
 	end
-	if part.Name == "Bevel" or part:GetAttribute("Softened") or (skip and skip[part.Name]) then
+	if part.Name == "Bevel" or part:GetAttribute("Softened") or part:GetAttribute("Detail") or (skip and skip[part.Name]) then
 		return false
 	end
 	if SKIP_MATERIALS[part.Material] or part.Transparency > 0.3 then
@@ -58,14 +74,7 @@ function Soften.eligible(part: Instance, root: Instance, skip: { [string]: boole
 	if math.min(s.X, s.Y, s.Z) < Soften.MinThickness or s.X * s.Y * s.Z < Soften.MinVolume then
 		return false
 	end
-	for _, child in part:GetChildren() do
-		for _, class in DISPLAYS do
-			if child:IsA(class) then
-				return false
-			end
-		end
-	end
-	return not animated(part, root)
+	return not Soften.hasDisplay(part) and not Soften.animated(part, root)
 end
 
 -- Axe principal (1 = X, 2 = Y, 3 = Z), axes de la section (u, v) et rayon pour une taille s.

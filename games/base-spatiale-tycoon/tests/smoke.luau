@@ -314,8 +314,16 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		assert(Workspace:FindFirstChild("PlanetSurface", true) == nil, "facettes posées en plus du Terrain")
 	end
 	do -- halo lumineux discret : les LEDs n'éblouissent pas
-		local bloom = dataModel:GetService("Lighting"):FindFirstChildOfClass("BloomEffect")
+		local lighting = dataModel:GetService("Lighting")
+		local bloom = lighting:FindFirstChildOfClass("BloomEffect")
 		assert(bloom and bloom.Intensity <= 0.3 and bloom.Threshold >= 0.9, "halo lumineux trop fort")
+		-- rendu « film » : le ciel éclaire et se reflète, ombres nettes, lointains adoucis
+		assert(lighting.EnvironmentDiffuseScale == 1 and lighting.EnvironmentSpecularScale == 1, "reflets du ciel")
+		assert(lighting.ShadowSoftness <= 0.2, "ombres nettes")
+		local focus = lighting:FindFirstChild("MapFocus")
+		assert(focus and focus:IsA("DepthOfFieldEffect") and focus.NearIntensity == 0 and focus.FarIntensity <= 0.25, "flou des lointains léger")
+		local rays = lighting:FindFirstChild("MapRays")
+		assert(rays and rays:IsA("SunRaysEffect") and rays.Intensity <= 0.15, "rayons du soleil discrets")
 	end
 	assert(#slots == 5, "5 bases attendues")
 	local decorParts = 0
@@ -761,6 +769,10 @@ step("client : initialisation de tous les contrôleurs", function()
 	clientLoad("client/Controllers/Weapons").init()
 	clientLoad("client/Controllers/DayNightController").init()
 	clientLoad("client/Controllers/Ambience").init()
+	clientLoad("client/Controllers/FilmLook").init()
+	local DustDevils = clientLoad("client/Controllers/DustDevils")
+	DustDevils.init()
+	assert(DustDevils.count() == #DustDevils.Lanes, "tourbillons de poussière créés")
 	clientLoad("client/Controllers/SkyController").init()
 	clientLoad("client/Controllers/ReportPanel").init()
 	clientLoad("client/Controllers/Jetpack").init()
@@ -2345,6 +2357,156 @@ step("arêtes arrondies des bâtiments", function()
 	print(string.format("      %d pièces arrondies (%d pièces ajoutées)", softened, bevels))
 end)
 
+step("rendu film : matières, joints de panneaux, sable, lumière, tourbillons", function()
+	local Detailing = serverLoad("server/Services/Detailing")
+	local Soften = serverLoad("server/Services/Soften")
+	local V3, CF = roblox.Vector3, roblox.CFrame
+	-- un module posé au sol : coque claire -> peinture grainée, joints, sable du côté du vent
+	local folder = RealInstance.new("Model")
+	local wall = RealInstance.new("Part")
+	wall.Anchored = true
+	wall.Size = V3.new(12, 8, 6)
+	wall.CFrame = CF.new(40, 4, 40)
+	wall.Color = roblox.Color3.fromRGB(236, 239, 243)
+	wall.Material = roblox.Enum.Material.SmoothPlastic
+	wall.Parent = folder
+	local pipe = RealInstance.new("Part")
+	pipe.Anchored = true
+	pipe.Size = V3.new(1, 1, 6)
+	pipe.CFrame = CF.new(40, 9, 40)
+	pipe.Color = roblox.Color3.fromRGB(150, 156, 166)
+	pipe.Material = roblox.Enum.Material.SmoothPlastic
+	pipe.Parent = folder
+	local accent = RealInstance.new("Part")
+	accent.Anchored = true
+	accent.Size = V3.new(2, 2, 2)
+	accent.CFrame = CF.new(30, 6, 30) -- en hauteur : pas de sable
+	accent.Color = roblox.Color3.fromRGB(42, 106, 224)
+	accent.Material = roblox.Enum.Material.SmoothPlastic
+	accent.Parent = folder
+	local report = Detailing.apply(folder, nil, 0)
+	assert(wall.Material == Detailing.HullMaterial and pipe.Material == Detailing.MetalMaterial, "coque grainée, gris en métal")
+	assert(accent.Material == roblox.Enum.Material.SmoothPlastic, "les couleurs vives restent de la peinture lisse")
+	-- faces 12x8 (2 avant/arrière) : 2 joints verticaux + 1 horizontal ; faces 6x8 : 1 + 1 ; dessus 12x6 : 2 + 1
+	assert(report.seams == 2 * 3 + 2 * 2 + 3, "joints de panneaux : " .. report.seams)
+	assert(report.drifts == 2, "sable sur les deux faces au vent : " .. report.drifts)
+	local frame = wall.CFrame
+	for _, d in folder:GetChildren() do
+		if d:GetAttribute("Detail") then
+			assert(not d.CanCollide and not d.CastShadow and not d.CanQuery, "détail décoratif seulement")
+			if d.Name == "Seam" then
+				local local_ = frame:PointToObjectSpace(d.CFrame.Position)
+				assert(math.abs(local_.X) <= 6.1 and math.abs(local_.Y) <= 4.1 and math.abs(local_.Z) <= 3.1, "joint posé sur une face")
+				assert(local_.Y > -4, "pas de joint dessous")
+			elseif d.Name == "SandDrift" then
+				local mesh = d:FindFirstChildOfClass("SpecialMesh")
+				assert(mesh and mesh.MeshType == roblox.Enum.MeshType.Sphere, "congère arrondie")
+				assert(d.CFrame.LookVector:Dot(Detailing.Wind) < 0, "sable du côté d'où vient le vent")
+				assert(math.abs(d.CFrame.Position.Y) < 0.01, "congère à moitié enfouie dans le sol")
+			end
+		end
+	end
+	-- texture de coque importée : elle dessine déjà les panneaux, pas de joints en pièces
+	do
+		local Textures = serverLoad("shared/Textures")
+		local saved = Textures.Slots.Plastic.color
+		Textures.Slots.Plastic.color = "rbxassetid://1"
+		local other = RealInstance.new("Model")
+		local copy = wall:Clone()
+		copy.Parent = other
+		local again = Detailing.apply(other, nil, 0)
+		Textures.Slots.Plastic.color = saved
+		assert(again.seams == 0 and again.drifts == 2, "texture importée : sable mais pas de joints")
+		other:Destroy()
+	end
+	-- arrondi ensuite : le mur est arrondi, jamais les détails
+	Soften.apply(folder)
+	assert(wall:GetAttribute("Softened"), "le mur s'arrondit toujours")
+	for _, d in folder:GetChildren() do
+		assert(not (d:GetAttribute("Detail") and d:GetAttribute("Softened")), "détail arrondi par erreur")
+	end
+	-- ce qui bouge ou s'affiche n'a pas de détails
+	local spinning = RealInstance.new("Model")
+	spinning:SetAttribute("Spin", 1)
+	spinning.Parent = folder
+	local blade = wall:Clone()
+	blade:SetAttribute("Softened", nil)
+	blade.Parent = spinning
+	assert(not Detailing.eligible(blade, folder), "pièce animée sans détails")
+	local screen = wall:Clone()
+	screen:SetAttribute("Softened", nil)
+	RealInstance.new("SurfaceGui").Parent = screen
+	screen.Parent = folder
+	assert(not Detailing.eligible(screen, folder), "écran sans détails")
+	folder:Destroy()
+	-- sur la carte : joints, congères, socles en béton, gaines en caoutchouc, coque grainée
+	local seams, drifts, plinths, sheaths, hull = 0, 0, 0, 0, 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "Seam" then
+				seams += 1
+			elseif d.Name == "SandDrift" then
+				drifts += 1
+			elseif d.Name == "Plinth" then
+				assert(d.Material == roblox.Enum.Material.Concrete, "socle en béton")
+				plinths += 1
+			elseif d.Name == "CableSheath" then
+				assert(d.Material == roblox.Enum.Material.Rubber, "gaine de câble en caoutchouc")
+				sheaths += 1
+			elseif d.Material == Detailing.HullMaterial then
+				hull += 1
+			end
+		end
+	end
+	assert(seams >= 300 and drifts >= 30 and plinths > 0 and sheaths > 0 and hull >= 200, string.format("finitions : %d joints, %d congères, %d coques", seams, drifts, hull))
+	print(string.format("      %d joints de panneaux, %d congères de sable, %d pièces de coque grainée", seams, drifts, hull))
+
+	-- lumière : rayons forts quand le soleil est bas, flou des lointains léger
+	local DayNight = clientLoad("shared/DayNight")
+	for name, preset in DayNight.Presets do
+		assert(preset.rays >= 0 and preset.rays <= 0.15, "rayons trop forts : " .. name)
+		assert(preset.far >= 0 and preset.far <= 0.25, "flou trop fort : " .. name)
+	end
+	assert(DayNight.Presets.dusk.rays > DayNight.Presets.day.rays and DayNight.Presets.dawn.rays > DayNight.Presets.day.rays, "heure dorée")
+	local Controller = clientLoad("client/Controllers/DayNightController")
+	local lighting = dataModel:GetService("Lighting")
+	Controller.apply(12)
+	local noon = lighting:FindFirstChild("MapRays").Intensity
+	Controller.apply(18.3)
+	assert(lighting:FindFirstChild("MapRays").Intensity > noon, "rayons du crépuscule")
+	assert(math.abs(lighting:FindFirstChild("MapFocus").FarIntensity - DayNight.presetAt(18.3).far) < 1e-4, "flou réglé par le cycle")
+	Controller.apply(12)
+	-- les cinématiques coupent le flou de la carte puis le remettent
+	local CinemaFx = clientLoad("client/UI/CinemaFx")
+	local fx = CinemaFx.start(wrap(lighting))
+	assert(not lighting:FindFirstChild("MapFocus").Enabled, "un seul flou pendant la cinématique")
+	CinemaFx.stop(fx)
+	assert(lighting:FindFirstChild("MapFocus").Enabled, "flou de la carte remis")
+	-- mise au point sur le joueur, vignette sous l'interface
+	local FilmLook = clientLoad("client/Controllers/FilmLook")
+	local d1, r1 = FilmLook.focusFor(20)
+	local d2, r2 = FilmLook.focusFor(120)
+	assert(d1 == 20 and r1 >= FilmLook.MinFocusRadius and d2 == 120 and r2 > r1, "mise au point qui suit la caméra")
+	local holder = FakeInstance.new("Folder")
+	local gui = FilmLook.buildVignette(holder)
+	assert(gui.DisplayOrder < 0 and gui.IgnoreGuiInset and gui:FindFirstChild("Vignette"), "vignette sous l'interface")
+	-- tourbillons : naissent et s'éteignent doucement, ne quittent jamais leur zone
+	local DustDevils = clientLoad("client/Controllers/DustDevils")
+	assert(DustDevils.strength(0, 40) == 0 and DustDevils.strength(20, 40) == 1 and DustDevils.strength(40, 40) == 0, "fondu des tourbillons")
+	local random = FakeRandom.new(7)
+	for _, lane in DustDevils.Lanes do
+		for _ = 1, 20 do
+			local devil = { lane = lane, angle = 0, radius = 1, dir = 1, wobble = 0, born = 0, life = 1 }
+			DustDevils.respawn(devil, 0, random)
+			for age = 0, devil.life, 2 do
+				local spot = DustDevils.positionAt(devil, age)
+				local r = math.sqrt(spot.X * spot.X + spot.Z * spot.Z)
+				assert(r >= lane.inner - 4 and r <= lane.outer + 4, string.format("tourbillon hors de sa zone (%.0f)", r))
+			end
+		end
+	end
+end)
+
 step("ambiance : poussière, arbres, cristaux, câbles", function()
 	local Ambience = clientLoad("client/Controllers/Ambience")
 	Ambience.scan(wrap(Workspace))
@@ -2623,6 +2785,9 @@ step("sons et textures", function()
 		if slot.file then
 			provided += 1
 			assert(fs.isFile("assets/textures/" .. slot.file), "texture fournie absente pour " .. name .. " : " .. slot.file)
+		end
+		if slot.normalFile then
+			assert(fs.isFile("assets/textures/" .. slot.normalFile), "relief fourni absent pour " .. name .. " : " .. slot.normalFile)
 		end
 	end
 	assert(provided >= 8, "textures fournies : " .. provided)

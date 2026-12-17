@@ -10,12 +10,16 @@
 	  2. Clic droit sur l'image importée > Copier l'ID de la ressource.
 	  3. Colle-le dans `color` (rbxassetid://...). Une même image peut servir à deux emplacements.
 	Autre possibilité : Boîte à outils > Images, mots de `search` (texture « seamless »).
-	`normal` (relief) est facultatif. Un emplacement vide garde le matériau Roblox d'origine.
+	`normal` (relief) est facultatif mais rend les surfaces bien plus réalistes : les joints, rivets
+	et grains accrochent la lumière. Le fichier de relief fourni est dans `normalFile`
+	(ex. coque-relief.png) ; il s'importe et se colle de la même façon.
+	Un emplacement vide garde le matériau Roblox d'origine.
 ]]
 
 export type Slot = {
 	material: Enum.Material, -- matériau Roblox remplacé
 	file: string?, -- texture fournie (assets/textures) à importer pour cet emplacement
+	normalFile: string?, -- relief fourni (assets/textures), facultatif : à coller dans `normal`
 	color: string, -- image de couleur (ColorMap)
 	normal: string?, -- image de relief (NormalMap), facultative
 	studsPerTile: number, -- taille d'une répétition de la texture, en studs
@@ -31,6 +35,7 @@ Textures.Slots = {
 	Sand = {
 		material = Enum.Material.Sand,
 		file = "sable.png",
+		normalFile = "sable-relief.png",
 		color = "",
 		studsPerTile = 24,
 		search = "mars sand texture seamless, red desert ground",
@@ -39,6 +44,7 @@ Textures.Slots = {
 	Rock = {
 		material = Enum.Material.Rock,
 		file = "roche.png",
+		normalFile = "roche-relief.png",
 		color = "",
 		studsPerTile = 20,
 		search = "alien rock texture seamless, mars rock",
@@ -47,6 +53,7 @@ Textures.Slots = {
 	Ground = {
 		material = Enum.Material.Ground,
 		file = "roche.png",
+		normalFile = "roche-relief.png",
 		color = "",
 		studsPerTile = 20,
 		search = "cracked ground texture seamless, dry soil",
@@ -55,6 +62,7 @@ Textures.Slots = {
 	Sandstone = {
 		material = Enum.Material.Sandstone,
 		file = "sable.png",
+		normalFile = "sable-relief.png",
 		color = "",
 		studsPerTile = 16,
 		search = "sandstone texture seamless",
@@ -63,6 +71,7 @@ Textures.Slots = {
 	Metal = {
 		material = Enum.Material.Metal,
 		file = "metal-brosse.png",
+		normalFile = "metal-brosse-relief.png",
 		color = "",
 		studsPerTile = 8,
 		search = "sci-fi metal panel texture seamless, brushed metal",
@@ -71,26 +80,29 @@ Textures.Slots = {
 	DiamondPlate = {
 		material = Enum.Material.DiamondPlate,
 		file = "sol-hexagonal.png",
+		normalFile = "sol-hexagonal-relief.png",
 		color = "",
 		studsPerTile = 24,
 		search = "sci-fi floor texture seamless, metal floor plate",
 		usedFor = "sols des bases (dalles hexagonales), de la station, de l'Arène, allées",
 	},
-	SmoothPlastic = {
-		material = Enum.Material.SmoothPlastic,
+	Plastic = {
+		material = Enum.Material.Plastic,
 		file = "coque.png",
+		normalFile = "coque-relief.png",
 		color = "",
 		studsPerTile = 16,
 		search = "sci-fi wall panel texture seamless, spaceship hull",
-		usedFor = "coque blanche des bâtiments, de la tour et des socles (panneaux, rivets)",
+		usedFor = "coque blanche des bâtiments et de la tour (panneaux, rivets)",
 	},
 	Concrete = {
 		material = Enum.Material.Concrete,
 		file = "beton.png",
+		normalFile = "beton-relief.png",
 		color = "",
 		studsPerTile = 12,
 		search = "concrete texture seamless",
-		usedFor = "sous-sol, fondations",
+		usedFor = "dalles de béton sous les machines, sous-sol, fondations",
 	},
 	Snow = {
 		material = Enum.Material.Snow,

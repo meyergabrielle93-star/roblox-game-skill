@@ -423,6 +423,28 @@ puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `
 Le style suit la maquette validée (bâtiments à **coque blanche** et **bandes bleues**, arbres extraterrestres,
 lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, plus réaliste que des blocs.
 
+**Rendu « film »** :
+
+- **Lumière** : la lumière ambiante est basse et le ciel éclaire et se reflète sur les matières
+  (`EnvironmentDiffuseScale` et `EnvironmentSpecularScale` à 1). Les ombres du soleil sont nettes et le soleil
+  est petit, comme vu à travers une vraie atmosphère.
+- **Heure dorée** : à l'aube et au crépuscule, la lumière est rasante et chaude, les ombres sont longues et
+  les rayons du soleil sont visibles.
+- **Étalonnage** : couleurs un peu désaturées et contrastées, chaudes le jour, bleutées la nuit.
+- **Profondeur de champ** (`src/client/Controllers/FilmLook.luau`) : la mise au point suit le joueur, et les
+  lointains (montagnes, autres bases) s'adoucissent légèrement. Les cinématiques coupent ce flou le temps de
+  leur propre mise au point.
+- **Vignette discrète** : bords de l'image légèrement assombris, sous l'interface.
+- **Matières par rôle** (`src/server/Services/Detailing.luau`) : coque en peinture grainée (`Plastic`),
+  pièces grises en métal brossé, socles en béton, gaines des câbles en caoutchouc. Les couleurs vives restent de
+  la peinture lisse.
+- **Joints de panneaux** : de fines rainures découpent les grandes faces de coque en panneaux d'environ
+  4 studs, pour qu'on lise l'échelle des bâtiments. Ils disparaissent quand la texture de coque est importée,
+  car elle dessine déjà les panneaux.
+- **Sable accumulé** : congères pâles au pied des grands murs, du côté d'où vient le vent.
+- **Tourbillons de poussière** (`src/client/Controllers/DustDevils.luau`) : trois tourbillons errent sur les
+  dunes, deux derrière les bases et un entre l'Arène et les bases. Ils naissent, traversent et s'éteignent.
+
 - **Cycle jour/nuit** (`src/shared/DayNight.luau`) : 20 min de jour puis 10 min de nuit, le même pour tous les
   joueurs (horloge du serveur). Le soleil se lève et se couche, le ciel, l'atmosphère, les nuages et
   l'étalonnage passent en douceur par l'aube, le plein jour, le crépuscule et la nuit. Les durées et les
@@ -445,8 +467,8 @@ lumières douces), avec des formes **arrondies** et un sol en **relief lisse**, 
   cylindres, même encombrement et mêmes collisions). Le néon, le verre, les panneaux et tout ce qui est animé
   restent tels quels. Les socles ont des coins arrondis.
 - **Bâtiments** : les gris deviennent coque blanche, acier bleuté et bleu nuit (`ModelLibrary.restyle`) ; les
-  couleurs d'équipe et de palier restent. Chaque bâtiment est posé sur un **socle blanc** à bande bleue, bordé
-  d'un liseré lumineux. Des **câbles** posés au sol le relient au coffre : bleus pour l'énergie, jaunes pour
+  couleurs d'équipe et de palier restent. Chaque bâtiment est posé sur une **dalle de béton** cerclée de métal
+  bleu, bordée d'un liseré lumineux. Des **câbles** posés au sol le relient au coffre : bleus pour l'énergie, jaunes pour
   les multiplicateurs.
 - **Ambiance animée** (`src/client/Controllers/Ambience.luau`, calculée sur l'appareil du joueur) : poussière
   portée par le vent et nappes au ras du sol, poussière sous les pas, arbres qui se balancent, cristaux qui
@@ -536,20 +558,23 @@ Chaque emplacement remplace un matériau dans **tout** le jeu (pièces et terrai
 les textures fournies sont claires et neutres pour être teintées par chaque pièce. Elles se répètent sans
 raccord. Tant qu'un emplacement est vide, le matériau Roblox d'origine reste.
 
-**Avec les textures fournies** (dossier `assets/textures`, 6 images) :
+**Avec les textures fournies** (dossier `assets/textures`) : 6 images de couleur et, en option, leurs
+6 images de **relief** (`…-relief.png`). Le relief fait accrocher la lumière aux joints, aux rivets et aux grains
+du sable : c'est ce qui donne le plus de réalisme.
 
-1. Dans Studio : *Fenêtre > Gestionnaire de ressources > Importer*, puis choisis l'image.
-2. Clic droit sur l'image importée > *Copier l'ID de la ressource*.
-3. Colle-le dans `color` de chaque emplacement qui utilise ce fichier (`rbxassetid://…`).
+1. Dans Studio : *Fenêtre > Gestionnaire de ressources > Importer*, puis choisis les images (plusieurs à la fois).
+2. Clic droit sur une image importée > *Copier l'ID de la ressource*.
+3. Colle l'ID de l'image de couleur dans `color` et celui du relief dans `normal`, pour chaque emplacement qui
+   utilise ce fichier (`rbxassetid://…`).
 
-| Fichier | Emplacements | Où dans le jeu |
-|---|---|---|
-| `sable.png` | `Sand`, `Sandstone` | sol de la planète (relief) |
-| `roche.png` | `Rock`, `Ground` | rochers, aiguilles, montagnes |
-| `coque.png` | `SmoothPlastic` | coque blanche des bâtiments, de la tour et des socles (panneaux, rivets) |
-| `metal-brosse.png` | `Metal` | pièces en métal : tours de défense, machines, rails |
-| `sol-hexagonal.png` | `DiamondPlate` | sols des bases, de la station, de l'Arène, allées |
-| `beton.png` | `Concrete` | sous-sol, fondations |
+| Couleur | Relief | Emplacements | Où dans le jeu |
+|---|---|---|---|
+| `sable.png` | `sable-relief.png` | `Sand`, `Sandstone` | sol de la planète (relief) |
+| `roche.png` | `roche-relief.png` | `Rock`, `Ground` | rochers, aiguilles, montagnes |
+| `coque.png` | `coque-relief.png` | `Plastic` | coque blanche des bâtiments et de la tour (panneaux, rivets) |
+| `metal-brosse.png` | `metal-brosse-relief.png` | `Metal` | pièces en métal : tours de défense, machines, rails |
+| `sol-hexagonal.png` | `sol-hexagonal-relief.png` | `DiamondPlate` | sols des bases, de la station, de l'Arène, allées |
+| `beton.png` | `beton-relief.png` | `Concrete` | dalles sous les machines, sous-sol, fondations |
 
 `studsPerTile` règle la taille d'une répétition ; `normal` (relief) est facultatif.
 
@@ -590,6 +615,7 @@ src/
 │       ├── PlanetTerrain    sol en relief lisse (Terrain), rochers et aiguilles, neige de Noël
 │       ├── PlanetSurface    sol en facettes (secours hors de Roblox), arbres extraterrestres
 │       ├── Soften           arêtes arrondies des bâtiments
+│       ├── Detailing        matières réalistes, joints de panneaux, sable au pied des murs
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
 │       ├── IntroStage       base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
@@ -627,7 +653,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige), DayNightController (cycle jour/nuit), Ambience (poussière, arbres, cristaux, câbles, labo)
+    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige), DayNightController (cycle jour/nuit), Ambience (poussière, arbres, cristaux, câbles, labo), FilmLook (mise au point et vignette), DustDevils (tourbillons de poussière)
     └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques), CinemaFx (effets de cinéma)
 ```
 

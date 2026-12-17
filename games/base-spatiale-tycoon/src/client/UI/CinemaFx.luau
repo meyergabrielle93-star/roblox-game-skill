@@ -27,6 +27,7 @@ export type Fx = {
 	focus: DepthOfFieldEffect,
 	bloom: BloomEffect?,
 	bloomBase: { Intensity: number, Size: number, Threshold: number }?,
+	mapFocus: DepthOfFieldEffect?, -- flou de la carte, coupé pendant la cinématique
 }
 
 -- ===== Étalonnage =====
@@ -77,6 +78,12 @@ function CinemaFx.start(lighting: Instance): Fx
 	focus.Parent = lighting
 	local bloom = lighting:FindFirstChildOfClass("BloomEffect")
 	local fx: Fx = { grade = grade, focus = focus, bloom = bloom }
+	-- un seul flou de profondeur à la fois : celui de la carte attend la fin de la cinématique
+	local mapFocus = lighting:FindFirstChild("MapFocus")
+	if mapFocus and mapFocus:IsA("DepthOfFieldEffect") and mapFocus.Enabled then
+		mapFocus.Enabled = false
+		fx.mapFocus = mapFocus
+	end
 	if bloom then
 		fx.bloomBase = { Intensity = bloom.Intensity, Size = bloom.Size, Threshold = bloom.Threshold }
 	end
@@ -106,6 +113,9 @@ end
 function CinemaFx.stop(fx: Fx)
 	fx.grade:Destroy()
 	fx.focus:Destroy()
+	if fx.mapFocus then
+		fx.mapFocus.Enabled = true
+	end
 	local base = fx.bloomBase
 	if fx.bloom and base then
 		fx.bloom.Intensity = base.Intensity

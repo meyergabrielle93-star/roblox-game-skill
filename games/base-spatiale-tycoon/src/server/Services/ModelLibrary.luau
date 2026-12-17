@@ -18,6 +18,7 @@ local Research = require(Shared.Research)
 local DecorModels = require(script.Parent.DecorModels)
 local TowerModels = require(script.Parent.TowerModels)
 local Soften = require(script.Parent.Soften)
+local Detailing = require(script.Parent.Detailing)
 
 local ModelLibrary = {}
 
@@ -145,6 +146,7 @@ ModelLibrary.Hull = Color3.fromRGB(236, 239, 243)
 ModelLibrary.Steel = Color3.fromRGB(160, 170, 186)
 ModelLibrary.Navy = Color3.fromRGB(30, 44, 78)
 ModelLibrary.Band = Color3.fromRGB(42, 106, 224)
+ModelLibrary.Concrete = Color3.fromRGB(178, 174, 168)
 ModelLibrary.EnergyColor = Color3.fromRGB(56, 232, 255)
 ModelLibrary.MoneyColor = Color3.fromRGB(255, 201, 58)
 
@@ -1170,8 +1172,9 @@ function ModelLibrary.addPlinth(model: Model, o: CFrame, item: Items.Item)
 	local glow = if item.kind == "multiplier" then ModelLibrary.MoneyColor else ModelLibrary.EnergyColor
 	local strip = 0.18
 	for _, spec in {
-		{ name = "PlinthRim", size = Vector3.new(sx + 0.6, 0.25, sz + 0.6), y = 0.125, color = ModelLibrary.Band, material = Enum.Material.SmoothPlastic },
-		{ name = "Plinth", size = Vector3.new(sx, 0.45, sz), y = 0.225, color = ModelLibrary.Hull, material = Enum.Material.SmoothPlastic },
+		{ name = "PlinthRim", size = Vector3.new(sx + 0.6, 0.25, sz + 0.6), y = 0.125, color = ModelLibrary.Band, material = Enum.Material.Metal },
+		-- dalle de béton coulée sous la machine, cerclée de métal peint
+		{ name = "Plinth", size = Vector3.new(sx, 0.45, sz), y = 0.225, color = ModelLibrary.Concrete, material = Enum.Material.Concrete },
 		-- liserés lumineux (néon voilé : doux, jamais éblouissant)
 		{ name = "PlinthGlow", size = Vector3.new(sx - 1.2, 0.04, strip), y = 0.47, z = sz / 2 - 0.5, color = glow, material = Enum.Material.Neon, transparency = 0.35 },
 		{ name = "PlinthGlow", size = Vector3.new(sx - 1.2, 0.04, strip), y = 0.47, z = -(sz / 2 - 0.5), color = glow, material = Enum.Material.Neon, transparency = 0.35 },
@@ -1249,7 +1252,7 @@ function ModelLibrary.addCable(model: Model, o: CFrame, item: Items.Item)
 		if length > 0.01 then
 			local along = CFrame.lookAt((a + b) / 2, b)
 			for _, spec in {
-				{ name = "CableSheath", size = Vector3.new(0.42, 0.3, length + 0.42), y = 0, color = ModelLibrary.Navy, material = Enum.Material.SmoothPlastic, transparency = 0 },
+				{ name = "CableSheath", size = Vector3.new(0.42, 0.3, length + 0.42), y = 0, color = ModelLibrary.Navy, material = Enum.Material.Rubber, transparency = 0 },
 				{ name = "CableGlow", size = Vector3.new(0.14, 0.04, length + 0.1), y = 0.15, color = glow, material = Enum.Material.Neon, transparency = 0.3 },
 			} do
 				local p = Instance.new("Part")
@@ -1310,6 +1313,10 @@ function ModelLibrary.buildItem(parent: Instance, o: CFrame, item: Items.Item, p
 	if not template then
 		ModelLibrary.calmNeon(model)
 		ModelLibrary.restyle(model)
+		-- matières réalistes, joints de panneaux, sable au pied (au rez-de-chaussée, et pas sur
+		-- les décorations : elles restent dans leur emprise)
+		local onGround = (item.level or 0) == 0 and item.kind ~= "decor"
+		Detailing.apply(model, nil, if onGround then o.Position.Y else nil)
 		Soften.apply(model) -- arêtes arrondies (pas sur ce qui est animé)
 	end
 	if ModelLibrary.hasPlinth(item) then
