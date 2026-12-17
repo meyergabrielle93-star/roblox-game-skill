@@ -395,18 +395,34 @@ puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `
 
 ### Style graphique
 
-- Éclairage **Future** et **matériaux 2022** de Roblox (réglés dans `default.project.json`) : ombres et reflets
-  réalistes, textures modernes du sable, de la roche et du métal.
-- Ambiance de **crépuscule martien** : soleil bas et orangé, horizon qui rougeoie, étoiles visibles en haut.
-  L'heure se règle dans `Config.Lighting.clockTime` (18.3 ; 14 = plein jour, 0 = nuit).
-- Sol des bases en **dallage** deux tons avec **bandes de sécurité** jaune et noir à l'avant et à l'arrière
-  (`FloorTiles.luau`, teint par les thèmes) ; les bâtiments sont posés sur un **socle** en béton.
-- Le néon est réservé aux petits voyants ; les grandes bandes colorées sont en métal peint. Les boutons
-  d'achat ne s'allument que lorsqu'on peut se les offrir.
-- Les bases sont entourées d'une clôture en métal ; le champ d'énergie est presque invisible.
-- Les montagnes sont en **Terrain** (relief arrondi et naturel) ; une limite invisible ferme la carte.
-- Les bâtiments restent des assemblages de formes simples générées par code. Pour un rendu vraiment détaillé,
-  remplace-les par des modèles 3D (dossier `CustomModels`, voir *Personnaliser*).
+Le style suit la maquette validée : bâtiments à **coque blanche** et **bandes bleues**, sol de la planète en
+**facettes**, arbres extraterrestres, lumières douces.
+
+- **Cycle jour/nuit** (`src/shared/DayNight.luau`) : 20 min de jour puis 10 min de nuit, le même pour tous les
+  joueurs (horloge du serveur). Le soleil se lève et se couche, le ciel, l'atmosphère, les nuages et
+  l'étalonnage passent en douceur par l'aube, le plein jour, le crépuscule et la nuit. Les durées et les
+  ambiances se règlent en haut du fichier (`Enabled = false` remet l'heure fixe de `Config.Lighting`).
+- **Lumières douces** (`src/shared/SoftLight.luau`) : aucune lumière ne dépasse une intensité de 1,2, le halo
+  lumineux est faible et les liserés lumineux sont en néon voilé. Les lampadaires, les cristaux et les lampes
+  du décor s'allument à la tombée de la nuit et baissent ou s'éteignent le jour.
+- **Sol en facettes** (`src/server/Services/PlanetSurface.luau`) : des triangles irréguliers en deux tons de
+  sable, plats sous les bases, l'Arène, les allées, la station et la boutique, en relief doux ailleurs, avec
+  un bourrelet de dunes au bord de la carte. Arbres extraterrestres turquoise et violets, rochers mauves,
+  cristaux.
+- **Bâtiments** : les gris deviennent coque blanche, acier bleuté et bleu nuit (`ModelLibrary.restyle`) ; les
+  couleurs d'équipe et de palier restent. Chaque bâtiment est posé sur un **socle blanc** à bande bleue, bordé
+  d'un liseré lumineux. Des **câbles** posés au sol le relient au coffre : bleus pour l'énergie, jaunes pour
+  les multiplicateurs.
+- **Ambiance animée** (`src/client/Controllers/Ambience.luau`, calculée sur l'appareil du joueur) : poussière
+  portée par le vent et nappes au ras du sol, poussière sous les pas, arbres qui se balancent, cristaux qui
+  respirent, impulsions lumineuses dans les câbles, vapeur au pied de la fusée. Rien ne s'anime loin de la
+  caméra.
+- **Labo du sous-sol** : cuves vertes avec un spécimen en silhouette qui flotte et des bulles, hologramme d'ADN
+  qui tourne, bandes lumineuses cyan le long des murs.
+- Sol des bases en **dallage** avec **bandes de sécurité** (`FloorTiles.luau`, teint par les thèmes).
+- Éclairage **Future** et **matériaux 2022** de Roblox (réglés dans `default.project.json`).
+- Les montagnes sont en **Terrain** ; une limite invisible ferme la carte.
+- **Textures** fournies (`assets/textures`) : à importer une fois, voir [Textures](#textures-srcsharedtexturesluau).
 
 ## Sons, musiques et textures
 
@@ -479,23 +495,30 @@ Pour mettre tes propres bandes son : *Creator Dashboard > Créations > Développ
 
 ### Textures (`src/shared/Textures.luau`)
 
-Chaque emplacement remplace un matériau dans **tout** le jeu (pièces et terrain) et garde la couleur des pièces : une texture grise ou peu colorée marche le mieux.
+Chaque emplacement remplace un matériau dans **tout** le jeu (pièces et terrain) et garde la couleur des pièces :
+les textures fournies sont claires et neutres pour être teintées par chaque pièce. Elles se répètent sans
+raccord. Tant qu'un emplacement est vide, le matériau Roblox d'origine reste.
 
-1. *Boîte à outils*, catégorie **Images** ou **Décalques** : tape les mots de la colonne « Chercher » et prends une texture *seamless* (qui se répète sans raccord).
-2. Glisse-la sur n'importe quelle pièce, sélectionne le décalque créé et copie sa propriété **Texture** (`rbxassetid://…`). C'est l'identifiant de l'image : celui de la page du décalque ne marche pas dans un script.
-3. Colle-le dans `color`, puis supprime le décalque. `normal` (relief) est facultatif, même méthode. `studsPerTile` règle la taille d'une répétition.
+**Avec les textures fournies** (dossier `assets/textures`, 6 images) :
 
-| Emplacement | Où dans le jeu | Chercher |
+1. Dans Studio : *Fenêtre > Gestionnaire de ressources > Importer*, puis choisis l'image.
+2. Clic droit sur l'image importée > *Copier l'ID de la ressource*.
+3. Colle-le dans `color` de chaque emplacement qui utilise ce fichier (`rbxassetid://…`).
+
+| Fichier | Emplacements | Où dans le jeu |
 |---|---|---|
-| `Sand` | sol de la planète, dunes | mars sand texture seamless, red desert ground |
-| `Rock` | montagnes, rochers, aiguilles | alien rock texture seamless, mars rock |
-| `Ground` | cratères, sommets des montagnes | cracked ground texture seamless, dry soil |
-| `Sandstone` | taches claires du sol, rebords de cratères | sandstone texture seamless |
-| `Metal` | clôtures, bâtiments, tours, lampadaires | sci-fi metal panel texture seamless, brushed metal |
-| `DiamondPlate` | sols des bases, de la station, de l'Arène, allées | sci-fi floor texture seamless, metal floor plate |
-| `SmoothPlastic` | murs des bâtiments et de la tour, décorations | sci-fi wall panel texture seamless, spaceship hull |
-| `Concrete` | socles et fondations | concrete texture seamless |
-| `Snow` | neige de l'atelier du Père Noël (saison) | snow texture seamless |
+| `sable.png` | `Sand`, `Sandstone` | sol de la planète (facettes) |
+| `roche.png` | `Rock`, `Ground` | rochers, aiguilles, montagnes |
+| `coque.png` | `SmoothPlastic` | coque blanche des bâtiments, de la tour et des socles (panneaux, rivets) |
+| `metal-brosse.png` | `Metal` | pièces en métal : tours de défense, machines, rails |
+| `sol-hexagonal.png` | `DiamondPlate` | sols des bases, de la station, de l'Arène, allées |
+| `beton.png` | `Concrete` | sous-sol, fondations |
+
+`studsPerTile` règle la taille d'une répétition ; `normal` (relief) est facultatif.
+
+**Autre possibilité** : *Boîte à outils*, catégorie **Images**, avec les mots du champ `search` de chaque
+emplacement. Prends une texture *seamless*, glisse-la sur une pièce et copie la propriété **Texture** du décalque
+créé (c'est l'identifiant de l'image), puis supprime le décalque.
 
 ## Architecture
 
@@ -518,6 +541,8 @@ src/
 │   ├── Net.luau             RemoteEvents
 │   ├── Spaceships.luau      vaisseaux générés par code (posés au sol et dans le ciel)
 │   ├── Intro.luau           cinématique de lancement (minutage, légendes, base filmée)
+│   ├── DayNight.luau        cycle jour/nuit (durées, ambiances de l'aube, du jour, du crépuscule, de la nuit)
+│   ├── SoftLight.luau       lumières douces (plafond d'intensité, lampes qui s'allument la nuit)
 │   ├── Sounds.luau
 │   └── Textures.luau
 ├── server/                  → ServerScriptService.Server
@@ -525,10 +550,11 @@ src/
 │   ├── Packages/ProfileStore.luau   sauvegarde (MadStudio, licence Apache 2.0)
 │   └── Services/
 │       ├── WorldBuilder     sol de planète, montagnes, lumière, Arène, station, 5 bases en arc, murs, coffres
+│       ├── PlanetSurface    sol en facettes, hauteur du sol, arbres extraterrestres
 │       ├── ModelLibrary     modèles 3D générés par code
 │       ├── DecorModels      modèles 3D des décorations (poste de garde, remparts, jardin…)
 │       ├── IntroStage       base filmée par la cinématique de lancement (ReplicatedStorage.IntroStage)
-│       ├── TowerModels      tour du QG : étages, salles, sous-sol, toit terrasse
+│       ├── TowerModels      tour du QG : étages, salles, sous-sol (labo : cuves, hologramme), toit terrasse
 │       ├── ElevatorService  ascenseur de la tour
 │       ├── DataService      sauvegardes joueur et duo (verrou de session)
 │       ├── PlotService      bases, équipes, invitations
@@ -562,7 +588,7 @@ src/
 │       └── RateLimiter      anti-spam des RemoteEvents
 └── client/                  → StarterPlayerScripts.Client
     ├── Main.client.luau
-    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige)
+    ├── Controllers/         State, Audio (bruitages et musiques), Hud, Panels, LaunchIntro (cinématique de lancement), SeasonIntro (cinématique de saison), TutorialController (NOVA, diplôme), Notifications, Pads, Guide, Effects, PackOpening (ouverture des paquets), ReportPanel (menu Signaler), ChatTags, Weapons, Jetpack (vol et jauge), RewardsPanel (menu Récompenses), EventBanner (bandeau des événements), SeasonPanel (menu Saison), SkyController (ciel animé, traîneau et neige), DayNightController (cycle jour/nuit), Ambience (poussière, arbres, cristaux, câbles, labo)
     └── UI/                  Theme, Widgets, Preview (aperçus 3D), Actors (personnages des cinématiques), CinemaFx (effets de cinéma)
 ```
 

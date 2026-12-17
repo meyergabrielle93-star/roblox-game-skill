@@ -2334,6 +2334,15 @@ step("sons et textures", function()
 	-- textures : vides par défaut ; remplies, elles créent une variante par matériau
 	local materials = roblox.Instance.new("MaterialService")
 	local before = {}
+	-- textures fournies : le fichier existe pour chaque emplacement qui en a une
+	local provided = 0
+	for name, slot in Textures.Slots do
+		if slot.file then
+			provided += 1
+			assert(fs.isFile("assets/textures/" .. slot.file), "texture fournie absente pour " .. name .. " : " .. slot.file)
+		end
+	end
+	assert(provided >= 8, "textures fournies : " .. provided)
 	for name, slot in Textures.Slots do
 		assert(#slot.search > 3 and #slot.usedFor > 3, "texte d'aide pour " .. name)
 		before[name] = slot.color
