@@ -59,7 +59,8 @@ end
 
 Config.Gravity = 100 -- 196.2 = gravité normale de Roblox ; plus bas = sauts "lunaires"
 
--- Lumière : heure fixe de la journée (0 = minuit, 12 = midi). 18.3 = crépuscule, soleil bas.
+-- Lumière : heure utilisée si le cycle jour/nuit est coupé (DayNight.Enabled = false dans
+-- shared/DayNight.luau). 0 = minuit, 12 = midi, 18.3 = crépuscule.
 Config.Lighting = {
 	clockTime = 18.3,
 }

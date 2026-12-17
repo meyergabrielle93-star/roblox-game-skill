@@ -263,6 +263,10 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 	local Items = serverLoad("shared/Items")
 	local Research = serverLoad("shared/Research")
 	local slots = WorldBuilder.build()
+	do -- halo lumineux discret : les LEDs n'éblouissent pas
+		local bloom = dataModel:GetService("Lighting"):FindFirstChildOfClass("BloomEffect")
+		assert(bloom and bloom.Intensity <= 0.3 and bloom.Threshold >= 0.9, "halo lumineux trop fort")
+	end
 	assert(#slots == 5, "5 bases attendues")
 	local decorParts = 0
 	local towerItems = 0
@@ -455,7 +459,7 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		local px, pz = Config.plotCenter(index)
 		table.insert(zones, { center = Vector3.new(px, 0, pz), radius = halfDiagonal + 2, name = "base " .. index })
 	end
-	local decorNames = { Dune = true, Rock = true, Spire = true, SpireTop = true, Crystal = true, CraterRim = true, Patch = false }
+	local decorNames = { Rock = true, Spire = true, SpireTop = true, Crystal = true }
 	local checked, pads = 0, 0
 	local function checkFootprint(position: Vector3, radius: number, what: string)
 		local flat = Vector3.new(position.X, 0, position.Z)
@@ -474,10 +478,9 @@ step("monde : Arène + station + 5 bases + tous les bâtiments", function()
 		if d:IsA("BasePart") and decorNames[d.Name] then
 			local size = d.Size
 			local radius = math.max(size.X, size.Z) / 2
-			if d.Name == "Dune" then
-				radius = size.X * 0.3 -- boule enterrée aux 4/10 : cercle au niveau du sol
-			end
 			checkFootprint(d.CFrame.Position, radius, d.Name)
+		elseif d:IsA("Model") and d.Name == "AlienTree" then
+			checkFootprint(d.PrimaryPart.CFrame.Position, 6, "arbre")
 		elseif d:IsA("Model") and d.Name == "LandingPad" then
 			pads += 1
 			local pad = d:FindFirstChildWhichIsA("BasePart")
@@ -1341,7 +1344,7 @@ step("passe de saison et ambiance de Noël", function()
 	assert(count("CandyCanes", "Wreath") >= plotCount * 2 * 2 * 10, "couronnes sur les portails des bases")
 	assert(count("CandyCanes", "CandyStripe") > plotCount * 12, "sucres d'orge sur piliers et lampadaires")
 	assert(count("FenceLights", "Bulb") > plotCount * 40, "guirlandes sur les clôtures : " .. count("FenceLights", "Bulb"))
-	assert(count("SnowGround", "SnowPatch") >= 20 and count("SnowGround", "SmallTree") >= 6, "neige et sapins au sol")
+	assert(count("SnowGround", "SnowPatch") >= 20 and count("SnowGround", "SmallTree") >= 6, string.format("neige et sapins au sol (%d, %d)", count("SnowGround", "SnowPatch"), count("SnowGround", "SmallTree")))
 	assert(count("HubShopDecor", "Snowman") == 2 and count("HubShopDecor", "GiftPile") == 4, "bonshommes de neige et cadeaux")
 	local decorParts = 0
 	for _, d in decor:GetDescendants() do
@@ -1920,6 +1923,195 @@ step("graphismes : dallage des bases et socles des bâtiments", function()
 	end
 	FloorTiles.paint(plot, roblox.Color3.fromRGB(126, 130, 140), roblox.Enum.Material.DiamondPlate)
 	print(string.format("      %d dalles, %d bâtiments sur socle", tiles, plinths))
+end)
+
+step("sol en facettes et arbres extraterrestres", function()
+	local Config = serverLoad("shared/Config")
+	local PlanetSurface = serverLoad("server/Services/PlanetSurface")
+	local WorldBuilder = serverLoad("server/Services/WorldBuilder")
+	-- géométrie : les deux coins forment exactement le triangle (face du dessus)
+	local folder = RealInstance.new("Folder")
+	math.randomseed(5)
+	for _ = 1, 40 do
+		local function point()
+			return roblox.Vector3.new(math.random() * 60 - 30, math.random() * 8 - 4, math.random() * 60 - 30)
+		end
+		local a, b, c = point(), point(), point()
+		local normal = (b - a):Cross(c - a)
+		if normal.Magnitude > 20 then
+			local wedges = PlanetSurface.triangle(folder, a, b, c, 1.2, { Name = "T" })
+			local found = { false, false, false }
+			for _, w in wedges do
+				local real = unwrap(w)
+				local size, cf = real.Size, real.CFrame
+				local up = if cf.RightVector.Y >= 0 then 1 else -1
+				local x0 = size.X / 2 * up
+				for _, corner in { roblox.Vector3.new(x0, -size.Y / 2, -size.Z / 2), roblox.Vector3.new(x0, -size.Y / 2, size.Z / 2), roblox.Vector3.new(x0, size.Y / 2, size.Z / 2) } do
+					local world = cf:PointToWorldSpace(corner)
+					for k, v in { a, b, c } do
+						if (world - v).Magnitude < 1e-3 then
+							found[k] = true
+						end
+					end
+					-- chaque coin est dans le plan du triangle
+					assert(math.abs((world - a):Dot(normal.Unit)) < 1e-3, "coin hors du plan du triangle")
+				end
+				-- l'épaisseur part sous la surface
+				assert(math.abs(cf.RightVector:Dot(normal.Unit)) > 0.999, "épaisseur perpendiculaire au triangle")
+			end
+			assert(found[1] and found[2] and found[3], "les deux coins ne recouvrent pas le triangle")
+		end
+	end
+	folder:Destroy()
+	-- hauteur du sol : identique aux sommets de la grille, plate dans les zones de jeu
+	local surface = WorldBuilder.surface
+	assert(surface, "le sol en facettes n'est pas construit")
+	for i = -3, 3 do
+		for j = -3, 3 do
+			local v = PlanetSurface.vertex(surface, i, j)
+			assert(math.abs(PlanetSurface.heightAt(surface, v.X, v.Z) - v.Y) < 1e-6, "hauteur au sommet")
+			-- au milieu d'une case aussi : sur le plan d'une facette, entre ses sommets
+			local mid = PlanetSurface.heightAt(surface, (i + 0.5) * surface.cell, (j + 0.5) * surface.cell)
+			assert(mid > PlanetSurface.EdgeLevel - 1e-6 and mid < PlanetSurface.RimHeight + PlanetSurface.MaxBump, "hauteur hors du relief")
+		end
+	end
+	local base = PlanetSurface.BaseLevel
+	local function flatAt(position: Vector3, what: string)
+		local h = WorldBuilder.groundHeight(position.X, position.Z)
+		assert(math.abs(h - base) < 1e-6, what .. " : le sol n'est pas plat (" .. h .. ")")
+	end
+	-- partout sur le sol des bases (coins compris), l'Arène, la station et la boutique
+	local halfX, halfZ = Config.PlotSize.x / 2, Config.PlotSize.z / 2
+	for index = 1, Config.PlotCount do
+		local px, pz = Config.plotCenter(index)
+		local frame = roblox.CFrame.lookAt(roblox.Vector3.new(px, 0, pz), roblox.Vector3.new(0, 0, 0))
+		for u = -1, 1, 0.25 do
+			for v = -1, 1, 0.25 do
+				flatAt(frame:PointToWorldSpace(roblox.Vector3.new(u * halfX, 0, v * halfZ)), "base " .. index)
+			end
+		end
+	end
+	for angle = 0, 350, 10 do
+		local a = math.rad(angle)
+		flatAt(roblox.Vector3.new(math.cos(a), 0, math.sin(a)) * Config.Arena.radius, "bord de l'Arène")
+	end
+	flatAt(roblox.Vector3.new(0, 0, 0), "Arène")
+	-- relief ailleurs : assez de facettes en relief, rien de trop haut dans la zone jouable
+	local highest, raised = 0, 0
+	for _, d in Workspace:GetDescendants() do
+		if d.Name == "Facet" then
+			local y = d.CFrame.Position.Y
+			highest = math.max(highest, y)
+			if y > base + 0.5 then
+				raised += 1
+			end
+		end
+	end
+	assert(raised > 50, "trop peu de relief : " .. raised)
+	assert(highest < PlanetSurface.RimHeight + PlanetSurface.MaxBump + 1, "relief trop haut : " .. highest)
+	-- le sol de secours et l'horizon sont sous les facettes
+	local ground = Workspace:FindFirstChild("PlanetGround", true)
+	assert(ground and ground.CFrame.Position.Y + ground.Size.X / 2 < base - 0.2, "sol de secours au-dessus des facettes")
+	-- arbres : posés au sol, feuillage qui se balance, sans collision
+	local trees, facets = 0, 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name == "AlienTree" then
+			trees += 1
+			assert(d:GetAttribute("Sway") and d:FindFirstChild("Crown"), "feuillage animé")
+			local foot = d.PrimaryPart.CFrame.Position - roblox.Vector3.new(0, d.PrimaryPart.Size.X / 2, 0)
+			local h = WorldBuilder.groundHeight(foot.X, foot.Z)
+			assert(foot.Y <= h + 0.05 and foot.Y > h - 1, "arbre qui flotte ou s'enfonce")
+			for _, leaf in d.Crown:GetChildren() do
+				assert(not leaf.CanCollide, "feuillage bloquant")
+			end
+		elseif d.Name == "Facet" then
+			facets += 1
+		end
+	end
+	assert(trees >= 12, "arbres : " .. trees)
+	print(string.format("      %d facettes, %d en relief, %d arbres", facets, raised, trees))
+end)
+
+step("cycle jour/nuit et lumières douces", function()
+	local DayNight = clientLoad("shared/DayNight")
+	local SoftLight = clientLoad("shared/SoftLight")
+	local Controller = clientLoad("client/Controllers/DayNightController")
+	local Lighting = dataModel:GetService("Lighting")
+	-- horloge : lever au début du cycle, coucher après la part du jour, avance sans à-coups
+	local length = DayNight.cycleSeconds()
+	assert(length == (DayNight.DayMinutes + DayNight.NightMinutes) * 60, "durée du cycle")
+	assert(math.abs(DayNight.clockAt(0) - DayNight.SunriseHour) < 1e-6, "le cycle commence au lever")
+	local dayShare = DayNight.DayMinutes / (DayNight.DayMinutes + DayNight.NightMinutes)
+	assert(math.abs(DayNight.clockAt(length * dayShare) - DayNight.SunsetHour) < 1e-6, "coucher au bon moment")
+	local previous = DayNight.clockAt(0)
+	for i = 1, 900 do
+		local hour = DayNight.clockAt(length * i / 900)
+		assert(hour >= 0 and hour < 24, "heure hors du cadran")
+		local step = (hour - previous) % 24
+		assert(step > 0 and step < 0.2, "le soleil saute : " .. step)
+		previous = hour
+	end
+	-- ambiances : clés triées qui font le tour du cadran, transitions sans saut
+	local keys = DayNight.Keys
+	assert(keys[1].hour == 0 and keys[#keys].hour == 24, "les clés couvrent 0 à 24 h")
+	for i, key in keys do
+		assert(DayNight.Presets[key.preset], "ambiance inconnue " .. key.preset)
+		assert(i == 1 or key.hour > keys[i - 1].hour, "clés triées")
+	end
+	local last = DayNight.presetAt(0)
+	for i = 1, 480 do
+		local p = DayNight.presetAt(i * 0.05)
+		assert(math.abs(p.brightness - last.brightness) < 0.25, "saut de luminosité à " .. i * 0.05 .. " h")
+		assert(math.abs(p.night - last.night) < 0.1, "saut jour/nuit à " .. i * 0.05 .. " h")
+		last = p
+	end
+	assert(not DayNight.isNight(12) and DayNight.isNight(0) and DayNight.isNight(23), "midi de jour, minuit de nuit")
+	assert(DayNight.presetAt(12).brightness > DayNight.presetAt(0).brightness, "le jour est plus lumineux que la nuit")
+	-- le contrôleur pose l'heure, l'ambiance et l'attribut Night
+	Controller.apply(12)
+	assert(math.abs(Lighting.ClockTime - 12) < 1e-3, "heure appliquée")
+	assert(Lighting:GetAttribute("Night") < 0.1, "midi : pas la nuit")
+	local grade = Lighting:FindFirstChild("MapGrade")
+	assert(grade and grade:IsA("ColorCorrectionEffect"), "étalonnage de la carte nommé MapGrade")
+	-- lumières : plafonnées ; celles de nuit s'éteignent ou baissent le jour
+	local folder = RealInstance.new("Folder")
+	local holder = RealInstance.new("Part")
+	holder.Parent = folder
+	local function newLight(brightness: number, dayLevel: number?)
+		local light = RealInstance.new("PointLight")
+		light.Brightness = brightness
+		if dayLevel then
+			SoftLight.nightOnly(wrap(light), dayLevel)
+		end
+		light.Parent = holder
+		return light
+	end
+	local plain = newLight(2.5)
+	local lamp = newLight(3, 0)
+	local decor = newLight(1, 0.3)
+	folder.Parent = Workspace
+	Controller.scan(wrap(folder))
+	assert(plain.Brightness <= SoftLight.MAX_BRIGHTNESS + 1e-6, "lumière trop forte non plafonnée")
+	Controller.apply(12)
+	assert(not lamp.Enabled, "lampadaire éteint à midi")
+	assert(math.abs(decor.Brightness - 0.3) < 1e-3 and decor.Enabled, "décor discret le jour")
+	Controller.apply(0)
+	assert(lamp.Enabled and math.abs(lamp.Brightness - SoftLight.MAX_BRIGHTNESS) < 1e-3, "lampadaire allumé et plafonné la nuit")
+	assert(math.abs(decor.Brightness - 1) < 1e-3, "décor à pleine intensité la nuit")
+	folder:Destroy()
+	-- le monde construit : des lampes de nuit, et aucune lumière éblouissante
+	Controller.scan(wrap(Workspace))
+	assert(Controller.trackedCount() >= 20, "lampes de nuit dans le monde : " .. Controller.trackedCount())
+	Controller.apply(0)
+	local count = 0
+	for _, d in Workspace:GetDescendants() do
+		if d:IsA("Light") then
+			count += 1
+			assert(d.Brightness <= SoftLight.MAX_BRIGHTNESS + 1e-6, "lumière éblouissante : " .. d:GetFullName())
+		end
+	end
+	Controller.apply(12)
+	print(string.format("      %d lumières, %d de nuit", count, Controller.trackedCount()))
 end)
 
 step("sons et textures", function()

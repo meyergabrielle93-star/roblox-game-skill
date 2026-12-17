@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
+local SoftLight = require(Shared.SoftLight)
 
 local TowerModels = {}
 
@@ -53,7 +54,7 @@ local function pointLight(parent: Instance, color: Color3, range: number, bright
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = range
-	l.Brightness = brightness
+	l.Brightness = SoftLight.cap(brightness)
 	l.Shadows = false
 	l.Parent = parent
 end

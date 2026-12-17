@@ -11,6 +11,7 @@
 	Toutes les pièces sont intangibles et ignorées par les tirs (CanQuery = false).
 ]]
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -270,13 +271,20 @@ function SkyController.step(dt: number)
 		crosser.model:PivotTo(CFrame.lookAt(position, position + crosser.direction))
 	end
 
+	-- les étoiles filantes ne passent que la nuit (attribut posé par DayNightController)
+	local nightAttr = Lighting:GetAttribute("Night")
+	local night = if type(nightAttr) == "number" then nightAttr else 1
 	nextStar -= dt
 	if nextStar <= 0 then
 		nextStar = rng:NextNumber(STAR_INTERVAL[1], STAR_INTERVAL[2])
-		SkyController.spawnShootingStar()
+		if night >= 0.5 then
+			SkyController.spawnShootingStar()
+		end
 	end
 	nextShower -= dt
-	if nextShower <= 0 then
+	if nextShower <= 0 and night < 0.5 then
+		nextShower = SHOWER_INTERVAL
+	elseif nextShower <= 0 then
 		nextShower = SHOWER_INTERVAL + rng:NextNumber(-10, 10)
 		for _ = 1, 6 do
 			SkyController.spawnShootingStar()

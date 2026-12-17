@@ -468,25 +468,35 @@ end
 
 -- Neige au sol, sur les plaques de terrain (déjà placées loin des zones de jeu),
 -- avec un petit sapin sur une plaque sur trois.
+-- Neige au sol : un voile blanc posé sur les facettes marquées SnowCover (même forme,
+-- un peu au-dessus), et des petits sapins sur les plaques de neige.
 local function snowGround(parent: Instance, world: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "SnowGround"
 	local index = 0
-	each(world, "Patch", function(patch)
-		index += 1
-		local size = math.max(patch.Size.Y, patch.Size.Z)
-		part(folder, {
-			Name = "SnowPatch",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.12, size * 0.75, size * 0.75),
-			CFrame = CFrame.new(patch.CFrame.Position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = SNOW,
-			Material = Enum.Material.Snow,
-		})
-		if index % 3 == 0 then
-			smallTree(folder, Vector3.new(patch.CFrame.Position.X, 0, patch.CFrame.Position.Z), 9 + (index % 4) * 2, index)
+	for _, facet in world:GetDescendants() do
+		if facet:IsA("WedgePart") and facet.Name == "Facet" and facet:GetAttribute("SnowCover") then
+			index += 1
+			local right = facet.CFrame.RightVector
+			local normal = if right.Y >= 0 then right else -right
+			local snow = facet:Clone()
+			snow.Name = "SnowPatch"
+			snow:SetAttribute("SnowCover", nil)
+			snow.Size = Vector3.new(0.2, facet.Size.Y, facet.Size.Z)
+			snow.CFrame = facet.CFrame + normal * (facet.Size.X / 2 + 0.02)
+			snow.Color = SNOW
+			snow.Material = Enum.Material.Snow
+			snow.CanCollide = false
+			snow.CanQuery = false
+			snow.CanTouch = false
+			snow.Parent = folder
+			-- un petit sapin de temps en temps, au centre de la plaque (sur le sol)
+			if index % 6 == 0 then
+				local top = snow.CFrame.Position + normal * 0.1
+				smallTree(folder, Vector3.new(top.X, top.Y - 0.2, top.Z), 9 + (index % 4) * 2, index)
+			end
 		end
-	end)
+	end
 	folder.Parent = parent
 end
 

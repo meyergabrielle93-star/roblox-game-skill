@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
+local SoftLight = require(Shared.SoftLight)
 local Spaceships = require(Shared.Spaceships)
 
 local DecorModels = {}
@@ -45,8 +46,9 @@ local function pointLight(parent: Instance, color: Color3, range: number, bright
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = range
-	l.Brightness = brightness
+	l.Brightness = SoftLight.cap(brightness)
 	l.Shadows = false
+	SoftLight.nightOnly(l, 0.3) -- décor extérieur : discret le jour
 	l.Parent = parent
 end
 
@@ -56,8 +58,9 @@ local function spotLight(parent: Instance, face: Enum.NormalId, color: Color3, r
 	l.Color = color
 	l.Range = range
 	l.Angle = angle
-	l.Brightness = brightness
+	l.Brightness = SoftLight.cap(brightness)
 	l.Shadows = false
+	SoftLight.nightOnly(l, 0.3)
 	l.Parent = parent
 end
 

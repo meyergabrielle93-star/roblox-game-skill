@@ -24,9 +24,12 @@ local Items = require(Shared.Items)
 local Format = require(Shared.Format)
 local Research = require(Shared.Research)
 local Spaceships = require(Shared.Spaceships)
+local DayNight = require(Shared.DayNight)
+local SoftLight = require(Shared.SoftLight)
 
 local ModelLibrary = require(script.Parent.ModelLibrary)
 local FloorTiles = require(script.Parent.FloorTiles)
+local PlanetSurface = require(script.Parent.PlanetSurface)
 
 local part = ModelLibrary.part
 local vcyl = ModelLibrary.vcyl
@@ -118,20 +121,27 @@ end
 
 -- Couleurs du sol de la planète (sable rouille, roches, cristaux).
 local Planet = {
-	sand = Color3.fromRGB(190, 104, 66),
-	sandLight = Color3.fromRGB(214, 142, 92),
-	sandDark = Color3.fromRGB(150, 76, 50),
-	rock = Color3.fromRGB(128, 66, 46),
-	rockDark = Color3.fromRGB(96, 50, 40),
-	mountain = Color3.fromRGB(140, 72, 52),
+	sand = Color3.fromRGB(212, 100, 56),
+	sandLight = Color3.fromRGB(236, 150, 94),
+	sandDark = Color3.fromRGB(176, 78, 46),
+	rock = Color3.fromRGB(150, 88, 112), -- roches mauves de la maquette
+	rockDark = Color3.fromRGB(112, 66, 88),
+	mountain = Color3.fromRGB(150, 80, 70),
+	leafTeal = Color3.fromRGB(47, 191, 168),
+	leafPurple = Color3.fromRGB(123, 91, 224),
+	trunk = Color3.fromRGB(90, 58, 90),
 	crystals = { Color3.fromRGB(80, 225, 255), Color3.fromRGB(185, 110, 255), Color3.fromRGB(110, 255, 170) },
 }
 WorldBuilder.Planet = Planet
 
 local function setupLighting()
 	Workspace.Gravity = Config.Gravity
-	-- Crépuscule martien : soleil bas et orangé, horizon qui rougeoie, premières étoiles en haut.
-	Lighting.ClockTime = Config.Lighting.clockTime
+	-- Heure de départ : celle du cycle jour/nuit (shared/DayNight). Chaque joueur fait ensuite
+	-- avancer le soleil sur son appareil (DayNightController), sans échange réseau.
+	local okNow, now = pcall(function()
+		return Workspace:GetServerTimeNow()
+	end)
+	Lighting.ClockTime = if DayNight.Enabled then DayNight.clockAt(if okNow then now else os.time()) else Config.Lighting.clockTime
 	Lighting.GeographicLatitude = 20
 	Lighting.Brightness = 2.6
 	Lighting.Ambient = Color3.fromRGB(112, 100, 122)
@@ -168,18 +178,34 @@ local function setupLighting()
 	rays.Spread = 0.6
 	rays.Parent = Lighting
 
+	-- halo léger : les voyants brillent sans éblouir, même la nuit
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.3
-	bloom.Size = 20
-	bloom.Threshold = 0.95
+	bloom.Intensity = 0.2
+	bloom.Size = 16
+	bloom.Threshold = 0.97
 	bloom.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
+	color.Name = "MapGrade"
 	color.Brightness = 0.03
 	color.Saturation = 0.02
 	color.Contrast = 0.12
 	color.TintColor = Color3.fromRGB(255, 240, 228)
 	color.Parent = Lighting
+
+	-- nuages (turquoise le jour, bleu nuit la nuit : réglés par le cycle)
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local old = terrain:FindFirstChildOfClass("Clouds")
+		if old then
+			old:Destroy()
+		end
+		local clouds = Instance.new("Clouds")
+		clouds.Cover = 0.45
+		clouds.Density = 0.3
+		clouds.Color = Color3.fromRGB(176, 242, 246)
+		clouds.Parent = terrain
+	end
 end
 
 local function buildSkyObjects(parent: Instance)
@@ -314,11 +340,12 @@ end
 -- Sol de planète : sable rouille, plaques de terrain, dunes, cratères, rochers, aiguilles
 -- de roche, cristaux lumineux, vaisseaux posés et une ceinture de montagnes à l'horizon.
 local function buildGround(parent: Instance, plotCenters: { Vector3 })
+	-- sols de secours sous les facettes (et l'horizon au-delà de la carte)
 	part(parent, {
 		Name = "PlanetGround",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(4, Config.GroundRadius * 2, Config.GroundRadius * 2),
-		CFrame = CFrame.new(0, -2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(0, -2.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Planet.sand,
 		Material = Enum.Material.Sand,
 	})
@@ -327,18 +354,21 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		Name = "PlanetHorizon",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(4, (Config.GroundRadius + 450) * 2, (Config.GroundRadius + 450) * 2),
-		CFrame = CFrame.new(0, -2.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(0, -3, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Planet.sandDark,
 		Material = Enum.Material.Sand,
 	})
 
 	local rng = Random.new(2026)
 	local hub = hubPosition()
-	local function isFree(position: Vector3, margin: number): boolean
+	local tower = Items.Layout.Tower
+	local padSpots: { { position: Vector3, angle: number, side: number } } = {}
+	-- edge = false : ignore le bord de la carte (pour le relief du bourrelet)
+	local function isFree(position: Vector3, margin: number, edge: boolean?): boolean
 		if position.Magnitude < Config.Arena.radius + 4 + margin then
 			return false
 		end
-		if position.Magnitude > Config.GroundRadius - margin then
+		if edge ~= false and position.Magnitude > Config.GroundRadius - margin then
 			return false
 		end
 		if (position - hub).Magnitude < Config.HubRadius + 4 + margin then
@@ -353,7 +383,11 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		if math.rad(angularGap) * position.Magnitude < 9 + margin then
 			return false
 		end
-		local tower = Items.Layout.Tower
+		for _, pad in padSpots do
+			if (position - pad.position).Magnitude < 20 + margin then
+				return false
+			end
+		end
 		for _, center in plotCenters do
 			if (position - center).Magnitude < 112 + margin then
 				return false
@@ -366,6 +400,79 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 		return true
 	end
+
+	-- deux vaisseaux posés près de la station (leur place reste plate)
+	local hubAngle = math.rad(Config.HubAngleDegrees)
+	for _, side in { -1, 1 } do
+		for step = 0, 12 do
+			local angle = hubAngle + side * math.rad(18 + step * 2)
+			local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (Config.HubDistance + 20)
+			if isFree(position, 20) then
+				table.insert(padSpots, { position = position, angle = angle, side = side })
+				break
+			end
+		end
+	end
+
+	-- sol en facettes : plat dans les zones de jeu, en relief doux ailleurs.
+	-- Distance au plus proche élément de jeu (négative à l'intérieur).
+	local halfX, halfZ = Config.PlotSize.x / 2, Config.PlotSize.z / 2
+	local function rectDistance(rel: Vector3, x1: number, x2: number, z1: number, z2: number): number
+		local dx = math.max(x1 - rel.X, 0, rel.X - x2)
+		local dz = math.max(z1 - rel.Z, 0, rel.Z - z2)
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	local function zoneDistance(position: Vector3): number
+		local d = position.Magnitude - (Config.Arena.radius + 4)
+		d = math.min(d, (position - hub).Magnitude - (Config.HubRadius + 4))
+		d = math.min(d, (position - shopPosition()).Magnitude - (Config.Shop.radius + 4))
+		if position.Magnitude < Config.HubDistance then -- allées entre l'Arène et les bases
+			local offset = (angleOf(position) - Config.HubAngleDegrees) % Config.ArcStepDegrees
+			d = math.min(d, math.rad(math.min(offset, Config.ArcStepDegrees - offset)) * position.Magnitude - 9)
+		end
+		for _, pad in padSpots do
+			d = math.min(d, (position - pad.position).Magnitude - 20)
+		end
+		for _, center in plotCenters do
+			local rel = CFrame.lookAt(center, Vector3.new(0, center.Y, 0)):PointToObjectSpace(Vector3.new(position.X, center.Y, position.Z))
+			d = math.min(d, rectDistance(rel, -halfX - 4, halfX + 4, -halfZ - 4, halfZ + 4))
+			d = math.min(d, rectDistance(rel, tower.x1 - 4, tower.x2 + 4, tower.z1 - 4, tower.z2 + 4))
+		end
+		return d
+	end
+	-- tout sommet à moins d'une diagonale de case d'une zone reste plat : aucun triangle
+	-- ne dépasse donc sous un sol de bâtiment
+	local flatUntil = PlanetSurface.Cell * (math.sqrt(2) + 2 * PlanetSurface.Jitter) + 4
+	local function flatness(x: number, z: number): number
+		local t = math.clamp((zoneDistance(Vector3.new(x, 0, z)) - flatUntil) / 45, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+	local surface = PlanetSurface.new(Config.GroundRadius, flatness, 2026)
+	WorldBuilder.surface = surface
+	local function hidden(point: Vector3): boolean
+		if point.Magnitude < Config.Arena.radius - 1 then
+			return true
+		end
+		if (point - hub).Magnitude < Config.HubRadius - 1 or (point - shopPosition()).Magnitude < Config.Shop.radius - 1 then
+			return true
+		end
+		for _, center in plotCenters do
+			local rel = CFrame.lookAt(center, Vector3.new(0, center.Y, 0)):PointToObjectSpace(Vector3.new(point.X, center.Y, point.Z))
+			if math.abs(rel.X) < halfX - 1 and math.abs(rel.Z) < halfZ - 1 then
+				return true
+			end
+		end
+		return false
+	end
+	-- neige de Noël : par plaques, jamais sur les bases, la station ni la boutique
+	local function snowy(point: Vector3): boolean
+		return math.noise(point.X / 60 + 0.5, point.Z / 60 - 0.5, 77) > 0.02 and zoneDistance(point) > 6
+	end
+	PlanetSurface.build(surface, parent, hidden, snowy)
+	local function grounded(position: Vector3, lift: number): CFrame
+		return CFrame.new(position.X, PlanetSurface.heightAt(surface, position.X, position.Z) + lift, position.Z)
+	end
+
 	local function randomSpot(): Vector3
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local radius = rng:NextNumber(Config.Arena.radius, Config.GroundRadius)
@@ -387,41 +494,18 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		end
 	end
 
-	-- plaques de terrain plus claires ou plus sombres (à plat, sous tout le reste)
-	scatter(40, 18, 55, 0.5, function(position, size)
-		local light = rng:NextNumber() < 0.5
-		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.02 + rng:NextNumber(0, 0.03), 0)), 0.1, size, {
-			Name = "Patch",
-			Color = if light then Planet.sandLight else Planet.sandDark,
-			Material = if light then Enum.Material.Sandstone else Enum.Material.Ground,
-			CanCollide = false,
-			CastShadow = false,
-		})
-	end)
-
-	-- dunes : grandes bosses de sable à moitié enterrées
-	scatter(14, 36, 70, 0.45, function(position, size)
-		ball(parent, CFrame.new(position - Vector3.new(0, size * 0.4, 0)), size, {
-			Name = "Dune",
-			Color = Planet.sandLight,
-			Material = Enum.Material.Sand,
-		})
-	end)
-
-	-- cratères avec un rebord clair
-	scatter(18, 10, 28, 0.5, function(position, size)
-		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.12, 0)), 0.5, size + 4, {
-			Name = "CraterRim",
-			Color = Planet.sandLight,
-			Material = Enum.Material.Sandstone,
-			CanCollide = false,
-		})
-		vcyl(parent, CFrame.new(position + Vector3.new(0, 0.2, 0)), 0.5, size, {
-			Name = "Crater",
-			Color = Planet.rockDark,
-			Material = Enum.Material.Ground,
-			CanCollide = false,
-		})
+	-- arbres extraterrestres (turquoise ou violets), souvent en petits bosquets
+	scatter(16, 7, 12, 0.6, function(position, size)
+		local trees = rng:NextInteger(1, 3)
+		for k = 1, trees do
+			local offset = if k == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * size * rng:NextNumber(0.9, 1.4)
+			local spot = position + offset
+			if k == 1 or isFree(spot, size * 0.5) then
+				local scale = size / 10 * rng:NextNumber(0.75, 1.15)
+				local foliage = if rng:NextNumber() < 0.6 then Planet.leafTeal else Planet.leafPurple
+				PlanetSurface.alienTree(parent, grounded(spot, -0.3) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), scale, foliage, Planet.trunk)
+			end
+		end
 	end)
 
 	-- rochers
@@ -429,7 +513,7 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		part(parent, {
 			Name = "Rock",
 			Size = Vector3.new(size, size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.7, 1.2)),
-			CFrame = CFrame.new(position + Vector3.new(0, size * 0.25, 0))
+			CFrame = grounded(position, size * 0.15)
 				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)),
 			Color = if rng:NextNumber() < 0.5 then Planet.rock else Planet.rockDark,
 			Material = Enum.Material.Rock,
@@ -440,17 +524,18 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 	scatter(12, 8, 14, 1, function(position, size)
 		local height = size * rng:NextNumber(2, 3.5)
 		local tilt = CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(0, 6.28), rng:NextNumber(-0.12, 0.12))
+		local foot = grounded(position, 0)
 		part(parent, {
 			Name = "Spire",
 			Size = Vector3.new(size, height, size * 0.8),
-			CFrame = CFrame.new(position + Vector3.new(0, height / 2 - 1, 0)) * tilt,
+			CFrame = foot * CFrame.new(0, height / 2 - 2, 0) * tilt,
 			Color = Planet.rock,
 			Material = Enum.Material.Rock,
 		})
 		part(parent, {
 			Name = "SpireTop",
 			Size = Vector3.new(size * 0.6, height * 0.35, size * 0.5),
-			CFrame = CFrame.new(position + Vector3.new(0, height - 1, 0)) * tilt * CFrame.new(size * 0.15, height * 0.12, 0),
+			CFrame = foot * CFrame.new(0, height - 2, 0) * tilt * CFrame.new(size * 0.15, height * 0.12, 0),
 			Color = Planet.mountain,
 			Material = Enum.Material.Rock,
 		})
@@ -461,18 +546,20 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 		local color = Planet.crystals[rng:NextInteger(1, #Planet.crystals)]
 		local cluster = Instance.new("Model")
 		cluster.Name = "Crystals"
+		cluster:SetAttribute("Pulse", true) -- respiration lumineuse (client)
 		cluster.Parent = parent
+		local foot = grounded(position, -0.5)
 		local first: Part? = nil
 		for i = 1, rng:NextInteger(3, 5) do
 			local height = size * rng:NextNumber(0.6, 1.4)
-			local offset = Vector3.new(rng:NextNumber(-1.5, 1.5), height / 2 - 0.5, rng:NextNumber(-1.5, 1.5))
+			local offset = Vector3.new(rng:NextNumber(-1.5, 1.5), height / 2, rng:NextNumber(-1.5, 1.5))
 			local crystal = part(cluster, {
 				Name = "Crystal",
 				Size = Vector3.new(height * 0.28, height, height * 0.28),
-				CFrame = CFrame.new(position + offset) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
+				CFrame = foot * CFrame.new(offset) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
 				Color = color,
 				Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass,
-				Transparency = if i == 1 then 0 else 0.3,
+				Transparency = if i == 1 then 0.15 else 0.3,
 				CastShadow = false,
 			})
 			first = first or crystal
@@ -482,27 +569,17 @@ local function buildGround(parent: Instance, plotCenters: { Vector3 })
 			light.Color = color
 			light.Range = 16
 			light.Brightness = 0.9
+			SoftLight.nightOnly(light, 0.15) -- les cristaux brillent surtout la nuit
 			light.Parent = first
 		end
 	end)
 
-	-- deux vaisseaux posés près de la station
-	local hubAngle = math.rad(Config.HubAngleDegrees)
-	local placedShips = 0
-	for _, side in { -1, 1 } do
-		for step = 0, 12 do
-			local angle = hubAngle + side * math.rad(18 + step * 2)
-			local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (Config.HubDistance + 20)
-			if isFree(position, 20) then
-				local style: Spaceships.Style = if side < 0 then "fighter" else "cargo"
-				local color = if side < 0 then Color3.fromRGB(0, 200, 255) else Color3.fromRGB(255, 170, 60)
-				buildLandingPad(parent, position, angle + math.rad(90), style, color)
-				placedShips += 1
-				break
-			end
-		end
+	for _, pad in padSpots do
+		local style: Spaceships.Style = if pad.side < 0 then "fighter" else "cargo"
+		local color = if pad.side < 0 then Color3.fromRGB(0, 200, 255) else Color3.fromRGB(255, 170, 60)
+		buildLandingPad(parent, pad.position, pad.angle + math.rad(90), style, color)
 	end
-	if placedShips == 0 then
+	if #padSpots == 0 then
 		warn("[WorldBuilder] aucune place pour les vaisseaux posés")
 	end
 
@@ -1337,6 +1414,7 @@ function WorldBuilder.path(parent: Instance, from: Vector3, to: Vector3, color: 
 		light.Range = 16
 		light.Brightness = 1.2
 		light.Color = Color3.fromRGB(255, 220, 180)
+		SoftLight.nightOnly(light, 0) -- lampadaire : éteint le jour
 		light.Parent = head
 	end
 	-- fin filet de la couleur de l'allée, au ras du sol
@@ -1353,6 +1431,16 @@ end
 
 WorldBuilder.arena = nil :: ArenaInfo?
 WorldBuilder.shop = nil :: ShopInfo?
+WorldBuilder.surface = nil :: PlanetSurface.Surface?
+
+-- Hauteur du sol (dessus des facettes) en (x, z) ; 0 tant que le monde n'est pas construit.
+function WorldBuilder.groundHeight(x: number, z: number): number
+	local surface = WorldBuilder.surface
+	if surface then
+		return PlanetSurface.heightAt(surface, x, z)
+	end
+	return 0
+end
 
 function WorldBuilder.build(): { PlotSlot }
 	setupLighting()

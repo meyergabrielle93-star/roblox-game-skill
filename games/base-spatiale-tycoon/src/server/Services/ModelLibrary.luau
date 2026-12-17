@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local SoftLight = require(Shared.SoftLight)
 local Research = require(Shared.Research)
 local DecorModels = require(script.Parent.DecorModels)
 local TowerModels = require(script.Parent.TowerModels)
@@ -109,7 +110,7 @@ local function light(parent: Instance, color: Color3, range: number, brightness:
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Range = range
-	l.Brightness = brightness
+	l.Brightness = SoftLight.cap(brightness)
 	l.Shadows = false
 	l.Parent = parent
 end
@@ -1004,7 +1005,7 @@ function ModelLibrary.buildScientist(parent: Instance, cf: CFrame, color: Color3
 		local light = Instance.new("PointLight")
 		light.Color = color
 		light.Range = 8
-		light.Brightness = 1.5
+		light.Brightness = SoftLight.cap(1.5)
 		light.Parent = halo
 	end
 	vcyl(model, cf * CFrame.new(0, 0.05, 0), 0.1, 2.6, {
