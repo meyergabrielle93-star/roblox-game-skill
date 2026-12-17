@@ -1405,6 +1405,9 @@ step("écran de chargement", function()
 	-- étapes : monde, 5 bases et interface sont prêts ; le personnage simulé n'existe pas
 	local done = LoadingScreen.completedStages()
 	assert(done == 4, "4 étapes terminées attendues, obtenu " .. done)
+	local configuredImage = LoadingScreen.BackgroundImage
+	assert(string.match(configuredImage, "^rbxassetid://%d+$"), "identifiant de l'image de fond mal écrit")
+	LoadingScreen.BackgroundImage = ""
 	local screen = LoadingScreen.create(wrap(playerGui))
 	local gui = playerGui:FindFirstChild("LoadingScreen")
 	assert(gui and gui.IgnoreGuiInset and gui.DisplayOrder >= 1000, "écran de chargement absent ou mal placé")
@@ -1461,7 +1464,7 @@ step("écran de chargement", function()
 	assert(image and image.Image == "rbxassetid://1" and image.ScaleType == roblox.Enum.ScaleType.Crop, "image de fond")
 	withImage:close()
 	playerGui:FindFirstChild("LoadingScreen"):Destroy()
-	LoadingScreen.BackgroundImage = ""
+	LoadingScreen.BackgroundImage = configuredImage
 end)
 
 step("tutoriel : stations d'entraînement, interface de NOVA et diplôme", function()

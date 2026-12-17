@@ -26,7 +26,7 @@ LoadingScreen.SKIP_AFTER = 6 -- le bouton « Passer » apparaît après ce déla
 LoadingScreen.TIMEOUT = 30 -- fermeture forcée (connexion très lente)
 LoadingScreen.TIP_INTERVAL = 4.5
 -- Image du paysage (ex. "rbxassetid://123456789"). Vide = paysage dessiné.
-LoadingScreen.BackgroundImage = ""
+LoadingScreen.BackgroundImage = "rbxassetid://105322147957023"
 
 LoadingScreen.Tips = {
 	"Vide ton coffre souvent, sinon on te le pille.",

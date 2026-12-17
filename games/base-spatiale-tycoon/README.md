@@ -390,7 +390,7 @@ moins 2,5 s, propose « Passer » après 6 s et se ferme seul au bout de 30 s.
 
 **Image de fond** : le fichier `assets/loading-background.png` (1024 × 576) est à importer une fois sur Roblox,
 puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `src/first/LoadingScreen.luau`),
-par exemple `"rbxassetid://123456789"`. Tant qu'il est vide, un crépuscule dessiné (ciel, dunes, colonie
+(actuellement `"rbxassetid://105322147957023"`). S'il est vide, un crépuscule dessiné (ciel, dunes, colonie
 éclairée) s'affiche à la place ; il sert aussi de fond le temps que l'image se télécharge.
 
 ### Style graphique
