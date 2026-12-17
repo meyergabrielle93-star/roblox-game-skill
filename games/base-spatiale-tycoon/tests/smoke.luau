@@ -201,6 +201,7 @@ local function makeLoader(services: { [string]: any }, globals: { [string]: any 
 			UDim = roblox.UDim,
 			UDim2 = roblox.UDim2,
 			Enum = roblox.Enum,
+			Font = roblox.Font,
 			PhysicalProperties = roblox.PhysicalProperties,
 			TweenInfo = { new = function() return {} end },
 			warn = function(...)
@@ -1407,10 +1408,36 @@ step("écran de chargement", function()
 	local screen = LoadingScreen.create(wrap(playerGui))
 	local gui = playerGui:FindFirstChild("LoadingScreen")
 	assert(gui and gui.IgnoreGuiInset and gui.DisplayOrder >= 1000, "écran de chargement absent ou mal placé")
+	local panel = gui:FindFirstChild("Panel")
+	assert(panel and panel:FindFirstChild("Title").Text == "BASE" and panel:FindFirstChild("Title2").Text == "SPATIALE", "titre du jeu")
+	assert(panel:FindFirstChild("Title").FontFace.Family == "rbxasset://fonts/families/Michroma.json", "police fine du titre")
+	assert(LoadingScreen.spaced("TYCOON") == "T Y C O O N" and LoadingScreen.spaced("NOËL") == "N O Ë L", "lettres espacées")
+	-- paysage dessiné quand aucune image n'est fournie, image par-dessus sinon
+	local scene = gui:FindFirstChild("Backdrop"):FindFirstChild("Scene")
+	assert(scene:FindFirstChild("Sky") and scene:FindFirstChild("Background") == nil, "crépuscule dessiné sans image")
+	assert(gui:FindFirstChild("Shade") and gui:FindFirstChild("FloorShade"), "voiles de lisibilité")
+	-- une ligne par étape, cochées au fur et à mesure
+	local steps = panel:FindFirstChild("Steps")
+	assert(#steps:GetChildren() == #LoadingScreen.Stages, "une ligne par étape")
+	for i, stage in LoadingScreen.Stages do
+		assert(steps:FindFirstChild("Step" .. i):FindFirstChild("Label").Text == stage.label, "nom de l'étape " .. i)
+	end
+	local function state(i: number): string
+		return steps:FindFirstChild("Step" .. i):FindFirstChild("State").Text
+	end
+	assert(state(1) == "0 %" and state(2) == "", "au départ, seule la première étape est en cours")
+	screen:setStage(2, 0.64)
+	assert(state(1) == "OK" and state(2) == "OK" and state(3) == "64 %" and state(4) == "" and state(5) == "", "étapes cochées, en cours, en attente")
+	screen:setStage(3, 1)
+	assert(state(4) == "99 %", "une étape en cours n'affiche jamais 100 %")
+	screen:setStage(#LoadingScreen.Stages, 0)
+	for i = 1, #LoadingScreen.Stages do
+		assert(state(i) == "OK", "toutes les étapes cochées à la fin")
+	end
 	screen:setProgress(0.5)
-	local fill = gui:FindFirstChild("Center"):FindFirstChild("Bar"):FindFirstChild("Fill")
+	local fill = panel:FindFirstChild("Bar"):FindFirstChild("Fill")
 	assert(math.abs(fill.Size.X.Scale - 0.5) < 1e-6, "barre de progression")
-	assert(gui:FindFirstChild("Center"):FindFirstChild("Percent").Text == "50 %", "pourcentage")
+	assert(panel:FindFirstChild("Percent").Text == "50 %", "pourcentage")
 	screen:setProgress(2)
 	assert(fill.Size.X.Scale == 1, "barre bornée à 100 %")
 	screen:setStatus("Construction de la planète…")
@@ -1418,14 +1445,23 @@ step("écran de chargement", function()
 	for i = 1, #tips + 1 do
 		screen:showTip(i)
 	end
-	assert(string.find(gui:FindFirstChild("Tip").Text, tips[1], 1, true), "les astuces tournent en boucle")
+	local tipLabel = gui:FindFirstChild("TipBlock"):FindFirstChild("Tip")
+	assert(tipLabel.Text == tips[1], "les astuces tournent en boucle, sans emoji")
 	assert(#LoadingScreen.tipsFor(LoadingScreen.Christmas.startsAt) == #LoadingScreen.Tips + #LoadingScreen.ChristmasTips, "astuces de Noël pendant la saison")
 	assert(LoadingScreen.tipsFor(LoadingScreen.Christmas.endsAt) == LoadingScreen.Tips, "plus d'astuces de Noël après la saison")
 	screen:showSkip(function() end)
-	assert(gui:FindFirstChild("Skip").Visible, "bouton Passer")
+	assert(gui:FindFirstChild("SkipBlock"):FindFirstChild("Skip").Visible, "bouton Passer")
 	screen:close()
 	assert(screen.closed, "fermeture")
 	gui:Destroy()
+	-- avec une image de fond, elle recouvre le paysage dessiné
+	LoadingScreen.BackgroundImage = "rbxassetid://1"
+	local withImage = LoadingScreen.create(wrap(playerGui))
+	local image = playerGui:FindFirstChild("LoadingScreen"):FindFirstChild("Backdrop"):FindFirstChild("Scene"):FindFirstChild("Background")
+	assert(image and image.Image == "rbxassetid://1" and image.ScaleType == roblox.Enum.ScaleType.Crop, "image de fond")
+	withImage:close()
+	playerGui:FindFirstChild("LoadingScreen"):Destroy()
+	LoadingScreen.BackgroundImage = ""
 end)
 
 step("tutoriel : stations d'entraînement, interface de NOVA et diplôme", function()

@@ -382,9 +382,16 @@ Plan d'une base (entrée en bas, côté Arène) — les numéros sont l'ordre de
 
 ### Écran de chargement
 
-Il remplace celui de Roblox dès les premières secondes : fond étoilé, planète rouge, titre, barre qui suit
-les vraies étapes (connexion, planète, 5 bases, interface, personnage) et une astuce de jeu qui change toutes
-les 4,5 s. Il reste affiché au moins 2,5 s, propose « Passer » après 6 s et se ferme seul au bout de 30 s.
+Il remplace celui de Roblox dès les premières secondes, dans un style **« Crépuscule »** réaliste : un paysage
+de la planète au coucher du soleil (zoom très lent), le titre en lettres fines à gauche, la **liste des vraies
+étapes** du chargement (connexion, planète, 5 bases, interface, personnage) qui se cochent « OK » une à une, une
+fine barre de progression, et une astuce de jeu en bas à droite qui change toutes les 4,5 s. Il reste affiché au
+moins 2,5 s, propose « Passer » après 6 s et se ferme seul au bout de 30 s.
+
+**Image de fond** : le fichier `assets/loading-background.png` (1024 × 576) est à importer une fois sur Roblox,
+puis son identifiant se colle dans `LoadingScreen.BackgroundImage` (en haut de `src/first/LoadingScreen.luau`),
+par exemple `"rbxassetid://123456789"`. Tant qu'il est vide, un crépuscule dessiné (ciel, dunes, colonie
+éclairée) s'affiche à la place ; il sert aussi de fond le temps que l'image se télécharge.
 
 ### Style graphique
 

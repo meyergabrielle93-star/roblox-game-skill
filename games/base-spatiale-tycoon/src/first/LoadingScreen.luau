@@ -4,9 +4,14 @@
 	Placé dans ReplicatedFirst : il s'affiche dès les premières secondes, avant tout le reste.
 	Il ne dépend d'aucun autre module du jeu (ReplicatedStorage n'est peut-être pas encore arrivé).
 
-	La barre suit les vraies étapes du chargement :
+	Style « Crépuscule » : un paysage de la planète au coucher du soleil, le titre et la liste
+	des vraies étapes du chargement à gauche, une astuce en bas à droite.
 	  connexion -> planète -> 5 bases -> interface -> personnage
-	puis l'écran disparaît en fondu. Un bouton « Passer » apparaît au bout de quelques secondes,
+	Chaque étape se coche (« OK ») quand elle est finie, puis l'écran disparaît en fondu.
+
+	Image de fond : mettre l'identifiant de l'image importée dans BackgroundImage
+	(fichier assets/loading-background.png). Sans image, un crépuscule dessiné avec des cadres
+	s'affiche à la place (et reste visible le temps que l'image se télécharge). Un bouton « Passer » apparaît au bout de quelques secondes,
 	et l'écran se ferme de toute façon après TIMEOUT secondes.
 ]]
 
@@ -20,6 +25,8 @@ LoadingScreen.MIN_TIME = 2.5 -- l'écran reste au moins ce temps (pas de flash)
 LoadingScreen.SKIP_AFTER = 6 -- le bouton « Passer » apparaît après ce délai
 LoadingScreen.TIMEOUT = 30 -- fermeture forcée (connexion très lente)
 LoadingScreen.TIP_INTERVAL = 4.5
+-- Image du paysage (ex. "rbxassetid://123456789"). Vide = paysage dessiné.
+LoadingScreen.BackgroundImage = ""
 
 LoadingScreen.Tips = {
 	"Vide ton coffre souvent, sinon on te le pille.",
@@ -60,14 +67,26 @@ function LoadingScreen.tipsFor(time: number): { string }
 	return list
 end
 
-local GOLD = Color3.fromRGB(235, 200, 130)
-local TEXT = Color3.fromRGB(225, 230, 240)
-local MUTED = Color3.fromRGB(150, 158, 175)
+local WARM = Color3.fromRGB(255, 217, 181)
+local WHITE = Color3.fromRGB(242, 238, 234)
+local MUTED = Color3.fromRGB(196, 190, 200)
+local SHADE = Color3.fromRGB(8, 6, 16)
+
+-- polices : Michroma (titres, techniques) et Titillium Web (texte courant)
+local function face(family: string, weight: Enum.FontWeight?, style: Enum.FontStyle?): Font?
+	local ok, result = pcall(Font.new, "rbxasset://fonts/families/" .. family .. ".json", weight or Enum.FontWeight.Regular, style or Enum.FontStyle.Normal)
+	return if ok then result else nil
+end
+local HEAD = face("Michroma")
+local BODY = face("TitilliumWeb")
+local BODY_SEMI = face("TitilliumWeb", Enum.FontWeight.SemiBold)
+local TIP = face("TitilliumWeb", Enum.FontWeight.Light, Enum.FontStyle.Italic)
 
 export type Screen = {
 	gui: ScreenGui,
 	setProgress: (self: Screen, alpha: number) -> (),
 	setStatus: (self: Screen, text: string) -> (),
+	setStage: (self: Screen, done: number, current: number) -> (),
 	showTip: (self: Screen, index: number) -> (),
 	showSkip: (self: Screen, onSkip: () -> ()) -> (),
 	close: (self: Screen) -> (),
@@ -89,22 +108,185 @@ local function round(parent: Instance, radius: UDim)
 	make("UICorner", { CornerRadius = radius }, parent)
 end
 
-local function label(parent: Instance, props: { [string]: any }): TextLabel
+-- « TYCOON » -> « T Y C O O N » (espacement des lettres façon générique de film)
+function LoadingScreen.spaced(text: string): string
+	local letters = {}
+	for _, code in utf8.codes(text) do
+		table.insert(letters, utf8.char(code))
+	end
+	return table.concat(letters, " ")
+end
+
+-- texte fin, taille fixe (l'UIScale du bloc s'occupe des petits écrans)
+local function text(parent: Instance, font: Font?, size: number, props: { [string]: any }): TextLabel
 	local base: { [string]: any } = {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
-		TextColor3 = TEXT,
-		TextScaled = true,
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		TextColor3 = WHITE,
+		TextScaled = false,
+		TextSize = size,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 	}
+	if font then
+		base.FontFace = font
+	else
+		base.Font = Enum.Font.Gotham
+	end
 	for key, value in props do
 		base[key] = value
 	end
 	return make("TextLabel", base, parent)
 end
 
+-- crépuscule dessiné : ciel, soleil couchant, étoiles, crêtes et lumières de la colonie
+local function drawDusk(scene: Frame): { Frame }
+	local sky = make("Frame", {
+		Name = "Sky",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+	}, scene)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 11, 28)),
+			ColorSequenceKeypoint.new(0.38, Color3.fromRGB(40, 30, 66)),
+			ColorSequenceKeypoint.new(0.58, Color3.fromRGB(122, 70, 92)),
+			ColorSequenceKeypoint.new(0.68, Color3.fromRGB(222, 136, 104)),
+			ColorSequenceKeypoint.new(0.74, Color3.fromRGB(246, 186, 140)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(246, 186, 140)),
+		}),
+	}, sky)
+
+	local rng = Random.new(7)
+	local stars = {}
+	for _ = 1, 70 do
+		local size = rng:NextInteger(1, 2)
+		local star = make("Frame", {
+			Size = UDim2.fromOffset(size, size),
+			Position = UDim2.fromScale(rng:NextNumber(), rng:NextNumber() * 0.42),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = rng:NextNumber(0.25, 0.8),
+			BorderSizePixel = 0,
+		}, sky)
+		round(star, UDim.new(0.5, 0))
+		table.insert(stars, star)
+	end
+
+	-- petite lune et halo du soleil couché
+	local moon = make("Frame", {
+		Name = "Moon",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.78, 0.2),
+		Size = UDim2.fromScale(0.026, 0.026),
+		BackgroundColor3 = Color3.fromRGB(236, 226, 220),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+	}, sky)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, moon)
+	round(moon, UDim.new(0.5, 0))
+	-- lueur du soleil couché, en bande sur toute la largeur (pas de bord visible)
+	local glow = make("Frame", {
+		Name = "SunGlow",
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(1, 0.3),
+		BackgroundColor3 = Color3.fromRGB(255, 200, 150),
+		BorderSizePixel = 0,
+	}, sky)
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.65, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, glow)
+
+	-- trois crêtes, de la plus lointaine (brumeuse) à la plus proche (sombre)
+	local layers = {
+		{ base = 0.71, height = 0.06, color = Color3.fromRGB(150, 92, 100), haze = 0.25, count = 9 },
+		{ base = 0.77, height = 0.08, color = Color3.fromRGB(70, 42, 60), haze = 0, count = 8 },
+		{ base = 0.88, height = 0.1, color = Color3.fromRGB(22, 14, 26), haze = 0, count = 7 },
+	}
+	for index, layer in layers do
+		local ridge = make("Frame", { Name = "Ridge" .. index, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, sky)
+		make("Frame", {
+			Name = "Ground",
+			Position = UDim2.fromScale(0, layer.base),
+			Size = UDim2.fromScale(1, 1 - layer.base),
+			BackgroundColor3 = layer.color,
+			BackgroundTransparency = layer.haze,
+			BorderSizePixel = 0,
+		}, ridge)
+		-- dunes : ellipses larges et plates qui se chevauchent
+		for k = 0, layer.count do
+			local hill = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(k / layer.count + rng:NextNumber(-0.04, 0.04), layer.base + 0.004),
+				Size = UDim2.fromScale(rng:NextNumber(0.35, 0.6), layer.height * rng:NextNumber(0.5, 1.2)),
+				BackgroundColor3 = layer.color,
+				BackgroundTransparency = layer.haze,
+				BorderSizePixel = 0,
+			}, ridge)
+			round(hill, UDim.new(0.5, 0))
+		end
+		if index == 2 then
+			-- la colonie au loin : quelques dômes éclairés, coupés à l'horizon (demi-sphères)
+			local colony = make("Frame", {
+				Name = "Colony",
+				Size = UDim2.fromScale(1, layer.base - 0.028),
+				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+			}, ridge)
+			for d, dome in { { 0.655, 0.028 }, { 0.678, 0.02 }, { 0.7, 0.026 }, { 0.722, 0.016 } } do
+				local shell = make("Frame", {
+					Name = "Dome" .. d,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(dome[1], 1),
+					Size = UDim2.fromScale(dome[2], dome[2] * 1.6 / (layer.base - 0.028)),
+					BackgroundColor3 = Color3.fromRGB(150, 120, 140),
+					BorderSizePixel = 0,
+				}, colony)
+				round(shell, UDim.new(0.5, 0))
+				make("UIGradient", {
+					Rotation = 90,
+					Color = ColorSequence.new(Color3.fromRGB(235, 200, 200), Color3.fromRGB(90, 62, 82)),
+				}, shell)
+				local light = make("Frame", {
+					Name = "ColonyLight",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(dome[1] + dome[2] * 0.15, layer.base - 0.034),
+					Size = UDim2.fromOffset(3, 3),
+					BackgroundColor3 = Color3.fromRGB(255, 214, 150),
+					BorderSizePixel = 0,
+				}, ridge)
+				round(light, UDim.new(0.5, 0))
+			end
+			make("Frame", {
+				Name = "Mast",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.69, layer.base - 0.042),
+				Size = UDim2.new(0, 1, 0.04, 0),
+				BackgroundColor3 = Color3.fromRGB(60, 40, 56),
+				BorderSizePixel = 0,
+			}, ridge)
+			local beacon = make("Frame", {
+				Name = "Beacon",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.69, layer.base - 0.082),
+				Size = UDim2.fromOffset(4, 4),
+				BackgroundColor3 = Color3.fromRGB(255, 110, 90),
+				BorderSizePixel = 0,
+			}, ridge)
+			round(beacon, UDim.new(0.5, 0))
+		end
+	end
+	return stars
+end
+
 -- Construit l'écran dans `parent` (le PlayerGui du joueur).
 function LoadingScreen.create(parent: Instance): Screen
+	local christmas = LoadingScreen.isChristmas(os.time())
 	local gui: ScreenGui = make("ScreenGui", {
 		Name = "LoadingScreen",
 		IgnoreGuiInset = true,
@@ -113,167 +295,272 @@ function LoadingScreen.create(parent: Instance): Screen
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 
-	-- fond : dégradé de nuit spatiale
-	local background = make("Frame", {
-		Name = "Background",
+	-- paysage (zoom très lent, façon plan de cinéma)
+	local backdrop = make("Frame", {
+		Name = "Backdrop",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 20),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, gui)
+	local scene = make("Frame", {
+		Name = "Scene",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.02, 1.02),
+		BackgroundTransparency = 1,
+	}, backdrop)
+	local stars = drawDusk(scene)
+	if LoadingScreen.BackgroundImage ~= "" then
+		make("ImageLabel", {
+			Name = "Background",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = LoadingScreen.BackgroundImage,
+			ScaleType = Enum.ScaleType.Crop,
+		}, scene)
+	end
+
+	-- voile sombre à gauche (lisibilité du texte) et en bas (astuce)
+	local shade = make("Frame", {
+		Name = "Shade",
+		Size = UDim2.new(0.5, 260, 1, 0),
+		BackgroundColor3 = SHADE,
+		BorderSizePixel = 0,
+	}, gui)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0.55, 0.62),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, shade)
+	local floor = make("Frame", {
+		Name = "FloorShade",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.3),
+		BackgroundColor3 = SHADE,
 		BorderSizePixel = 0,
 	}, gui)
 	make("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(16, 14, 30), Color3.fromRGB(5, 7, 14)),
-	}, background)
+		Transparency = NumberSequence.new(1, 0.45),
+	}, floor)
 
-	-- étoiles (scintillent doucement)
-	local stars = make("Frame", { Name = "Stars", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, background)
-	local rng = Random.new()
-	local starList = {}
-	for _ = 1, 80 do
-		local size = rng:NextInteger(1, 3)
-		local star = make("Frame", {
-			Size = UDim2.fromOffset(size, size),
-			Position = UDim2.fromScale(rng:NextNumber(), rng:NextNumber() * 0.85),
-			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BackgroundTransparency = rng:NextNumber(0.1, 0.7),
-			BorderSizePixel = 0,
-		}, stars)
-		round(star, UDim.new(0.5, 0))
-		table.insert(starList, star)
+	-- les blocs de texte sont dessinés pour un écran 1280 x 720, puis mis à l'échelle
+	local scales = {}
+	local function block(name: string, props: { [string]: any }): Frame
+		local frame = make("Frame", { Name = name, BackgroundTransparency = 1 }, gui)
+		for key, value in props do
+			frame[key] = value
+		end
+		table.insert(scales, make("UIScale", {}, frame))
+		return frame
 	end
-
-	-- planète rouge en bas à droite, avec un halo d'atmosphère
-	local halo = make("Frame", {
-		Name = "Atmosphere",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.86, 1.02),
-		Size = UDim2.fromScale(0.62, 0.62),
-		BackgroundColor3 = Color3.fromRGB(255, 150, 100),
-		BackgroundTransparency = 0.85,
-		BorderSizePixel = 0,
-	}, background)
-	make("UIAspectRatioConstraint", { AspectRatio = 1 }, halo)
-	round(halo, UDim.new(0.5, 0))
-	local planet = make("Frame", {
-		Name = "Planet",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.92, 0.92),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BorderSizePixel = 0,
-	}, halo)
-	round(planet, UDim.new(0.5, 0))
-	make("UIGradient", {
-		Rotation = 35,
-		Color = ColorSequence.new(Color3.fromRGB(214, 142, 92), Color3.fromRGB(70, 32, 26)),
-	}, planet)
-	for _, crater in { { 0.3, 0.3, 0.12 }, { 0.55, 0.22, 0.07 }, { 0.22, 0.58, 0.09 }, { 0.48, 0.48, 0.05 } } do
-		local c = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(crater[1], crater[2]),
-			Size = UDim2.fromScale(crater[3], crater[3]),
-			BackgroundColor3 = Color3.fromRGB(120, 60, 42),
-			BackgroundTransparency = 0.35,
-			BorderSizePixel = 0,
-		}, planet)
-		round(c, UDim.new(0.5, 0))
-	end
-
-	-- bloc central (mis à l'échelle sur petits écrans)
-	local center = make("Frame", {
-		Name = "Center",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.46),
-		Size = UDim2.fromOffset(560, 250),
-		BackgroundTransparency = 1,
-	}, gui)
-	local scale = make("UIScale", {}, center)
 	local function rescale()
 		local size = gui.AbsoluteSize
 		if typeof(size) == "Vector2" and size.X > 0 and size.Y > 0 then
-			scale.Scale = math.clamp(math.min(size.X / 900, size.Y / 560), 0.55, 1.2)
+			local value = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.55, 1.5)
+			for _, s in scales do
+				s.Scale = value
+			end
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
-	label(center, {
-		Name = "Title",
-		Text = "BASE SPATIALE",
-		Font = Enum.Font.LuckiestGuy,
-		TextColor3 = GOLD,
-		Position = UDim2.fromScale(0.5, 0.17),
-		Size = UDim2.new(1, 0, 0, 62),
+	-- colonne de gauche : titre, étapes, progression
+	local panel = block("Panel", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 64, 0.5, -10),
+		Size = UDim2.fromOffset(400, 440),
 	})
-	label(center, {
+	text(panel, HEAD, 10, {
+		Name = "Eyebrow",
+		Text = LoadingScreen.spaced(if christmas then "COLONIE · NOËL" else "COLONIE · SECTEUR 5"),
+		TextColor3 = WARM,
+		TextTransparency = 0.25,
+		Size = UDim2.new(1, 0, 0, 14),
+	})
+	text(panel, HEAD, 36, { Name = "Title", Text = "BASE", Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 44) })
+	text(panel, HEAD, 36, { Name = "Title2", Text = "SPATIALE", Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 44) })
+	text(panel, HEAD, 12, {
 		Name = "Subtitle",
-		Text = if LoadingScreen.isChristmas(os.time()) then "T Y C O O N  ·  N O Ë L" else "T Y C O O N",
-		Font = Enum.Font.FredokaOne,
-		TextColor3 = MUTED,
-		Position = UDim2.fromScale(0.5, 0.39),
-		Size = UDim2.new(1, 0, 0, 24),
+		Text = LoadingScreen.spaced("TYCOON"),
+		TextColor3 = WHITE,
+		TextTransparency = 0.35,
+		Position = UDim2.fromOffset(2, 122),
+		Size = UDim2.new(1, 0, 0, 16),
 	})
+	make("Frame", {
+		Name = "Rule",
+		Position = UDim2.fromOffset(2, 156),
+		Size = UDim2.fromOffset(44, 2),
+		BackgroundColor3 = WARM,
+		BorderSizePixel = 0,
+	}, panel)
 
+	local steps = make("Frame", {
+		Name = "Steps",
+		Position = UDim2.fromOffset(0, 182),
+		Size = UDim2.fromOffset(400, 40 * #LoadingScreen.Stages),
+		BackgroundTransparency = 1,
+	}, panel)
+	type Row = { dot: Frame, halo: Frame, ring: UIStroke, label: TextLabel, state: TextLabel }
+	local rows: { Row } = {}
+	for index, stage in LoadingScreen.Stages do
+		local row = make("Frame", {
+			Name = "Step" .. index,
+			Position = UDim2.fromOffset(0, (index - 1) * 40),
+			Size = UDim2.fromOffset(400, 40),
+			BackgroundTransparency = 1,
+		}, steps)
+		local halo = make("Frame", {
+			Name = "Halo",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(6, 20),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+		}, row)
+		round(halo, UDim.new(0.5, 0))
+		local dot = make("Frame", {
+			Name = "Dot",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(6, 20),
+			Size = UDim2.fromOffset(8, 8),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+		}, row)
+		round(dot, UDim.new(0.5, 0))
+		local ring = make("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.5 }, dot)
+		local label = text(row, BODY, 15, {
+			Name = "Label",
+			Text = stage.label,
+			TextColor3 = MUTED,
+			TextTransparency = 0.35,
+			Position = UDim2.fromOffset(26, 0),
+			Size = UDim2.new(1, -96, 1, 0),
+		})
+		local state = text(row, HEAD, 10, {
+			Name = "State",
+			Text = "",
+			TextColor3 = WARM,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0, 70, 1, 0),
+		})
+		make("Frame", {
+			Name = "Line",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+		}, row)
+		table.insert(rows, { dot = dot, halo = halo, ring = ring, label = label, state = state })
+	end
+
+	local barY = 182 + 40 * #LoadingScreen.Stages + 26
 	local bar = make("Frame", {
 		Name = "Bar",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.64),
-		Size = UDim2.fromOffset(440, 10),
-		BackgroundColor3 = Color3.fromRGB(32, 36, 52),
+		Position = UDim2.fromOffset(0, barY),
+		Size = UDim2.fromOffset(400, 2),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
-	}, center)
-	round(bar, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(70, 78, 100), Thickness = 1, Transparency = 0.4 }, bar)
+	}, panel)
 	local fill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		BorderSizePixel = 0,
 	}, bar)
-	round(fill, UDim.new(0.5, 0))
-	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(90, 170, 215), Color3.fromRGB(235, 200, 130)) }, fill)
-
-	local status = label(center, {
+	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(230, 140, 100), WARM) }, fill)
+	local barGlow = make("Frame", {
+		Name = "Glow",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 8),
+		BackgroundColor3 = WARM,
+		BackgroundTransparency = 0.85,
+		BorderSizePixel = 0,
+	}, fill)
+	round(barGlow, UDim.new(0.5, 0))
+	local status = text(panel, BODY, 13, {
 		Name = "Status",
-		Text = "Connexion...",
-		TextColor3 = TEXT,
-		Position = UDim2.fromScale(0.5, 0.78),
-		Size = UDim2.new(1, 0, 0, 20),
-	})
-	local percent = label(center, {
-		Name = "Percent",
-		Text = "0 %",
-		Font = Enum.Font.FredokaOne,
-		TextColor3 = MUTED,
-		Position = UDim2.fromScale(0.5, 0.9),
-		Size = UDim2.new(1, 0, 0, 16),
-	})
-
-	local tip = label(gui, {
-		Name = "Tip",
 		Text = "",
 		TextColor3 = MUTED,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -28),
-		Size = UDim2.new(0.8, 0, 0, 22),
+		TextTransparency = 0.2,
+		Position = UDim2.fromOffset(0, barY + 10),
+		Size = UDim2.new(1, -70, 0, 18),
 	})
-	make("UITextSizeConstraint", { MaxTextSize = 20 }, tip)
+	local percent = text(panel, HEAD, 10, {
+		Name = "Percent",
+		Text = "0 %",
+		TextColor3 = WHITE,
+		TextTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, barY + 10),
+		Size = UDim2.fromOffset(70, 18),
+	})
 
+	-- astuce en bas à droite
+	local tipBlock = block("TipBlock", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -64, 1, -44),
+		Size = UDim2.fromOffset(440, 76),
+	})
+	text(tipBlock, HEAD, 9, {
+		Name = "Caption",
+		Text = LoadingScreen.spaced("ASTUCE"),
+		TextColor3 = WARM,
+		TextTransparency = 0.3,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Size = UDim2.new(1, 0, 0, 14),
+	})
+	local tip = text(tipBlock, TIP, 17, {
+		Name = "Tip",
+		Text = "",
+		TextColor3 = WHITE,
+		TextTransparency = 0.25,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(0, 22),
+		Size = UDim2.new(1, 0, 0, 54),
+	})
+
+	-- bouton « Passer », discret, en bas à gauche
+	local skipBlock = block("SkipBlock", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 64, 1, -44),
+		Size = UDim2.fromOffset(130, 34),
+	})
 	local skip = make("TextButton", {
 		Name = "Skip",
-		Text = "Passer",
-		Font = Enum.Font.FredokaOne,
-		TextColor3 = TEXT,
-		TextScaled = true,
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -24),
-		Size = UDim2.fromOffset(110, 34),
-		BackgroundColor3 = Color3.fromRGB(40, 46, 64),
-		BackgroundTransparency = 0.2,
+		Text = LoadingScreen.spaced("PASSER") .. "   ›",
+		FontFace = BODY_SEMI,
+		TextSize = 12,
+		TextColor3 = WHITE,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = SHADE,
+		BackgroundTransparency = 0.6,
 		AutoButtonColor = true,
 		Visible = false,
-	}, gui)
-	round(skip, UDim.new(0, 8))
-	make("UIPadding", { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7) }, skip)
+	}, skipBlock)
+	round(skip, UDim.new(0, 4))
+	make("UIStroke", {
+		Color = WHITE,
+		Thickness = 1,
+		Transparency = 0.7,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, skip)
 
 	gui.Parent = parent
 	rescale()
@@ -286,15 +573,49 @@ function LoadingScreen.create(parent: Instance): Screen
 		percent.Text = math.floor(a * 100 + 0.5) .. " %"
 	end
 
-	function screen:setStatus(text: string)
-		status.Text = text
+	function screen:setStatus(value: string)
+		status.Text = value
+	end
+
+	-- `done` étapes finies (cochées « OK »), `current` = avancement de l'étape en cours (0 à 1)
+	function screen:setStage(done: number, current: number)
+		for index, row in rows do
+			if index <= done then
+				row.dot.BackgroundColor3 = WARM
+				row.dot.BackgroundTransparency = 0
+				row.ring.Transparency = 1
+				row.halo.BackgroundColor3 = WARM
+				row.halo.BackgroundTransparency = 0.82
+				row.label.TextColor3 = WHITE
+				row.label.TextTransparency = 0.2
+				row.state.Text = "OK"
+				row.state.TextColor3 = WARM
+			elseif index == done + 1 then
+				row.dot.BackgroundColor3 = WHITE
+				row.dot.BackgroundTransparency = 0
+				row.ring.Transparency = 1
+				row.halo.BackgroundColor3 = WHITE
+				row.halo.BackgroundTransparency = 0.72
+				row.label.TextColor3 = WHITE
+				row.label.TextTransparency = 0
+				row.state.Text = math.floor(math.clamp(current, 0, 0.99) * 100) .. " %"
+				row.state.TextColor3 = WHITE
+			else
+				row.dot.BackgroundTransparency = 1
+				row.ring.Transparency = 0.5
+				row.halo.BackgroundTransparency = 1
+				row.label.TextColor3 = MUTED
+				row.label.TextTransparency = 0.35
+				row.state.Text = ""
+			end
+		end
 	end
 
 	function screen:showTip(index: number)
 		local tips = LoadingScreen.tipsFor(os.time())
-		tip.Text = "💡 " .. tips[(index - 1) % #tips + 1]
+		tip.Text = tips[(index - 1) % #tips + 1]
 		tip.TextTransparency = 1
-		TweenService:Create(tip, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
+		TweenService:Create(tip, TweenInfo.new(0.6), { TextTransparency = 0.25 }):Play()
 	end
 
 	function screen:showSkip(onSkip: () -> ())
@@ -307,52 +628,62 @@ function LoadingScreen.create(parent: Instance): Screen
 			return
 		end
 		screen.closed = true
-		local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local info = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		for _, d in gui:GetDescendants() do
 			if d:IsA("Frame") then
 				TweenService:Create(d, info, { BackgroundTransparency = 1 }):Play()
 			elseif d:IsA("TextLabel") or d:IsA("TextButton") then
 				TweenService:Create(d, info, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+			elseif d:IsA("ImageLabel") then
+				TweenService:Create(d, info, { ImageTransparency = 1 }):Play()
 			elseif d:IsA("UIStroke") then
 				TweenService:Create(d, info, { Transparency = 1 }):Play()
 			end
 		end
-		task.delay(0.7, function()
+		task.delay(0.8, function()
 			gui:Destroy()
 		end)
 	end
 
+	screen:setStage(0, 0)
+
+	-- zoom lent du paysage
+	TweenService:Create(scene, TweenInfo.new(40, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(1.12, 1.12),
+		Position = UDim2.fromScale(0.47, 0.49),
+	}):Play()
+
 	-- scintillement des étoiles
 	task.spawn(function()
 		while not screen.closed do
-			local star = starList[rng:NextInteger(1, #starList)]
-			TweenService:Create(star, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, true), {
-				BackgroundTransparency = 0.9,
+			local star = stars[math.random(1, #stars)]
+			TweenService:Create(star, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, true), {
+				BackgroundTransparency = 0.92,
 			}):Play()
-			task.wait(0.15)
+			task.wait(0.2)
 		end
 	end)
 
 	return screen :: Screen
 end
 
--- Étapes du chargement : texte affiché et test « cette étape est terminée ».
+-- Étapes du chargement : nom affiché dans la liste et test « cette étape est terminée ».
 LoadingScreen.Stages = {
 	{
-		status = "Connexion...",
+		label = "Connexion à la station",
 		done = function(): boolean
 			return game:IsLoaded()
 		end,
 	},
 	{
-		status = "La planète...",
+		label = "Atterrissage sur la planète",
 		done = function(): boolean
 			local world = Workspace:FindFirstChild("World")
 			return world ~= nil and world:FindFirstChild("Arena") ~= nil
 		end,
 	},
 	{
-		status = "Les bases...",
+		label = "Construction des cinq bases",
 		done = function(): boolean
 			local plots = Workspace:FindFirstChild("Plots")
 			if not plots then
@@ -368,14 +699,14 @@ LoadingScreen.Stages = {
 		end,
 	},
 	{
-		status = "L'interface...",
+		label = "Mise sous tension des écrans",
 		done = function(): boolean
 			local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 			return playerGui ~= nil and playerGui:FindFirstChild("BaseSpatialeUI") ~= nil
 		end,
 	},
 	{
-		status = "Presque prêt...",
+		label = "Arrivée de ton astronaute",
 		done = function(): boolean
 			local character = Players.LocalPlayer.Character
 			return character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil
@@ -415,7 +746,7 @@ function LoadingScreen.run()
 		local done = LoadingScreen.completedStages()
 		local total = #LoadingScreen.Stages
 		local stage = LoadingScreen.Stages[math.min(done + 1, total)]
-		screen:setStatus(if done >= total then "Prêt" else stage.status)
+		screen:setStatus(if done >= total then "Prêt" else stage.label .. "…")
 
 		-- la barre avance en douceur dans l'étape en cours (jusqu'à 80 % de l'étape), sans jamais reculer
 		if done ~= lastDone then
@@ -426,6 +757,7 @@ function LoadingScreen.run()
 		if done < total then
 			target += (1 / total) * 0.8 * (1 - math.exp(-(elapsed - stageStart) / 3))
 		end
+		screen:setStage(done, 1 - math.exp(-(elapsed - stageStart) / 3))
 		shown = math.max(shown, shown + (target - shown) * 0.15)
 		if done >= total and elapsed >= LoadingScreen.MIN_TIME then
 			shown = math.min(1, shown + 0.08)
